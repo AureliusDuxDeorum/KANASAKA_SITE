@@ -1,6 +1,6 @@
 (function () {
   var TOS_KEY = "kanasaka-tos-accepted";
-  var TOS_VERSION = "7";
+  var TOS_VERSION = "8";
   var SHOW_DELAY_MS = 1000;
 
   var TERMS_HTML =
