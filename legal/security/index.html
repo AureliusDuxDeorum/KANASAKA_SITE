@@ -42,7 +42,7 @@
   <script defer src="/assets/js/password-policy.js?v=798cda94"></script>
   <script defer src="/assets/js/auth.js?v=b9d469c0"></script>
   <script defer src="/assets/js/shell.js?v=9aae1c9f"></script>
-  <script defer src="/assets/js/main.js?v=1b90afbc"></script>
+  <script defer src="/assets/js/main.js?v=6950d2c0"></script>
 </head>
 <body>
 <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -72,6 +72,7 @@
         <li>On Linux, commands run in a bubblewrap sandbox: read-only system, only the project writable, keys and browser profiles hidden, no network apart from plain install commands. Windows has no command sandbox, so every command asks first. The app shows whether it is sandboxed.</li>
         <li>Provider keys are stored in the operating system&rsquo;s keychain, and requests go only to the hosts you configured. The agent refuses credential files, and text from files, web pages and tool servers is marked untrusted to the model.</li>
         <li>KS_C signs in with your KANASAKA account. Each device has its own session that you can list and end in the app, sessions end after 150 days at most, and they end when you change or reset your password, remove a two-factor method or delete the account. Your code, prompts and provider keys are not sent to KANASAKA.</li>
+        <li>KS_C Remote, the Android phone app, controls tasks you switch on for it. Remote is off every time KS_C starts. The phone and your computer encrypt what they exchange between themselves, so the relay that connects them cannot read it, and the phone cannot do what would always ask on the computer: commands outside the project, changes to settings, keys or allow rules, and prompts that carry a warning. The app can lock with your fingerprint, face or screen lock, keeps its session in private storage with backups off, and every action from a phone, including each file it pulls, is recorded in the computer&rsquo;s audit log. A phone can pull only a file that is in the chat of a task you switched Remote on for, up to 300 MB, a few requests at a time, and never one you approved as a secret. Anyone signed in to your account can control a task that has Remote on, so use two-factor sign-in and sign out a lost phone from your devices list.</li>
       </ul>
       <p>An agent can make mistakes and can be steered by text it reads, so review what it proposes before you approve it. KS_C is beta software. Full details are in the <a href="/legal/products/#ks_c">technical overview</a>.</p>
 
