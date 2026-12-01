@@ -40,9 +40,9 @@
   <link rel="stylesheet" href="/assets/css/console.css?v=84f8057e">
   <script src="/assets/js/motion-boot.js?v=f8491e9f"></script>
   <script defer src="/assets/js/password-policy.js?v=798cda94"></script>
-  <script defer src="/assets/js/auth.js?v=03383587"></script>
+  <script defer src="/assets/js/auth.js?v=ef66f9eb"></script>
   <script defer src="/assets/js/shell.js?v=9aae1c9f"></script>
-  <script defer src="/assets/js/main.js?v=fec4bcf7"></script>
+  <script defer src="/assets/js/main.js?v=68007129"></script>
 </head>
 <body>
 <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -77,6 +77,7 @@
         <p>KS_C is a desktop coding agent, built with Tauri 2 (Rust) and React, for Windows and Linux. It is currently in beta. It works inside a project folder you choose and runs on a model endpoint you provide.</p>
 
         <h3>Models</h3>
+        <p>KS_C&rsquo;s Plugins page lists third-party integrations (GitHub, Blender, Figma, Notion, Linear, Sentry, Playwright and others) as a logo and a name; each opens on its own page with a description, similar plugins, and one button that installs or uninstalls it. A plugin that is an npm package is downloaded as one pinned version, with what it needs, into KS_C&rsquo;s own plugins folder with its install scripts disabled, and removed by deleting that folder; the download shows its percentage. Once on, a plugin is a program that runs with your permissions and is not sandboxed, and its tools are approved by what they do. Logos and names belong to their owners and are used only to identify the service. GitHub is also built in: the project&rsquo;s commits and merges, and with GitHub connected its pull requests, are shown with GitHub&rsquo;s icons, and the pull request of the current branch appears in the window header.</p>
         <p>KS_C can make and change pictures and video inside the project folder. The model writes an SVG, and KS_C draws it into a PNG, JPEG, WebP or SVG file. It can combine pictures as layers, edit them, trace a shape into an SVG outline and measure colours, and it can render animated SVG scenes frame by frame into a video or GIF with transitions and a sound track, and trim, join, loop, fade or re-time a video. These tools ask like any file write. They only touch picture, video and audio files inside the project, they refuse SVGs with scripts or links to other files, and they never replace an existing file unless the request says so. Video uses the ffmpeg program installed on your computer, which KS_C runs with arguments it builds itself and never a command line the model wrote. When the agent looks at a picture or at frames of a video, the images go to your model provider.</p>
         <p>KS_C includes no model. You add providers under Settings: local servers (Ollama, LM Studio or any OpenAI-compatible server) or cloud providers (Anthropic, OpenAI, Gemini, OpenRouter, Groq, DeepSeek, Mistral), each with its own address and key. Provider requests go only to the hosts you configured, over https (plain http only for local and private addresses), and never follow redirects, because a redirect would carry the key to another host. Provider keys are held in the operating system&rsquo;s keychain.</p>
 
