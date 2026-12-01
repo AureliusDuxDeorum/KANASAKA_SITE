@@ -1,5 +1,5 @@
-export const TERMS_EFFECTIVE_DATE = "1 December 2026";
-export const CURRENT_TOS_VERSION = "9";
+export const TERMS_EFFECTIVE_DATE = "2 December 2026";
+export const CURRENT_TOS_VERSION = "10";
 
 export function getTermsEmailHtml() {
   return `
