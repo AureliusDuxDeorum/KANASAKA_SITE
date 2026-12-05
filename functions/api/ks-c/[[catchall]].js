@@ -12,6 +12,8 @@ import { errorResponse, jsonResponse } from "../../lib/auth.js";
 // only tells a page or a script which version the downloads below are.
 // Published by scripts/publish-ks-c.mjs.
 const PLATFORMS = {
+  // KS_C1 Setup: a small window that downloads and checks "windows-exe", then runs it.
+  "windows-setup": { key: "installers/ks-c/windows-x86_64/KS_C1-Setup.exe", filename: "KS_C1-Setup.exe" },
   "windows-exe": { key: "installers/ks-c/windows-x86_64/KS_C.exe", filename: "KS_C-setup.exe" },
   "windows-msi": { key: "installers/ks-c/windows-x86_64/KS_C.msi", filename: "KS_C.msi" },
   "linux-deb": { key: "installers/ks-c/linux-deb/KS_C.deb", filename: "KS_C.deb" },
@@ -46,11 +48,21 @@ export async function onRequestGet(context) {
     for (const id of Object.keys(PLATFORMS)) {
       downloads[id] = new URL(`/api/ks-c/download/${id}`, request.url).toString();
     }
+    // The SHA-256 of each file, written beside it when it was published. KS_C1 Setup checks its download against these.
+    const sha256 = {};
+    await Promise.all(
+      Object.entries(PLATFORMS).map(async ([id, config]) => {
+        const sidecar = await env.INSTALLERS.get(`${config.key}.sha256`);
+        const hash = sidecar ? (await sidecar.text()).trim().toLowerCase() : "";
+        if (/^[0-9a-f]{64}$/.test(hash)) sha256[id] = hash;
+      }),
+    );
     return jsonResponse({
       version: release.version,
       notes: release.notes || "",
       pub_date: release.pub_date || null,
       downloads,
+      sha256,
     });
   }
 
