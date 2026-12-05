@@ -6,7 +6,7 @@
 // Usage:
 //   node scripts/publish-ks-c.mjs <platform> <path-to-file> [version] [notes]
 //
-// platform is one of: windows-exe, windows-msi, linux-deb, linux-rpm,
+// platform is one of: windows-setup, windows-exe, windows-msi, linux-deb, linux-rpm,
 // linux-appimage, android-remote (the KS_C Remote app)
 //
 // Give the version (for example 1.0.0) on the last platform of a release: it
@@ -15,6 +15,7 @@
 // host, these are the plain downloads on /downloads/.
 
 import { execSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -24,6 +25,8 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const bucket = "kanasaka-installers";
 
 const PLATFORM_KEYS = {
+  // The small Setup window (KS_C1's installer/ folder). It downloads and checks windows-exe, below, then runs it.
+  "windows-setup": "installers/ks-c/windows-x86_64/KS_C1-Setup.exe",
   "windows-exe": "installers/ks-c/windows-x86_64/KS_C.exe",
   "windows-msi": "installers/ks-c/windows-x86_64/KS_C.msi",
   "linux-deb": "installers/ks-c/linux-deb/KS_C.deb",
@@ -62,6 +65,14 @@ function runRemote(command) {
 
 console.log(`[r2] Uploading ${platform} (${(fs.statSync(filePath).size / 1024 / 1024).toFixed(1)} MB)...`);
 runRemote(`npx wrangler r2 object put ${bucket}/${remoteKey} --file=${JSON.stringify(filePath)} --content-type=application/octet-stream`);
+
+// The file's SHA-256 goes beside it, and version.json serves it. KS_C1 Setup refuses to run an installer that does not match.
+const sha256 = createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
+const shaPath = path.join(os.tmpdir(), "ks-c-upload.sha256");
+fs.writeFileSync(shaPath, `${sha256}\n`);
+runRemote(`npx wrangler r2 object put ${bucket}/${remoteKey}.sha256 --file=${JSON.stringify(shaPath)} --content-type=text/plain`);
+fs.unlinkSync(shaPath);
+console.log(`[r2] SHA-256 ${sha256}`);
 
 if (version) {
   const record = { version, notes: notes || "", pub_date: new Date().toISOString() };

@@ -70,6 +70,7 @@ for a KANASAKA account when it opens. There is no updater manifest on the site: 
 release host (KS_C1 `docs/RELEASE.md`).
 
 ```bash
+node scripts/publish-ks-c.mjs windows-setup <path-to-KS_C1-Setup.exe>
 node scripts/publish-ks-c.mjs windows-exe <path-to-setup.exe>
 node scripts/publish-ks-c.mjs windows-msi <path-to-.msi>
 node scripts/publish-ks-c.mjs linux-deb <path-to-.deb>
@@ -82,11 +83,17 @@ The optional last two arguments (version, notes) write `installers/ks-c/version.
 
 | Platform | R2 key |
 |----------|--------|
+| windows-setup | `installers/ks-c/windows-x86_64/KS_C1-Setup.exe` |
 | windows-exe | `installers/ks-c/windows-x86_64/KS_C.exe` |
 | windows-msi | `installers/ks-c/windows-x86_64/KS_C.msi` |
 | linux-deb | `installers/ks-c/linux-deb/KS_C.deb` |
 | linux-rpm | `installers/ks-c/linux-rpm/KS_C.rpm` |
 | linux-appimage | `installers/ks-c/linux-appimage/KS_C.AppImage` |
+
+Every upload also writes the file's SHA-256 beside it (`<key>.sha256`), and `GET /api/ks-c/version.json` serves them as `sha256`
+by platform. `windows-setup` is KS_C1 Setup (KS_C1 repo, `installer/`): a small window that downloads `windows-exe`, checks it
+against its `sha256`, and runs it silently. It refuses an installer with no published checksum, so publish `windows-exe`
+with this script, not by hand.
 
 `GET /api/ks-c/download/<platform>` streams the object. A platform with nothing uploaded answers 404, so upload before
 deploying, or leave that button out of `/downloads/`.
