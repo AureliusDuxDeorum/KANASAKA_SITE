@@ -1633,14 +1633,15 @@
 
       const text = document.createElement("p");
       text.className = "legal-notice-banner-text";
-      text.innerHTML =
-        "We've updated our <strong>" +
-        notice.title +
-        "</strong>. " +
-        notice.summary +
-        ' <a href="' +
-        notice.url +
-        '">Read it</a>';
+      // Built from text nodes: a notice's title/summary/url come from the server and are never parsed as HTML.
+      const strong = document.createElement("strong");
+      strong.textContent = String(notice.title || "");
+      text.append("We've updated our ", strong, ". " + String(notice.summary || "") + " ");
+      const link = document.createElement("a");
+      link.textContent = "Read it";
+      // Only a path on this site is linked: no javascript:, data: or off-site URL.
+      link.href = /^\/(?!\/)[^\s]*$/.test(String(notice.url || "")) ? notice.url : "/legal/";
+      text.append(link);
 
       const ok = document.createElement("button");
       ok.type = "button";

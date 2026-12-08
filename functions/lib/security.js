@@ -14,15 +14,10 @@ export {
 } from "./throttle.js";
 
 export function clientIp(request) {
+  // Only the header Cloudflare sets itself. X-Forwarded-For is client-supplied, so trusting it would let
+  // a caller pick the IP every per-IP throttle is keyed on.
   const cfIp = request.headers.get("CF-Connecting-IP");
-  if (cfIp) return cfIp.trim();
-
-  const forwarded = request.headers.get("X-Forwarded-For");
-  if (forwarded) {
-    return forwarded.split(",")[0].trim();
-  }
-
-  return "unknown";
+  return cfIp ? cfIp.trim() : "unknown";
 }
 
 // Cloudflare attaches geolocation to every request (request.cf) derived from

@@ -6,7 +6,7 @@
 // directly, by the relay's own request, not parsed/trusted by a client.
 import { jsonResponse } from "../../lib/auth.js";
 import { exchangeAuthorizationCode } from "../../lib/ks-link-oauth.js";
-import { requireSameOrigin } from "../../lib/security.js";
+import { clientIp, logAuthEvent, requireSameOrigin, tooManyRecentEvents } from "../../lib/security.js";
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -18,6 +18,12 @@ export async function onRequestPost(context) {
 
   if (!env.DB) {
     return jsonResponse({ error: "Not configured." }, 500);
+  }
+
+  // Guessing the client secret or a code: failed redemptions are counted per IP.
+  const ip = clientIp(request);
+  if (await tooManyRecentEvents(env, "oauth_token_failed", "ip", ip, { max: 10, windowMinutes: 15 })) {
+    return jsonResponse({ error: "Too many attempts. Try again later." }, 429);
   }
 
   let body;
@@ -36,6 +42,9 @@ export async function onRequestPost(context) {
     });
     return jsonResponse(result);
   } catch (err) {
-    return jsonResponse({ error: err.message }, 400);
+    await logAuthEvent(env, "oauth_token_failed", { ip });
+    // Which half of the client credentials was wrong is not worth telling a caller who has neither.
+    const clientError = /^Client (ID|secret) does not match\.$/.test(err.message);
+    return jsonResponse({ error: clientError ? "Invalid client credentials." : err.message }, 400);
   }
 }
