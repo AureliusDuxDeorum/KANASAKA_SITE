@@ -588,7 +588,7 @@
   display: none;
 }
 
-@media (max-width: 1320px) {
+@media all {
   .nav-dropdown .nav-dropdown-overview {
     display: block;
   }
@@ -757,4 +757,353 @@
     grid-template-columns: 1fr;
     gap: var(--space-1);
   }
+}
+
+/* ── Headlines: Saira Light, large and quiet ── */
+
+.page-header h1 {
+  font-family: var(--font-headline);
+  font-weight: 300;
+  font-size: var(--text-display-1);
+}
+
+/* only the closing call to action is a statement; section headings stay Tektur, the all-rounder */
+.cta-band h2 {
+  font-family: var(--font-headline);
+  font-weight: 300;
+  font-size: var(--text-2xl);
+}
+
+/* ── Index: a typographic list of what we make (home line-up, principles) ──
+   No cards, no icons: a number, a big name, one line, a hairline between rows. A linked row inverts
+   on hover and focus (ice grey ground, black text). */
+
+.index-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.index-row {
+  display: grid;
+  grid-template-columns: minmax(3.5em, 8%) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-4);
+  padding: var(--space-8) var(--space-6);
+  border-top: var(--border-width) solid var(--color-border);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: background var(--duration-base) var(--ease), color var(--duration-base) var(--ease);
+}
+
+.index-num {
+  padding-top: var(--space-2);
+  color: var(--color-text-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-label);
+}
+
+.index-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.index-name {
+  font-family: var(--font-headline);
+  font-weight: 300;
+  font-stretch: 88%;
+  font-size: var(--text-display-3);
+  line-height: 0.95;
+  letter-spacing: var(--tracking-display);
+  overflow-wrap: anywhere;
+}
+
+.index-desc {
+  max-width: 56ch;
+  color: var(--color-text-muted);
+  font-size: var(--text-lg);
+  line-height: 1.5;
+}
+
+.index-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding-top: var(--space-3);
+}
+
+.index-arrow {
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+  line-height: 1;
+  transition: transform var(--duration-base) var(--ease);
+}
+
+a.index-row:hover,
+a.index-row:focus-visible {
+  background: var(--color-text);
+  color: var(--color-base);
+  outline: none;
+}
+
+a.index-row:hover .index-num,
+a.index-row:hover .index-desc,
+a.index-row:focus-visible .index-num,
+a.index-row:focus-visible .index-desc {
+  color: var(--color-base);
+}
+
+a.index-row:hover .badge,
+a.index-row:focus-visible .badge {
+  background: var(--color-base);
+  border-color: var(--color-base);
+  color: var(--color-text);
+}
+
+a.index-row:hover .index-arrow,
+a.index-row:focus-visible .index-arrow {
+  transform: translate(4px, -4px);
+}
+
+/* a product that is not released: outlined tag, the row stays quiet */
+.badge--prealpha {
+  background: transparent;
+  border-color: var(--color-text-muted);
+  color: var(--color-text);
+}
+
+/* the rows without a link (principles): smaller name */
+.index-row--static .index-name {
+  font-size: var(--text-display-2);
+}
+
+@media (max-width: 799px) {
+  .index-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: var(--space-6) var(--space-4);
+  }
+  .index-num {
+    grid-column: 1 / -1;
+    padding-top: 0;
+  }
+}
+
+/* ── Thesis: one large sentence that brightens word by word as it scrolls into view ── */
+
+.thesis {
+  max-width: 24ch;
+  margin: 0;
+  font-family: var(--font-headline);
+  font-weight: 300;
+  font-size: var(--text-statement);
+  line-height: 1.15;
+  letter-spacing: var(--tracking-display);
+}
+
+.thesis-word {
+  transition: color var(--duration-base) linear;
+}
+
+/* only with script and motion allowed: the sentence starts dim and brightens; otherwise it is simply there */
+html.has-thesis:not([data-motion="off"]) .thesis-word {
+  color: var(--color-border-light);
+}
+
+html.has-thesis:not([data-motion="off"]) .thesis-word.is-lit {
+  color: var(--color-text);
+}
+
+/* ── Facts: large figures with a mono label (values are filled from the live API where marked) ── */
+
+.fact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.fact {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-8) var(--space-6) var(--space-8) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.fact[hidden] {
+  display: none;
+}
+
+.fact-value {
+  margin: 0;
+  font-family: var(--font-headline);
+  font-weight: 300;
+  font-size: var(--text-display-1);
+  line-height: 1;
+}
+
+.fact-label {
+  margin: 0;
+  color: var(--color-text-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+/* ── Chips: what is new, one line ── */
+
+.chip-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip-strip a {
+  display: inline-block;
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid var(--color-border-light);
+  border-radius: var(--radius);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-label);
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.chip-strip a:hover,
+.chip-strip a:focus-visible {
+  border-color: var(--color-text);
+  color: var(--color-text);
+}
+
+/* ── Header: a floating bar; the menu is a full-screen overlay at every width ── */
+
+.site-header {
+  top: var(--space-3);
+  margin: var(--space-3) var(--gutter) 0;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.site-header-inner {
+  padding-inline: var(--space-6);
+}
+
+.header-cta {
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid var(--color-text);
+  border-radius: var(--radius);
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-label);
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: background var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+}
+
+.header-cta:hover,
+.header-cta:focus-visible {
+  background: var(--color-text);
+  color: var(--color-base);
+}
+
+/* a header with backdrop-filter would trap the fixed overlay inside itself */
+.site-header:has(.site-nav.open) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+html:has(.site-nav.open) {
+  overflow: hidden;
+}
+
+.site-logo,
+.header-actions {
+  position: relative;
+  z-index: 1;
+}
+
+.site-nav.open {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  align-content: start;
+  gap: var(--space-8) var(--space-12);
+  max-height: none;
+  padding: calc(var(--space-24) + var(--space-8)) var(--gutter) var(--space-12);
+  background: var(--color-base);
+  border: 0;
+  overflow-y: auto;
+}
+
+.site-nav.open .nav-link {
+  padding: 0 0 var(--space-3);
+  border-bottom: var(--border-width) solid var(--color-border);
+  font-family: var(--font-headline);
+  font-weight: 300;
+  font-size: var(--text-xl);
+  letter-spacing: var(--tracking-display);
+  text-transform: none;
+}
+
+.site-nav.open .nav-dropdown {
+  display: block;
+  padding: var(--space-3) 0 0;
+  border: 0;
+  background: transparent;
+}
+
+.site-nav.open .nav-dropdown a {
+  display: block;
+  padding: var(--space-1) 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.site-nav.open .nav-dropdown a:hover,
+.site-nav.open .nav-dropdown a:focus-visible,
+.site-nav.open .nav-dropdown a.active {
+  color: var(--color-text);
+}
+
+.site-nav.open .nav-account {
+  grid-column: 1 / -1;
+  max-width: 28rem;
+}
+
+@media (max-width: 560px) {
+  .site-header {
+    margin-inline: var(--space-2);
+  }
+  .site-header-inner {
+    padding-inline: var(--space-4);
+  }
+  .header-cta {
+    display: none;
+  }
+}
+
+/* the sliding underline belongs to an inline nav; the menu overlay has none */
+.nav-indicator {
+  display: none !important;
 }

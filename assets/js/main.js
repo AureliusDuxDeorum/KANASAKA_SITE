@@ -130,6 +130,9 @@
     }
 
     if (toggle && nav) {
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && nav.classList.contains("open")) toggle.click();
+      });
       toggle.addEventListener("click", function () {
         const open = nav.classList.toggle("open");
         toggle.classList.toggle("is-open", open);
@@ -139,19 +142,7 @@
       });
     }
 
-    // On narrow screens the first tap on a section label expands its list
-    // instead of navigating (the overview has its own row in the list).
-    header.querySelectorAll(".nav-item").forEach(function (item) {
-      const trigger = item.querySelector(":scope > .nav-link[aria-haspopup]");
-      if (!trigger) return;
-      trigger.addEventListener("click", function (event) {
-        if (window.innerWidth <= 1320) {
-          event.preventDefault();
-          const expanded = item.classList.toggle("expanded");
-          trigger.setAttribute("aria-expanded", expanded ? "true" : "false");
-        }
-      });
-    });
+    // The menu is a full-screen overlay at every width: a section label is a link and its pages are listed under it.
 
     initHeaderAutoHide(header, nav);
   }
@@ -312,7 +303,7 @@
         return;
       }
 
-      loadScript("/assets/js/motion.js?v=62dd30cd").then(resolve);
+      loadScript("/assets/js/motion.js?v=9bd5c3d3").then(resolve);
     });
   }
 
@@ -357,7 +348,8 @@
         return;
       }
 
-      if (window.KanasakaHeroWire) {
+      // the home hero is a film now: the wireframe canvas (and its scripts) load only on a page that still has one
+      if (window.KanasakaHeroWire || !document.getElementById("hw-canvas")) {
         resolve();
         return;
       }
@@ -419,7 +411,7 @@
 
     // The shell data normally arrives with its own <script> tag; this is the
     // fallback for a page that lacks it.
-    if (!window.KanasakaShell) await loadScript("/assets/js/shell.js?v=9aae1c9f");
+    if (!window.KanasakaShell) await loadScript("/assets/js/shell.js?v=b79cc35e");
 
     // Header and footer first: the session check is a network call, and the
     // page used to sit without its header until it came back. The sign-in

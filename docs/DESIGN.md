@@ -26,7 +26,7 @@ Direction: **disciplined deep-tech**. Keep the angular KS logo, Tektur and the b
 
 ## Components (`components.css`)
 
-`.container`, `.page-header` (+ `.breadcrumb`, `.page-lead`, `.page-actions`), `.section`, `.section-header` (`.kicker`), `.statement`, `.feature-list` / `.feature`, `.spec-list`, `.badge` (`--alpha`, `--ok`), `.callout`, `.card` (`--chamfer`), `.data-table`, `.cta-band`, `.prose`, footer columns.
+`.container`, `.page-header` (+ `.breadcrumb`, `.page-lead`, `.page-actions`), `.section`, `.section-header` (`.kicker`), `.statement`, `.feature-list` / `.feature`, `.spec-list`, `.badge` (`--alpha`, `--ok`), `.callout`, `.card` (`--chamfer`), `.data-table`, `.cta-band`, `.prose`, footer columns, and the home-page set: `.index-list` / `.index-row` (typographic product and principle rows, inverting on hover), `.thesis` (a sentence that brightens word by word, `assets/js/home.js`), `.fact-grid` (figures; those marked `data-live` are filled from the site's own API), `.chip-strip`.
 
 ## Templates
 
@@ -47,7 +47,7 @@ Current nav: Products (KS_Link, Technical overview) · Downloads · Security · 
 
 ### Shell, pre-render and SEO
 
-The header and footer are **in the HTML of every page**, not built in the browser: `assets/js/shell.js` holds the nav/footer data and pure render functions; `node scripts/prerender.mjs` (`npm run prerender`) writes them into each page between `<!-- shell:header -->` / `<!-- shell:footer -->` markers, and `main.js` only hydrates them (listeners, sign-in controls, the `is-auth-pending` reveal). After changing the nav, a page's `<title>` or `<meta name="description">`, or adding a page, run `npm run prerender`; `npm test` fails if any page is stale. The header collapses into the menu button at 1320 px (`style.css`, `components.css`, `motion.css`, `main.js`, `motion.js` must agree).
+The header and footer are **in the HTML of every page**, not built in the browser: `assets/js/shell.js` holds the nav/footer data and pure render functions; `node scripts/prerender.mjs` (`npm run prerender`) writes them into each page between `<!-- shell:header -->` / `<!-- shell:footer -->` markers, and `main.js` only hydrates them (listeners, sign-in controls, the `is-auth-pending` reveal). After changing the nav, a page's `<title>` or `<meta name="description">`, or adding a page, run `npm run prerender`; `npm test` fails if any page is stale. The header is a floating bar and the menu is a full-screen overlay at every width (the old 1320 px collapse is gone): section labels in Saira Light, every page of the section listed under them, Esc closes it.
 
 The same script also sets `?v=<content hash>` on every `/assets/js` and `/assets/css` URL (in the pages and in the script loaders inside `main.js`), so a changed file always has a new URL and a browser cannot keep running a stale copy next to new pages or API rules (a stale `auth.js`/`tos.js` once sent an old Terms version and broke registration). Never edit `?v=` numbers by hand; run `npm run prerender` after changing any script or stylesheet (`npm test` fails if it is out of date).
 
@@ -57,7 +57,11 @@ New page checklist: copy a page skeleton, write a unique title and description, 
 
 ### Header on narrow screens
 
-At 1320 px and below the nav collapses into the menu button, and so do the sign-in controls: `.header-auth` is hidden and the same controls (Log In / Register, or the account link when signed in) live inside the open menu as `.nav-account` (rendered by `shell.js`, kept in step with `.header-auth` by `main.js` `refreshHeader`). On phones (560 px and below) the header is one row (logo left, Search and the menu button right, ~67 px instead of ~118 px) and slides away while scrolling down, returning on scroll up, at the top, when the menu opens or when focus enters it (`initHeaderAutoHide` in `main.js`, `.is-hidden` in `style.css`).
+The nav always lives in the menu button (the bar holds Search, the Download button and the menu button), and so do the sign-in controls: `.header-auth` is hidden and the same controls (Log In / Register, or the account link when signed in) live inside the open menu as `.nav-account` (rendered by `shell.js`, kept in step with `.header-auth` by `main.js` `refreshHeader`). On phones (560 px and below) the header is one row (logo left, Search and the menu button right, ~67 px instead of ~118 px) and slides away while scrolling down, returning on scroll up, at the top, when the menu opens or when focus enters it (`initHeaderAutoHide` in `main.js`, `.is-hidden` in `style.css`).
+
+## Home page film and figures
+
+The home hero is a 14 s, 77 kB film (`assets/video/ks-site-hero.mp4` / `.webm`, poster `assets/images/ks-site-hero-poster.webp`), made in the KS_AD_Remotion project (`src/Hero/Hero.tsx`, composition `Hero`; re-render with `npx remotion render Hero out/ks-site-hero.mp4 --codec=h264 --crf=26`). By rule it holds at most three things on screen, geometry only at 0/45/90 degrees, one easing, no camera or glow, black and ice grey only. With motion off or data saver on it stays the poster. Figures on the home page are never typed in: `data-live` figures are read from `/api/ks-c/version.json`, `/api/ks-link-updater/version.json` and `assets/site-meta.json`; `npm run stamp` (run after `npm run prerender`) writes the test and page counts into the latter.
 
 ## Motion
 

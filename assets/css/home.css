@@ -6,8 +6,8 @@
   align-items: flex-end;
   /* ends at the fold (viewport minus the 72 px header): the first screen is the wireframe and the
      headline, nothing else; the rest of the hero copy comes after one scroll */
-  min-height: max(calc(100vh - 72px), 560px);
-  min-height: max(calc(100svh - 72px), 560px);
+  min-height: max(calc(100vh - 96px), 560px);
+  min-height: max(calc(100svh - 96px), 560px);
   background: var(--color-base);
   overflow: hidden;
 }
@@ -97,6 +97,26 @@
   pointer-events: none;
 }
 
+/* the hero film: 16:9, centred on black so a tall or narrow screen letterboxes instead of cropping the line work.
+   The headline stays in the page for screen readers and search; the film already carries the name. */
+.hero-film {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--color-base);
+}
+.hero-wire .hero-copy {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 #hw-canvas {
   position: absolute;
   inset: 0;

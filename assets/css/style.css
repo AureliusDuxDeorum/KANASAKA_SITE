@@ -29,6 +29,15 @@
 }
 
 @font-face {
+  font-family: "Saira";
+  font-style: normal;
+  font-weight: 100 900;
+  font-stretch: 75% 125%;
+  font-display: swap;
+  src: url("/assets/fonts/Saira-latin.woff2") format("woff2");
+}
+
+@font-face {
   font-family: "Tektur";
   font-style: normal;
   font-weight: 600;
@@ -38,10 +47,13 @@
 
 :root,
 [data-theme="dark"] {
+  /* All black: every surface is the page's own black, and only the border tells
+     one from another. A grey step (the old #0b0b0b → #2a2a2a ladder) made a card
+     read as a different panel rather than the same page with an edge. */
   --color-base: #000000;
-  --color-middle: #1a1a1a;
-  --color-upper: #2a2a2a;
-  --color-surface: #121212;
+  --color-middle: #000000;
+  --color-upper: #000000;
+  --color-surface: #000000;
   --color-border: #333333;
   --color-border-light: #444444;
   --color-text: #DFE5EB;
@@ -49,10 +61,10 @@
   --color-text-subtle: #8a8a8a;
   --color-button-bg: #DFE5EB;
   --color-button-text: #111111;
-  --color-button-secondary-bg: #141414;
+  --color-button-secondary-bg: #000000;
   --color-button-secondary-text: #DFE5EB;
   --color-glow: rgba(223, 229, 235, 0.12);
-  --color-nav-bg: #0b0b0b;
+  --color-nav-bg: #000000;
   --color-accent: #DFE5EB;
 }
 
@@ -79,10 +91,12 @@
    in very few places (the Alpha tag, and a dim tint for focus rings and selected
    states); borders, text, surfaces, glow and the side wordmark stay neutral. */
 [data-theme="accent"] {
-  --color-base: #060509;
-  --color-middle: #121016;
-  --color-upper: #1b1920;
-  --color-surface: #0d0c11;
+  /* Same all-black ladder as the dark theme; the accent theme earns its name from
+     the purple, never from a lighter grey. */
+  --color-base: #000000;
+  --color-middle: #000000;
+  --color-upper: #000000;
+  --color-surface: #000000;
   --color-border: #2c2933;
   --color-border-light: #3e3a47;
   --color-text: #DFE5EB;
@@ -90,10 +104,10 @@
   --color-text-subtle: #8f899b;
   --color-button-bg: var(--ks-purple);
   --color-button-text: #DFE5EB;
-  --color-button-secondary-bg: #121016;
+  --color-button-secondary-bg: #000000;
   --color-button-secondary-text: #DFE5EB;
   --color-glow: rgba(62, 9, 88, 0.3);
-  --color-nav-bg: #08070b;
+  --color-nav-bg: #000000;
   --color-accent: var(--ks-purple);
 }
 
@@ -2529,7 +2543,8 @@ body.auth-modal-open > #site-footer {
 }
 
 .theme-preview-accent {
-  background: linear-gradient(135deg, #060509 55%, #3e0958 55%);
+  /* The accent theme's base is true black now, so the swatch shows its real page behind the purple. */
+  background: linear-gradient(135deg, #000000 55%, #3e0958 55%);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2922,7 +2937,7 @@ body.tos-open {
 
 /* ── Responsive ── */
 
-@media (max-width: 1320px) {
+@media all { /* the menu is a full-screen overlay at every width (components.css) */
   /* sign-in controls move into the open menu (.nav-account) */
   .header-auth {
     display: none;

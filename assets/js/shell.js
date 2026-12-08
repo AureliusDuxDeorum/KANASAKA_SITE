@@ -21,17 +21,29 @@
       href: "/products/",
       children: [
         { label: "KS_C", href: "/products/ks-c/" },
+        { label: "KS_C Craft", href: "/products/ks-c/craft/" },
+        { label: "KS_C Security", href: "/products/ks-c/security/" },
+        { label: "KS_C Remote", href: "/products/ks-c/remote/" },
         { label: "KS_Link", href: "/products/ks-link/" },
+        { label: "KS_AV", href: "/products/ks-av/" },
         { label: "Technical overview", href: "/legal/products/" },
       ],
     },
     { label: "Downloads", href: "/downloads/" },
-    { label: "Security", href: "/legal/security/" },
+    {
+      label: "Security",
+      href: "/legal/security/",
+      children: [
+        { label: "kanasaka.com controls", href: "/legal/security/website/" },
+        { label: "Report a vulnerability", href: "/legal/security/disclosure/" },
+      ],
+    },
     {
       label: "Company",
       href: "/company/",
       children: [
         { label: "About", href: "/company/about/" },
+        { label: "Principles", href: "/company/principles/" },
         { label: "Changelog", href: "/changelog/" },
       ],
     },
@@ -63,6 +75,7 @@
       links: [
         { label: "KS_C", href: "/products/ks-c/" },
         { label: "KS_Link", href: "/products/ks-link/" },
+        { label: "KS_AV", href: "/products/ks-av/" },
         { label: "Downloads", href: "/downloads/" },
         { label: "Technical overview", href: "/legal/products/" },
       ],
@@ -184,6 +197,7 @@
       '<div class="header-actions">' +
       '<button type="button" class="terminal-link" aria-label="Search the site (opens the KS_Site terminal)" title="Search (Ctrl+K)">' +
       '<span class="terminal-link-mark" aria-hidden="true">//</span><span class="terminal-link-label">Search</span></button>' +
+      '<a class="header-cta" href="/downloads/">Download</a>' +
       '<div class="header-auth">' +
       '<a class="auth-link" href="/login/">Log In</a>' +
       '<a class="auth-link secondary" href="/register/">Register</a></div>' +

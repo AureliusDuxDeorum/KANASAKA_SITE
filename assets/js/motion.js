@@ -299,7 +299,7 @@
     }
 
     function place(link) {
-      if (!link || window.innerWidth <= 1320) {
+      if (!link) { // the menu is an overlay at every width: no sliding indicator
         indicator.classList.remove("is-on");
         return;
       }

@@ -208,13 +208,13 @@ test("egg: the shape stays smooth into and out of the words, and the loop resume
 });
 
 // ── first screen: the headline only, a scroll hint, the rest after one scroll ───────────────
-test("the first screen holds only the headline; the status, sentence and buttons come after the hero", () => {
+test("the first screen holds only the headline; the what-is-new chips come after the hero", () => {
   const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const hero = html.slice(html.indexOf('<section class="hero-wire"'), html.indexOf("</section>", html.indexOf('<section class="hero-wire"')));
   const detail = html.slice(html.indexOf('<section class="section hero-detail"'));
   assert.ok(hero.includes("Bring your own model."));
   for (const later of ["coding agent", "Download KS_C", "Beta"]) assert.ok(!hero.includes(later), "not in the hero: " + later);
-  for (const here of ["coding agent", "Download KS_C", "Beta"]) assert.ok(detail.slice(0, detail.indexOf("</section>")).includes(here), "after the hero: " + here);
+  for (const here of ["KS_C 2.0", "KS_Link alpha", "KS_AV pre-alpha"]) assert.ok(detail.slice(0, detail.indexOf("</section>")).includes(here), "after the hero: " + here);
   assert.match(hero, /id="scroll-hint"[^>]*href="#hero-detail"[^>]*aria-label=/);
   assert.ok(html.includes('id="hero-detail"'));
 });

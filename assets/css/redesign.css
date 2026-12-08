@@ -12,9 +12,11 @@
 }
 
 [data-theme="dark"] {
-  --glass-bg: rgba(14, 14, 14, 0.68);
-  --glass-bg-elevated: rgba(22, 22, 22, 0.78);
-  --glass-nav-bg: rgba(8, 8, 8, 0.82);
+  /* Glass on a black page: no grey tint, so a panel is told apart by its border
+     and its light, never by being a lighter grey rectangle. */
+  --glass-bg: rgba(0, 0, 0, 0.68);
+  --glass-bg-elevated: rgba(0, 0, 0, 0.78);
+  --glass-nav-bg: rgba(0, 0, 0, 0.82);
   --glass-border: rgba(223, 229, 235, 0.1);
   --glass-border-bright: rgba(223, 229, 235, 0.18);
   --glass-shadow: 0 28px 56px rgba(0, 0, 0, 0.38);
@@ -40,9 +42,9 @@
 }
 
 [data-theme="accent"] {
-  --glass-bg: rgba(10, 9, 14, 0.72);
-  --glass-bg-elevated: rgba(16, 14, 22, 0.82);
-  --glass-nav-bg: rgba(7, 6, 10, 0.86);
+  --glass-bg: rgba(0, 0, 0, 0.72);
+  --glass-bg-elevated: rgba(0, 0, 0, 0.82);
+  --glass-nav-bg: rgba(0, 0, 0, 0.86);
   --glass-border: rgba(223, 229, 235, 0.1);
   --glass-border-bright: rgba(223, 229, 235, 0.18);
   --glass-shadow: 0 28px 56px rgba(0, 0, 0, 0.42);

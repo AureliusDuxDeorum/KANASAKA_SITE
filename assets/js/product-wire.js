@@ -6,7 +6,7 @@
   // outline and its holes and are extruded a little, so the logo turns as a solid wire. One
   // sequence on a loop: the traces form the logo, it holds, then the same animation plays
   // backwards until nothing is left, and it starts again.
-  //   data-wire="ks-c" | "ks-link"
+  //   data-wire="ks-c" | "ks-link" | "ks-av"
   //   <canvas class="product-wire" data-wire="ks-c" data-tag="//KS_C  BETA" aria-hidden="true">
   // The outlines are the brand files' own: KS_C's from KS_C1's src/lib/ksLogo.ts, KS_Link's traced
   // from its logo master and snapped to horizontal, vertical and 45 degree edges. 2D canvas, no
@@ -39,6 +39,12 @@
       [[280,820],[405,820],[505.5,719.5],[443,657]],
       [[619.5,719.5],[800,539],[800,643.5],[1223,643.5],[1311.25,731.75],[1223,820],[720,820]],
       [[880,563.5],[880,460],[960,380],[1662.5,380],[1367.5,675],[1256,563.5]],
+    ],
+    "ks-av": [
+      [[925,300],[562.5,662.5],[500,600],[800,300],[685,300],[280,705],[280,300],[200,300],[200,900],[440,900],[562.5,777.5],[685,900],[1280,900],[1400,780],[1400,563.5],[880,563.5],[880,460],[960,380],[1900,380],[1380,900],[1495,900],[1715,680],[2015,680],[2015,900],[2290,900],[2890,300],[2775,300],[2255,820],[2255,300],[2175,300],[2175,820],[2095,820],[2095,300]],
+      [[2015,600],[1795,600],[2015,380]],
+      [[1320,643.5],[1320,745],[1245,820],[720,820],[619.5,719.5],[800,539],[800,643.5]],
+      [[280,820],[443,657],[505.5,719.5],[405,820]],
     ],
     "ks-link": [
       [[181,720],[247,720],[247,1051],[578,720],[671,720],[427,965],[477,1016],[774,720],[1463,720],[1463,1145],[1751,1145],[1751,1211],[1212,1211],[1138,1137],[1064,1211],[578,1211],[477,1110],[378,1211],[181,1211]],
@@ -136,7 +142,7 @@
   function mount(canvas) {
     var ctx = canvas.getContext("2d");
     if (!ctx) return null;
-    var shape = logo(canvas.getAttribute("data-wire") === "ks-link" ? "ks-link" : "ks-c");
+    var shape = logo(LOGOS[canvas.getAttribute("data-wire")] ? canvas.getAttribute("data-wire") : "ks-c");
     var tag = canvas.getAttribute("data-tag") || "";
     var box = bounds(shape.edges);
     shape.edges.forEach(function (e) {

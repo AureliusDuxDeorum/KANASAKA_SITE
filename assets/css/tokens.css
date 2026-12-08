@@ -10,6 +10,9 @@
   /* ── Type ── */
   --font-body: "Chakra Petch", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: "Tektur", "Chakra Petch", system-ui, sans-serif;
+  /* Saira Light: only for text that makes a statement or catches the eye (page titles, the thesis, index rows, figures,
+     the closing call to action). Tektur (--font-display) is the all-rounder for everything else, small text included. */
+  --font-headline: "Saira", "Tektur", "Chakra Petch", system-ui, sans-serif;
   --font-mono: "Share Tech Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   /* seven-step UI scale + two fluid display sizes */
@@ -22,6 +25,8 @@
   --text-2xl: 32px; /* page / card headings */
   --text-display-1: clamp(40px, 6vw, 64px);
   --text-display-2: clamp(28px, 4vw, 40px);
+  --text-display-3: clamp(52px, 10.5vw, 136px); /* product index rows */
+  --text-statement: clamp(28px, 4.4vw, 60px); /* the thesis sentence */
 
   --leading-body: 1.6;
   --leading-tight: 1.15;

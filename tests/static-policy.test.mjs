@@ -191,7 +191,7 @@ test("fonts: every @font-face and preload points at a file that exists", () => {
   assert.ok(refs.size >= 2);
   for (const ref of refs) assert.ok(fs.existsSync(path.join(ROOT, ref.slice(1))), ref + " is missing");
   const faces = read("assets/css/style.css");
-  for (const family of ["Chakra Petch", "Share Tech Mono", "Tektur"]) {
+  for (const family of ["Chakra Petch", "Share Tech Mono", "Tektur", "Saira"]) {
     assert.ok(faces.includes('font-family: "' + family + '"'), family + " must be loaded, not assumed installed");
   }
 });
