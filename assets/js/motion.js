@@ -228,58 +228,6 @@
     root.classList.add("fx-ready");
   }
 
-  // ── nav indicator: one underline that slides between the top-level links ──
-  function mountNavIndicator() {
-    var nav = document.querySelector(".site-nav");
-    if (!nav || nav.querySelector(".nav-indicator") || state.motion === "off") return;
-
-    var indicator = document.createElement("span");
-    indicator.className = "nav-indicator";
-    indicator.setAttribute("aria-hidden", "true");
-    nav.appendChild(indicator);
-    nav.classList.add("has-indicator");
-
-    function links() {
-      return nav.querySelectorAll(":scope > .nav-item > .nav-link");
-    }
-
-    function place(link) {
-      if (!link) { // the menu is an overlay at every width: no sliding indicator
-        indicator.classList.remove("is-on");
-        return;
-      }
-      var navRect = nav.getBoundingClientRect();
-      var rect = link.getBoundingClientRect();
-      var padding = 14; // .nav-link horizontal padding: underline spans the word
-      indicator.style.setProperty("--x", rect.left - navRect.left + padding + "px");
-      indicator.style.setProperty("--w", String(Math.max(1, rect.width - padding * 2)));
-      indicator.classList.add("is-on");
-    }
-
-    function home() {
-      place(nav.querySelector(":scope > .nav-item > .nav-link.active"));
-    }
-
-    links().forEach(function (link) {
-      link.addEventListener("pointerenter", function () {
-        place(link);
-      });
-      link.addEventListener("focus", function () {
-        place(link);
-      });
-    });
-    nav.addEventListener("pointerleave", home);
-    nav.addEventListener("focusout", function () {
-      window.setTimeout(function () {
-        if (!nav.contains(document.activeElement)) home();
-      }, 0);
-    });
-    window.addEventListener("resize", home);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(home);
-    home();
-
-  }
-
   // ── scroll progress hairline (CSS scroll-driven animation, no JS per frame) ──
   function mountScrollProgress() {
     if (document.querySelector(".scroll-progress") || state.motion === "off") return;
@@ -396,7 +344,6 @@
 
   function mount() {
     mountReveal();
-    mountNavIndicator();
     mountScrollProgress();
     mountAtmosphere();
     mountGlitch();
@@ -430,9 +377,7 @@
     isGlitchy: isGlitchy,
     transition: transition,
     mount: mount,
-    // the header was rebuilt (sign-in state): attach the nav indicator again
-    remountNav: function () {
-      if (mounted) mountNavIndicator();
-    },
+    // kept for callers: the header no longer carries a sliding indicator, so there is nothing to attach again
+    remountNav: function () {},
   };
 })();

@@ -118,6 +118,24 @@
     },
   ];
 
+  // The menu's two side columns (the left one is NAV): what to walk through, and the links people look for.
+  var MENU_TOURS = [
+    { label: "KS_C", href: "/products/ks-c/tour/", note: "The coding agent, one idea per screen." },
+    { label: "KS_Link", href: "/products/ks-link/tour/", note: "The encrypted messenger." },
+    { label: "KS_AV", href: "/products/ks-av/tour/", note: "The antivirus in design." },
+    { label: "KANASAKA", href: "/company/tour/", note: "The five principles we build by." },
+  ];
+  var MENU_QUICK = [
+    { label: "Downloads", href: "/downloads/" },
+    { label: "Changelog", href: "/changelog/" },
+    { label: "System status", href: "/support/system-status/" },
+    { label: "Report a vulnerability", href: "/legal/security/disclosure/" },
+    { label: "Contact", href: "/support/contact/" },
+    { label: "Privacy", href: "/legal/privacy/" },
+    { label: "Terms", href: "/legal/terms/" },
+    { label: "Impressum", href: "/legal/impressum/" },
+  ];
+
   var LOGO_PATH =
     "M0,0 L101.6,0 L101.6,514.4 L615.98,0 L761.75,0 L380.73,380.7 L460.22,460.1 L920.35,0 L1523.6,0 L1523.6,101.8 L964.6,101.8 L863.1,203.08 L863.1,334.88 L1523.6,334.88 L1523.6,606.05 L1371.35,761.85 L615.98,761.85 L460.22,606.05 L307.35,761.85 L0,761.85 Z M761.75,304.45 L761.75,436.43 L1421.9,436.43 L1421.9,565.2 L1326.98,660.12 L659.85,660.12 L533.25,533 Z M307.35,453.7 L387.48,533 L260.35,660.12 L101.6,660.12 Z";
 
@@ -181,14 +199,24 @@
       );
     });
 
-    // Sign-in controls for the collapsed (menu button) layout; hidden on the desktop
-    // layout where `.header-auth` shows them. main.js keeps both in step.
-    out.push(
-      '<div class="nav-account"><a class="auth-link" href="/login/">Log In</a>' +
-        '<a class="auth-link secondary" href="/register/">Register</a></div>'
-    );
+    var tours = MENU_TOURS.map(function (t) {
+      return '<li><a href="' + esc(t.href) + '"><span>' + esc(t.label) + "</span><small>" + esc(t.note) + "</small></a></li>";
+    }).join("");
+    var quick = MENU_QUICK.map(function (q) {
+      return '<li><a href="' + esc(q.href) + '">' + esc(q.label) + "</a></li>";
+    }).join("");
 
-    return '<nav class="site-nav" aria-label="Main navigation">' + out.join("") + "</nav>";
+    // Sign-in controls live in the menu (the bar holds only Search, Download and the menu button);
+    // main.js keeps the markup below in step with the session.
+    return (
+      '<nav class="site-nav" aria-label="Main navigation">' +
+      '<div class="nav-col nav-main"><span class="nav-label">Navigation</span>' + out.join("") + "</div>" +
+      '<div class="nav-col"><span class="nav-label">Tours</span><ul class="nav-tours">' + tours + "</ul></div>" +
+      '<div class="nav-col"><span class="nav-label">Quick links</span><ul class="nav-quick">' + quick + "</ul>" +
+      '<div class="nav-account"><a class="auth-link" href="/login/">Log In</a>' +
+      '<a class="auth-link secondary" href="/register/">Register</a></div></div>' +
+      "</nav>"
+    );
   }
 
   // The sign-in controls are the one part that depends on who is looking, so

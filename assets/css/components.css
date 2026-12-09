@@ -1046,38 +1046,74 @@ html:has(.site-nav.open) {
   inset: 0;
   z-index: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.8fr);
   align-content: start;
   gap: var(--space-8) var(--space-12);
   max-height: none;
-  padding: calc(var(--space-24) + var(--space-8)) var(--gutter) var(--space-12);
+  padding: calc(var(--space-24) + var(--space-8)) max(var(--gutter), calc((100vw - var(--container)) / 2)) var(--space-12);
   background: var(--color-base);
   border: 0;
   overflow-y: auto;
 }
 
+/* three columns under hairlines, each with a small label, as on a printed index */
+.site-nav.open .nav-col {
+  min-width: 0;
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border-light);
+}
+
+.nav-label {
+  display: block;
+  margin-bottom: var(--space-6);
+  color: var(--color-text-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+.site-nav:not(.open) .nav-label {
+  display: none;
+}
+
+/* left: the sections, large, each with its pages as small indented links */
+.site-nav.open .nav-item {
+  width: auto;
+  margin-bottom: var(--space-4);
+}
+
 .site-nav.open .nav-link {
-  padding: 0 0 var(--space-3);
-  border-bottom: var(--border-width) solid var(--color-border);
+  display: inline-block;
+  width: auto;
+  padding: 0;
+  border: 0;
   font-family: var(--font-headline);
   font-weight: 300;
-  font-size: var(--text-xl);
+  font-size: var(--text-2xl);
+  line-height: 1.2;
   letter-spacing: var(--tracking-display);
   text-transform: none;
 }
 
 .site-nav.open .nav-dropdown {
-  display: block;
-  padding: var(--space-3) 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-2) 0 0;
   border: 0;
   background: transparent;
 }
 
 .site-nav.open .nav-dropdown a {
-  display: block;
-  padding: var(--space-1) 0;
+  padding: 0;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
+}
+
+.site-nav.open .nav-dropdown a::before {
+  content: "\21B3\00A0";
+  color: var(--color-text-subtle);
 }
 
 .site-nav.open .nav-dropdown a:hover,
@@ -1086,9 +1122,70 @@ html:has(.site-nav.open) {
   color: var(--color-text);
 }
 
+/* middle and right: plain lists */
+.nav-tours,
+.nav-quick {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-tours a {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.nav-tours span {
+  font-family: var(--font-headline);
+  font-weight: 300;
+  font-size: var(--text-xl);
+}
+
+.nav-tours small {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.nav-quick a {
+  display: block;
+  padding: var(--space-2) 0;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.nav-tours a:hover span,
+.nav-quick a:hover,
+.nav-tours a:focus-visible span,
+.nav-quick a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 .site-nav.open .nav-account {
-  grid-column: 1 / -1;
-  max-width: 28rem;
+  max-width: 24rem;
+  margin-top: var(--space-6);
+}
+
+@media (max-width: 1099px) {
+  .site-nav.open {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .site-nav.open .nav-main {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 639px) {
+  .site-nav.open {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: calc(var(--space-16) + var(--space-8));
+  }
 }
 
 @media (max-width: 560px) {
@@ -1103,10 +1200,6 @@ html:has(.site-nav.open) {
   }
 }
 
-/* the sliding underline belongs to an inline nav; the menu overlay has none */
-.nav-indicator {
-  display: none !important;
-}
 
 /* ── Faint geometry: a few 0, 45 and 90 degree lines behind a page header, so the page is not a void ── */
 

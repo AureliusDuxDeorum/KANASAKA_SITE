@@ -74,10 +74,50 @@
           }
         });
       },
-      { threshold: 0.6 }
+      { threshold: 0.35 }
     );
     scenes.forEach(function (scene) {
       io.observe(scene);
+    });
+
+    // A, B, C: each diagram steps through its three parts. It plays through once when its slide arrives, and a click on a node
+    // or a letter takes over (and stops the automatic stepping).
+    Array.prototype.slice.call(root.querySelectorAll("[data-abc]")).forEach(function (abc) {
+      var nodes = Array.prototype.slice.call(abc.querySelectorAll(".abc-node"));
+      var steps = Array.prototype.slice.call(abc.querySelectorAll(".abc-step"));
+      var slide = abc.closest(".story-scene");
+      var timer = null;
+      var played = false;
+
+      function show(i) {
+        nodes.forEach(function (n, k) {
+          n.classList.toggle("is-on", k === i);
+        });
+        steps.forEach(function (s, k) {
+          s.classList.toggle("is-on", k === i);
+        });
+      }
+      function stop() {
+        if (timer) window.clearInterval(timer);
+        timer = null;
+      }
+      abc.addEventListener("click", function (event) {
+        var target = event.target.closest("[data-i]");
+        if (!target || !abc.contains(target)) return;
+        stop();
+        show(Number(target.getAttribute("data-i")));
+      });
+      new MutationObserver(function () {
+        if (!slide.classList.contains("is-active") || played) return;
+        played = true;
+        var i = 0;
+        show(0);
+        timer = window.setInterval(function () {
+          i += 1;
+          show(i);
+          if (i >= steps.length - 1) stop();
+        }, 3500);
+      }).observe(slide, { attributes: true, attributeFilter: ["class"] });
     });
 
     links.forEach(function (a) {

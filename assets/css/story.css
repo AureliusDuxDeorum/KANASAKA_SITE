@@ -276,3 +276,214 @@ html.has-story .story-rail {
     display: none;
   }
 }
+
+/* a fixed strip under the header, as on a product page: where you are, and the way on */
+.story-strip {
+  display: none;
+}
+
+html.has-story .story-strip {
+  position: fixed;
+  top: calc(var(--space-24) - var(--space-2));
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  justify-content: space-between;
+  max-width: var(--container);
+  margin: 0 auto;
+  padding-inline: var(--gutter);
+  color: var(--color-text-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+html.has-story .story-strip a {
+  color: inherit;
+  text-decoration: none;
+  pointer-events: auto;
+}
+
+html.has-story .story-strip a:hover,
+html.has-story .story-strip a:focus-visible {
+  color: var(--color-text);
+}
+
+.story-end-gap {
+  height: var(--space-12);
+}
+
+/* ── A, B, C: a three-part diagram you step through (the nodes and the letters are the same control) ── */
+
+.story-line--small {
+  max-width: 28ch;
+  font-size: var(--text-display-1);
+}
+
+.abc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  margin-top: var(--space-8);
+}
+
+.abc-nodes {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  padding-top: var(--space-2);
+}
+
+.abc-track {
+  position: absolute;
+  top: calc(var(--space-2) + 9px);
+  left: 0;
+  right: 0;
+  height: var(--border-width);
+  background: var(--color-text);
+  transform-origin: left;
+}
+
+.abc-node,
+.abc-letter {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.abc-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.abc-box {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--color-text);
+  background: var(--color-base);
+}
+
+.abc-node.is-on {
+  color: var(--color-text);
+}
+
+.abc-node.is-on .abc-box {
+  background: var(--color-text);
+}
+
+.abc-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.abc-step {
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border-light);
+  color: var(--color-text-muted);
+}
+
+.abc-step p {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+
+.abc-letter {
+  color: var(--color-text-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-wide);
+}
+
+.abc-step.is-on {
+  border-top-color: var(--color-text);
+  color: var(--color-text);
+}
+
+.abc-step.is-on .abc-letter {
+  color: var(--color-text);
+}
+
+.abc-step.is-on .abc-letter::before {
+  content: "[";
+}
+
+.abc-step.is-on .abc-letter::after {
+  content: "]";
+}
+
+.abc-more {
+  margin: 0;
+}
+
+.abc-more a {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.abc-more a::after {
+  content: " \2197";
+}
+
+@media (max-width: 799px) {
+  .abc-steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+}
+
+html.has-story .abc-step:not(.is-on) p {
+  opacity: 0.45;
+}
+
+html.has-story .abc-nodes,
+html.has-story .abc-steps,
+html.has-story .abc-more {
+  opacity: 0;
+  transform: translateY(var(--space-4));
+  transition: opacity 700ms var(--ease) 250ms, transform 700ms var(--ease) 250ms;
+}
+
+html.has-story .is-active .abc-nodes,
+html.has-story .is-active .abc-steps,
+html.has-story .is-active .abc-more {
+  opacity: 1;
+  transform: none;
+}
+
+html.has-story .abc-track {
+  transform: scaleX(0);
+  transition: transform 1100ms var(--ease) 300ms;
+}
+
+html.has-story .is-active .abc-track {
+  transform: scaleX(1);
+}
+
+html[data-motion="reduced"].has-story .abc-nodes,
+html[data-motion="reduced"].has-story .abc-steps,
+html[data-motion="reduced"].has-story .abc-more,
+html[data-motion="reduced"].has-story .abc-track {
+  transition: none;
+}
