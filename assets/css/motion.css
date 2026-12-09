@@ -345,15 +345,41 @@ html[data-motion] .scroll-hint.is-gone {
   }
 }
 
-/* ── Page header geometry: fades in once, a few pixels from the right ── */
+/* ── Page entrance: the header's lines rise in one after another, and the geometry is drawn across ── */
+
+html:not([data-motion="off"]) .page-header .breadcrumb,
+html:not([data-motion="off"]) .page-header h1,
+html:not([data-motion="off"]) .page-header .page-lead,
+html:not([data-motion="off"]) .page-header .page-actions {
+  animation: ks-rise 640ms var(--ease) both;
+}
+
+html:not([data-motion="off"]) .page-header h1 {
+  animation-delay: 90ms;
+}
+
+html:not([data-motion="off"]) .page-header .page-lead {
+  animation-delay: 200ms;
+}
+
+html:not([data-motion="off"]) .page-header .page-actions {
+  animation-delay: 300ms;
+}
 
 html:not([data-motion="off"]) .page-header::after {
-  animation: ks-geo-in 900ms var(--ease) both;
+  animation: ks-geo-in 1600ms var(--ease) 150ms both;
+}
+
+@keyframes ks-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
 }
 
 @keyframes ks-geo-in {
   from {
     opacity: 0;
-    transform: translateX(24px);
+    clip-path: inset(0 100% 0 0);
   }
 }
