@@ -2,6 +2,38 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://kanasaka.com/</loc></url>
   <url><loc>https://kanasaka.com/changelog/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-0-0/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-1-0/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-1-1/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-10-0/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-2-0/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-3-0/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-3-1/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-4-0/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-4-1/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-4-2/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-4-3/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-5-0/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-5-1/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-5-2/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-5-3/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-5-4/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-6-0/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-6-1/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-6-2/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-6-3/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-6-4/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-6-5/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-6-6/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-6-7/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-6-8/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-6-9/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-7-0/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-8-0/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-8-1/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-9-0/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-9-1/</loc></url>
+  <url><loc>https://kanasaka.com/changelog/version-1-9-2/</loc></url>
   <url><loc>https://kanasaka.com/company/</loc></url>
   <url><loc>https://kanasaka.com/company/about/</loc></url>
   <url><loc>https://kanasaka.com/company/principles/</loc></url>
@@ -12,6 +44,16 @@
   <url><loc>https://kanasaka.com/company/principles/separation-of-duties/</loc></url>
   <url><loc>https://kanasaka.com/company/tour/</loc></url>
   <url><loc>https://kanasaka.com/downloads/</loc></url>
+  <url><loc>https://kanasaka.com/downloads/ks-av/</loc></url>
+  <url><loc>https://kanasaka.com/downloads/ks-c/</loc></url>
+  <url><loc>https://kanasaka.com/downloads/ks-c/ks-c-for-android/</loc></url>
+  <url><loc>https://kanasaka.com/downloads/ks-c/ks-c-for-linux/</loc></url>
+  <url><loc>https://kanasaka.com/downloads/ks-c/ks-c-for-windows/</loc></url>
+  <url><loc>https://kanasaka.com/downloads/ks-link/</loc></url>
+  <url><loc>https://kanasaka.com/downloads/ks-link/ks-link-for-android/</loc></url>
+  <url><loc>https://kanasaka.com/downloads/ks-link/ks-link-for-ios/</loc></url>
+  <url><loc>https://kanasaka.com/downloads/ks-link/ks-link-for-linux/</loc></url>
+  <url><loc>https://kanasaka.com/downloads/ks-link/ks-link-for-windows/</loc></url>
   <url><loc>https://kanasaka.com/legal/</loc></url>
   <url><loc>https://kanasaka.com/legal/cookies/</loc></url>
   <url><loc>https://kanasaka.com/legal/impressum/</loc></url>
@@ -116,5 +158,29 @@
   <url><loc>https://kanasaka.com/support/</loc></url>
   <url><loc>https://kanasaka.com/support/contact/</loc></url>
   <url><loc>https://kanasaka.com/support/faq/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/can-kanasaka-read-my-messages/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/do-i-need-a-kanasaka-com-account-to-use-ks-c/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/do-i-need-a-kanasaka-com-account-to-use-ks-link/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/does-kanasaka-see-my-code-or-prompts/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/how-are-kanasaka-com-accounts-protected/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/how-do-i-delete-my-ks-link-account/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/how-do-i-report-a-security-problem/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/how-do-i-update-ks-link/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/how-is-my-personal-data-handled/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/is-everything-in-ks-link-end-to-end-encrypted/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/is-it-safe-to-let-an-agent-run-commands/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/is-ks-c-fast-and-cheap/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/is-the-website-down/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/what-are-the-stage-reviews/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/what-is-ks-c/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/what-is-ks-link/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/where-is-kanasaka-based-and-how-do-i-reach-you/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/where-is-my-message-history-stored/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/which-cookies-does-the-website-use/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/which-model-does-ks-c-use/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/which-platforms-are-supported/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/why-does-my-system-warn-me-when-i-install-it/</loc></url>
+  <url><loc>https://kanasaka.com/support/faq/will-things-change/</loc></url>
   <url><loc>https://kanasaka.com/support/system-status/</loc></url>
+  <url><loc>https://kanasaka.com/tours/</loc></url>
 </urlset>

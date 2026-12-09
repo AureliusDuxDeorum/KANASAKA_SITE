@@ -348,7 +348,7 @@
 
     // The shell data normally arrives with its own <script> tag; this is the
     // fallback for a page that lacks it.
-    if (!window.KanasakaShell) await loadScript("/assets/js/shell.js?v=b79cc35e");
+    if (!window.KanasakaShell) await loadScript("/assets/js/shell.js?v=84c77182");
 
     // Header and footer first: the session check is a network call, and the
     // page used to sit without its header until it came back. The sign-in

@@ -29,6 +29,16 @@
         { label: "Technical overview", href: "/legal/products/" },
       ],
     },
+    {
+      label: "Tours",
+      href: "/tours/",
+      children: [
+        { label: "KS_C tour", href: "/products/ks-c/tour/" },
+        { label: "KS_Link tour", href: "/products/ks-link/tour/" },
+        { label: "KS_AV tour", href: "/products/ks-av/tour/" },
+        { label: "KANASAKA tour", href: "/company/tour/" },
+      ],
+    },
     { label: "Downloads", href: "/downloads/" },
     {
       label: "Security",
@@ -76,6 +86,7 @@
         { label: "KS_C", href: "/products/ks-c/" },
         { label: "KS_Link", href: "/products/ks-link/" },
         { label: "KS_AV", href: "/products/ks-av/" },
+        { label: "Tours", href: "/tours/" },
         { label: "Downloads", href: "/downloads/" },
         { label: "Technical overview", href: "/legal/products/" },
       ],

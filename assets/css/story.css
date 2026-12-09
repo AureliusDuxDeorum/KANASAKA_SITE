@@ -1,10 +1,9 @@
-/* Tour pages: one idea per screen, driven by scroll. Each .story-scene is tall; its .story-stage sticks to the screen while
-   story.js sets --p (0 to 1) on the scene as you move through it, and everything below is a function of --p
-   (opacity, a translate, a scaleX: no layout work while scrolling). Without script, or with motion off, the page is just the
-   same content stacked: --p stays 1 and nothing sticks. Light and simple on purpose. */
+/* Tour pages: one slide per screen. Scrolling moves from one slide to the next (CSS scroll snap), and a slide plays its own
+   short entrance when it arrives (story.js marks the current one .is-active). Nothing is tied to how far you have scrolled
+   inside a slide, so there is nothing to scrub, nothing to lag. Without script, or with motion off, the page is the same
+   content stacked in plain sections. Light and simple on purpose. */
 
 .story-scene {
-  --p: 1;
   position: relative;
   padding-block: var(--space-24);
 }
@@ -118,79 +117,134 @@
   display: none;
 }
 
-.at-0 { --at: 0.05; }
-.at-1 { --at: 0.17; }
-.at-2 { --at: 0.29; }
-.at-3 { --at: 0.41; }
-.at-4 { --at: 0.53; }
-.at-5 { --at: 0.65; }
+.at-0 { --n: 0; }
+.at-1 { --n: 1; }
+.at-2 { --n: 2; }
+.at-3 { --n: 3; }
+.at-4 { --n: 4; }
+.at-5 { --n: 5; }
 
 .story-rail {
   display: none;
 }
 
-/* ── With script and motion allowed ── */
+/* ── With script and motion allowed: slides ── */
+
+html.has-story {
+  scroll-snap-type: y mandatory;
+}
 
 html.has-story .story-scene {
-  height: 240vh;
+  height: 100vh;
+  height: 100svh;
   padding: 0;
-}
-
-html.has-story .story-scene--intro {
-  height: 210vh;
-}
-
-html.has-story .story-scene--long {
-  height: 340vh;
+  display: flex;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
 }
 
 html.has-story .story-stage {
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  height: 100svh;
+  width: 100%;
   min-height: 0;
-  overflow: hidden;
 }
 
-/* a sentence fades in over the first sixth of its scene and out over the last */
+/* the closing call to action is a slide too, and the footer is reached from it */
+html.has-story .story-end {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+html.has-story .story-end > .container {
+  width: 100%;
+}
+
+html.has-story .site-footer {
+  scroll-snap-align: end;
+}
+
+/* what a slide shows on arrival: its parts settle in one after another */
+html.has-story .story-kicker,
 html.has-story .story-line,
-html.has-story .story-kicker--fade {
-  opacity: min(clamp(0, calc(var(--p) * 6), 1), clamp(0, calc((1 - var(--p)) * 6), 1));
-  transform: translateY(calc((0.5 - var(--p)) * var(--space-8)));
+html.has-story .story-sub,
+html.has-story .story-hint {
+  opacity: 0;
+  transform: translateY(var(--space-4));
+  transition:
+    opacity 700ms var(--ease),
+    transform 700ms var(--ease);
 }
 
-html.has-story .story-scene--last .story-line {
-  opacity: clamp(0, calc(var(--p) * 6), 1);
+html.has-story .story-line {
+  transition-delay: 120ms;
+}
+
+html.has-story .story-sub {
+  transition-delay: 240ms;
+}
+
+html.has-story .story-hint {
+  transition-delay: 600ms;
+}
+
+html.has-story .is-active .story-kicker,
+html.has-story .is-active .story-line,
+html.has-story .is-active .story-sub,
+html.has-story .is-active .story-hint {
+  opacity: 1;
+  transform: none;
 }
 
 html.has-story .story-rule,
 html.has-story .story-track {
-  transform: scaleX(clamp(0, calc(var(--p) * 1.25), 1));
+  transform: scaleX(0);
+  transition: transform 1100ms var(--ease) 200ms;
 }
 
-html.has-story .story-scene--intro .story-sub,
-html.has-story .story-scene--intro .story-hint {
-  opacity: min(clamp(0, calc((var(--p) - 0.1) * 8), 1), clamp(0, calc((0.9 - var(--p)) * 8), 1));
-}
-
-html.has-story .story-scene--intro .story-title {
-  opacity: clamp(0, calc((1 - var(--p)) * 5), 1);
+html.has-story .is-active .story-rule,
+html.has-story .is-active .story-track {
+  transform: scaleX(1);
 }
 
 html.has-story .story-node {
-  opacity: clamp(0.3, calc((var(--p) - var(--at, 0)) * 14 + 0.3), 1);
+  opacity: 0.3;
+  transition: opacity 500ms var(--ease) calc(500ms + var(--n, 0) * 380ms);
 }
 
 html.has-story .story-node::after {
-  opacity: clamp(0, calc((var(--p) - var(--at, 0)) * 14), 1);
+  opacity: 0;
+  transition: opacity 500ms var(--ease) calc(500ms + var(--n, 0) * 380ms);
 }
 
-/* the side index: A B C ..., the one you are in shown in brackets */
+html.has-story .is-active .story-node,
+html.has-story .is-active .story-node::after {
+  opacity: 1;
+}
+
+/* the title of the first slide is simply there */
+html.has-story .story-title {
+  opacity: 1;
+}
+
+html[data-motion="reduced"].has-story .story-kicker,
+html[data-motion="reduced"].has-story .story-line,
+html[data-motion="reduced"].has-story .story-sub,
+html[data-motion="reduced"].has-story .story-hint,
+html[data-motion="reduced"].has-story .story-rule,
+html[data-motion="reduced"].has-story .story-track,
+html[data-motion="reduced"].has-story .story-node,
+html[data-motion="reduced"].has-story .story-node::after {
+  transition: none;
+}
+
+/* the side index: A B C ..., the slide you are in shown in brackets */
 html.has-story .story-rail {
   position: fixed;
   top: 50%;
-  left: var(--space-16); /* clear of the page's own vertical readout at the edge */
+  left: var(--space-4); /* in the margin, clear of the text column */
   z-index: 40;
   display: flex;
   flex-direction: column;
