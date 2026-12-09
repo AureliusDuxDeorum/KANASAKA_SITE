@@ -26,6 +26,8 @@
   --text-display-1: clamp(40px, 6vw, 64px);
   --text-display-2: clamp(28px, 4vw, 40px);
   --text-display-3: clamp(52px, 10.5vw, 136px); /* product index rows */
+  --text-story: clamp(36px, 6.4vw, 92px); /* one sentence per screen on the tour pages */
+  --text-story-title: clamp(72px, 17vw, 240px); /* the product name opening a tour */
   --text-statement: clamp(28px, 4.4vw, 60px); /* the thesis sentence */
 
   --leading-body: 1.6;

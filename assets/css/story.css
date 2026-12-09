@@ -1,0 +1,224 @@
+/* Tour pages: one idea per screen, driven by scroll. Each .story-scene is tall; its .story-stage sticks to the screen while
+   story.js sets --p (0 to 1) on the scene as you move through it, and everything below is a function of --p
+   (opacity, a translate, a scaleX: no layout work while scrolling). Without script, or with motion off, the page is just the
+   same content stacked: --p stays 1 and nothing sticks. Light and simple on purpose. */
+
+.story-scene {
+  --p: 1;
+  position: relative;
+  padding-block: var(--space-24);
+}
+
+.story-stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-6);
+  max-width: var(--container);
+  min-height: 50vh;
+  margin: 0 auto;
+  padding-inline: var(--gutter);
+}
+
+.story-kicker,
+.story-hint {
+  margin: 0;
+  color: var(--color-text-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+.story-title {
+  margin: 0;
+  font-family: var(--font-headline);
+  font-weight: 300;
+  font-size: var(--text-story-title);
+  line-height: 0.95;
+  letter-spacing: var(--tracking-display);
+}
+
+.story-line {
+  max-width: 20ch;
+  margin: 0;
+  font-family: var(--font-headline);
+  font-weight: 300;
+  font-size: var(--text-story);
+  line-height: 1.08;
+  letter-spacing: var(--tracking-display);
+}
+
+.story-sub {
+  max-width: 44ch;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-lg);
+  line-height: 1.5;
+}
+
+.story-rule {
+  display: block;
+  width: 100%;
+  height: var(--border-width);
+  background: var(--color-text);
+  transform-origin: left;
+}
+
+/* a diagram that is only a line and its nodes */
+.story-nodes {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-12);
+  padding-top: var(--space-8);
+}
+
+.story-track {
+  position: absolute;
+  top: calc(var(--space-8) + 9px);
+  left: 0;
+  right: 0;
+  height: var(--border-width);
+  background: var(--color-text);
+  transform-origin: left;
+}
+
+.story-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.story-node::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--color-text);
+  background: var(--color-base);
+}
+
+.story-node::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  background: var(--color-text);
+}
+
+.story-node--hollow::after {
+  display: none;
+}
+
+.at-0 { --at: 0.05; }
+.at-1 { --at: 0.17; }
+.at-2 { --at: 0.29; }
+.at-3 { --at: 0.41; }
+.at-4 { --at: 0.53; }
+.at-5 { --at: 0.65; }
+
+.story-rail {
+  display: none;
+}
+
+/* ── With script and motion allowed ── */
+
+html.has-story .story-scene {
+  height: 240vh;
+  padding: 0;
+}
+
+html.has-story .story-scene--intro {
+  height: 210vh;
+}
+
+html.has-story .story-scene--long {
+  height: 340vh;
+}
+
+html.has-story .story-stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* a sentence fades in over the first sixth of its scene and out over the last */
+html.has-story .story-line,
+html.has-story .story-kicker--fade {
+  opacity: min(clamp(0, calc(var(--p) * 6), 1), clamp(0, calc((1 - var(--p)) * 6), 1));
+  transform: translateY(calc((0.5 - var(--p)) * var(--space-8)));
+}
+
+html.has-story .story-scene--last .story-line {
+  opacity: clamp(0, calc(var(--p) * 6), 1);
+}
+
+html.has-story .story-rule,
+html.has-story .story-track {
+  transform: scaleX(clamp(0, calc(var(--p) * 1.25), 1));
+}
+
+html.has-story .story-scene--intro .story-sub,
+html.has-story .story-scene--intro .story-hint {
+  opacity: min(clamp(0, calc((var(--p) - 0.1) * 8), 1), clamp(0, calc((0.9 - var(--p)) * 8), 1));
+}
+
+html.has-story .story-scene--intro .story-title {
+  opacity: clamp(0, calc((1 - var(--p)) * 5), 1);
+}
+
+html.has-story .story-node {
+  opacity: clamp(0.3, calc((var(--p) - var(--at, 0)) * 14 + 0.3), 1);
+}
+
+html.has-story .story-node::after {
+  opacity: clamp(0, calc((var(--p) - var(--at, 0)) * 14), 1);
+}
+
+/* the side index: A B C ..., the one you are in shown in brackets */
+html.has-story .story-rail {
+  position: fixed;
+  top: 50%;
+  left: var(--space-16); /* clear of the page's own vertical readout at the edge */
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  transform: translateY(-50%);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.story-rail a {
+  color: var(--color-text-subtle);
+  text-decoration: none;
+}
+
+.story-rail a.is-active {
+  color: var(--color-text);
+}
+
+.story-rail a.is-active::before {
+  content: "[";
+}
+
+.story-rail a.is-active::after {
+  content: "]";
+}
+
+@media (max-width: 899px) {
+  html.has-story .story-rail {
+    display: none;
+  }
+}
