@@ -1107,3 +1107,110 @@ html:has(.site-nav.open) {
 .nav-indicator {
   display: none !important;
 }
+
+/* ── Faint geometry: a few 0, 45 and 90 degree lines behind a page header, so the page is not a void ── */
+
+.page-header {
+  position: relative;
+  overflow: hidden;
+}
+
+.page-header::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -1;
+  width: min(60%, 760px);
+  background: url("/assets/images/geo-a.svg") right center / contain no-repeat;
+  opacity: 0.32;
+  pointer-events: none;
+}
+
+.page-header[data-geo="b"]::after {
+  background-image: url("/assets/images/geo-b.svg");
+}
+
+.page-header[data-geo="c"]::after {
+  background-image: url("/assets/images/geo-c.svg");
+}
+
+[data-theme="light"] .page-header::after {
+  opacity: 0.5;
+}
+
+@media (max-width: 799px) {
+  .page-header::after {
+    width: 100%;
+    opacity: 0.18;
+  }
+}
+
+/* ── A topic page's way on: previous, the section, next ── */
+
+.topic-nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.topic-nav a {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4) var(--space-6) 0;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.topic-nav a:nth-child(2) {
+  align-items: center;
+  text-align: center;
+}
+
+.topic-nav a:last-child {
+  align-items: flex-end;
+  padding-right: 0;
+  text-align: right;
+}
+
+.topic-nav small {
+  color: var(--color-text-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+.topic-nav a:hover span,
+.topic-nav a:focus-visible span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.topic-nav .is-none {
+  visibility: hidden;
+}
+
+@media (max-width: 639px) {
+  .topic-nav {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .topic-nav a,
+  .topic-nav a:nth-child(2),
+  .topic-nav a:last-child {
+    align-items: flex-start;
+    padding: var(--space-4) 0;
+    text-align: left;
+  }
+}
+
+/* a long list of topics: smaller names, tighter rows */
+.index-list--compact .index-row {
+  padding-block: var(--space-6);
+}
+
+.index-list--compact .index-name {
+  font-size: var(--text-display-2);
+  line-height: 1.05;
+}

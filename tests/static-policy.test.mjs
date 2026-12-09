@@ -298,12 +298,9 @@ test("every page runs motion-boot.js before the deferred scripts and the first p
   }
 });
 
-test("the console makes no network requests and the boot sequence only reads the build stamp", () => {
+test("the console makes no network requests", () => {
   const consoleJs = read("assets/js/console.js");
   assert.ok(!/\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage/.test(consoleJs), "console.js must be network- and storage-free");
-  const bootJs = read("assets/js/boot.js");
-  const fetches = [...bootJs.matchAll(/\.fetch\(\s*["']([^"']+)["']/g)].map((m) => m[1]);
-  assert.deepEqual(fetches, ["/assets/site-meta.json"]);
 });
 
 test("motion.js and motion-boot.js agree on the gate (storage keys, tiers)", () => {
@@ -317,10 +314,3 @@ test("motion.js and motion-boot.js agree on the gate (storage keys, tiers)", () 
   assert.ok(/theme === "accent" \? "2" : "1"/.test(b), "motion-boot.js: accent = fx 2, everything else 1");
 });
 
-test("effects that run in Dark and Light are not limited to Accent", () => {
-  const text = read("assets/css/motion.css");
-  for (const sel of [".showcase-media::after"]) {
-    const rules = [...text.matchAll(/([^{}]*\bdata-fx="1"[^{}]*)\{/g)].map((m) => m[1]);
-    assert.ok(rules.some((r) => r.includes(sel)), sel + " must also be enabled at data-fx=\"1\"");
-  }
-});

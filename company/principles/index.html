@@ -34,16 +34,16 @@
   <link rel="preload" href="/assets/fonts/ChakraPetch-Regular-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/ShareTechMono-Regular-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/css/tokens.css?v=94e1480c">
-  <link rel="stylesheet" href="/assets/css/style.css?v=e9030cef">
+  <link rel="stylesheet" href="/assets/css/style.css?v=11284655">
   <link rel="stylesheet" href="/assets/css/redesign.css?v=a4623d35">
-  <link rel="stylesheet" href="/assets/css/components.css?v=ad722da5">
-  <link rel="stylesheet" href="/assets/css/motion.css?v=28822d53">
+  <link rel="stylesheet" href="/assets/css/components.css?v=bced105c">
+  <link rel="stylesheet" href="/assets/css/motion.css?v=f95dc973">
   <link rel="stylesheet" href="/assets/css/console.css?v=84f8057e">
   <script src="/assets/js/motion-boot.js?v=f8491e9f"></script>
   <script defer src="/assets/js/password-policy.js?v=798cda94"></script>
   <script defer src="/assets/js/auth.js?v=6b93f33a"></script>
   <script defer src="/assets/js/shell.js?v=b79cc35e"></script>
-  <script defer src="/assets/js/main.js?v=37449ad7"></script>
+  <script defer src="/assets/js/main.js?v=f9cea410"></script>
 </head>
 <body>
 <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -54,7 +54,7 @@
 
 <main id="main-content">
 
-  <section class="page-header">
+  <section class="page-header" data-geo="a">
     <div class="container">
       <nav class="breadcrumb" aria-label="Breadcrumb">
         <a href="/">Home</a><span aria-hidden="true">/</span><a href="/company/">Company</a><span aria-hidden="true">/</span><span aria-current="page">Principles</span>
@@ -66,99 +66,45 @@
 
   <section class="section">
     <div class="container">
-      <div class="section-header">
-        <span class="kicker">Security by design</span>
-        <h2>What could go wrong, and who could make it</h2>
-      </div>
-      <ul class="feature-list">
-        <li class="feature">
-          <h3>Asked first</h3>
-          <p>The question is put to each choice from the start, not added at the end.</p>
+      <ul class="index-list index-list--compact">
+        <li>
+          <a class="index-row" href="/company/principles/security-by-design/">
+            <span class="index-num" aria-hidden="true">/1</span>
+            <span class="index-body"><span class="index-name">Security by design</span><span class="index-desc">What could go wrong, and who could make it</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>In practice</h3>
-          <p>KS_C reviews its own work at six stages, with a separate reviewer. KS_AV is designed before it is coded.</p>
+        <li>
+          <a class="index-row" href="/company/principles/defence-in-depth/">
+            <span class="index-num" aria-hidden="true">/2</span>
+            <span class="index-body"><span class="index-name">Defence in depth</span><span class="index-desc">No single check carries the weight</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="container">
-      <div class="section-header">
-        <span class="kicker">Defence in depth</span>
-        <h2>No single check carries the weight</h2>
-      </div>
-      <ul class="feature-list">
-        <li class="feature">
-          <h3>Each layer can fail</h3>
-          <p>So there is another behind it.</p>
+        <li>
+          <a class="index-row" href="/company/principles/least-privilege/">
+            <span class="index-num" aria-hidden="true">/3</span>
+            <span class="index-body"><span class="index-name">Least privilege</span><span class="index-desc">Only what the job needs</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>In practice</h3>
-          <p>The site refuses cross-site requests twice, limits sign-in attempts in the application and at the network edge, and ships a Content Security Policy that blocks any script it did not serve.</p>
+        <li>
+          <a class="index-row" href="/company/principles/separation-of-duties/">
+            <span class="index-num" aria-hidden="true">/4</span>
+            <span class="index-body"><span class="index-name">Separation of duties</span><span class="index-desc">Who does it does not approve it</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="container">
-      <div class="section-header">
-        <span class="kicker">Least privilege</span>
-        <h2>Only what the job needs</h2>
-      </div>
-      <ul class="feature-list">
-        <li class="feature">
-          <h3>Every part, token and dependency</h3>
-          <p>Gets what its job needs and no more.</p>
-        </li>
-        <li class="feature">
-          <h3>In practice</h3>
-          <p>KS_C commands run in a sandbox with only the project writable. KS_AV splits a small privileged service from an unprivileged window. The site has no runtime dependencies.</p>
+        <li>
+          <a class="index-row" href="/company/principles/kiss/">
+            <span class="index-num" aria-hidden="true">/5</span>
+            <span class="index-body"><span class="index-name">KISS</span><span class="index-desc">The simplest design that fully delivers</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
       </ul>
     </div>
   </section>
-
-  <section class="section">
-    <div class="container">
-      <div class="section-header">
-        <span class="kicker">Separation of duties</span>
-        <h2>Who does it does not approve it</h2>
-      </div>
-      <ul class="feature-list">
-        <li class="feature">
-          <h3>Author and reviewer differ</h3>
-          <p>The one who made the work is not the one who passes it.</p>
-        </li>
-        <li class="feature">
-          <h3>In practice</h3>
-          <p>KS_C&rsquo;s reviewer is a separate model call with none of the author&rsquo;s context. A role change on this site needs a second factor and the password again.</p>
-        </li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="container">
-      <div class="section-header">
-        <span class="kicker">KISS</span>
-        <h2>The simplest design that fully delivers</h2>
-      </div>
-      <ul class="feature-list">
-        <li class="feature">
-          <h3>Simple is not less</h3>
-          <p>The best option, in its simplest form.</p>
-        </li>
-        <li class="feature">
-          <h3>In practice</h3>
-          <p>One font family set, one grid and one accent. Pages that hold real content only.</p>
-        </li>
-      </ul>
-    </div>
-  </section>
-
   <section class="section">
     <div class="container">
       <div class="cta-band">

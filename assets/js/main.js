@@ -197,57 +197,9 @@
     return node;
   }
 
-  const WORDMARK = ["K", "A", "N", "A", "S", "A", "K", "A"];
-
-  function buildAmbientRail(side) {
-    const rail = document.createElement("div");
-    rail.className = "kanasaka-rail kanasaka-rail--" + side;
-    rail.setAttribute("aria-hidden", "true");
-
-    WORDMARK.forEach(function (letter) {
-      const span = document.createElement("span");
-      span.textContent = letter;
-      rail.appendChild(span);
-    });
-
-    return rail;
-  }
-
-  function mountAmbientRails() {
-    if (document.querySelector(".kanasaka-rail") || document.getElementById("hero-wire") || document.querySelector(".settings-page")) {
-      return;
-    }
-
-    document.body.classList.add("has-rail");
-    const host = document.querySelector("main") || document.body;
-    host.appendChild(buildAmbientRail("right"));
-    // two outlined copies fading away from the solid column
-    [1, 2].forEach(function (n) {
-      const echo = buildAmbientRail("right");
-      echo.classList.add("kanasaka-rail--echo", "kanasaka-rail--echo-" + n);
-      host.appendChild(echo);
-    });
-  }
-
-  function mountPageMark() {
-    const main = document.querySelector("main");
-    if (!main || document.getElementById("hero-wire") || document.querySelector(".settings-page") || main.querySelector(".page-mark")) {
-      return;
-    }
-
-    const mark = document.createElement("div");
-    mark.className = "page-mark";
-    mark.setAttribute("aria-hidden", "true");
-    mark.textContent = "//";
-    document.body.classList.add("has-page-mark");
-    // appended, not prepended: sections are styled by :first-child / nth-child
-    main.appendChild(mark);
-  }
-
   // The sign-in state is known (or changed): swap only the sign-in controls and
   // reveal them. The rest of the header, including an open menu and the nav
-  // indicator, stays as it is. The footer is left alone because hud.js
-  // appends its readout line to it once.
+  // indicator, stays as it is. 
   function refreshHeader() {
     const header = document.getElementById("site-header");
     if (!header) return;
@@ -272,8 +224,6 @@
       renderShell(footer, window.KanasakaShell.renderFooter());
     }
 
-    mountAmbientRails();
-    mountPageMark();
   }
 
   window.KanasakaLayout = {
@@ -303,7 +253,7 @@
         return;
       }
 
-      loadScript("/assets/js/motion.js?v=9bd5c3d3").then(resolve);
+      loadScript("/assets/js/motion.js?v=3cdb4c1b").then(resolve);
     });
   }
 
@@ -311,12 +261,6 @@
     if (window.KanasakaConsole || window.__ksConsoleLoading) return;
     window.__ksConsoleLoading = true;
     loadScript("/assets/js/console.js?v=d929e090");
-  }
-
-  function loadHud() {
-    if (window.__ksHudLoaded) return;
-    window.__ksHudLoaded = true;
-    loadScript("/assets/js/hud.js?v=886a1b7d");
   }
 
   function loadLogoAnimation() {
@@ -395,19 +339,12 @@
     document.body.appendChild(banner);
   }
 
-  function loadBoot() {
-    if (window.__ksBootLoading) return;
-    window.__ksBootLoading = true;
-    loadScript("/assets/js/boot.js?v=8ba54a55");
-  }
-
   async function boot() {
     initTheme();
     initCookieConsent();
 
     // Scripts that do not depend on the session start loading straight away.
     const motionReady = loadMotion();
-    loadBoot();
 
     // The shell data normally arrives with its own <script> tag; this is the
     // fallback for a page that lacks it.
@@ -418,7 +355,6 @@
     // controls stay hidden until the session is known, then the header is
     // rebuilt once with the real state.
     mountLayout(true);
-    loadHud();
     loadConsole();
 
     if (window.KanasakaAuth) {

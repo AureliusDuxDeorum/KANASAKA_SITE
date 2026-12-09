@@ -64,159 +64,6 @@ html[data-motion="full"] .page-header + .section[data-reveal]::before {
   display: none;
 }
 
-/* ── Bracket reticle (cards, callouts, CTA bands, product media) ──────────
-   Four corner ticks drawn with gradients on one pseudo-element. Shown static
-   everywhere; they draw in on reveal (fx>=1) and "lock" tighter on hover. */
-
-.card,
-.cta-band,
-.callout,
-.showcase-media {
-  position: relative;
-}
-
-.card::before,
-.cta-band::before,
-.callout::before,
-.showcase-media::before {
-  --tick: var(--color-text-muted);
-  --len: 14px;
-  content: "";
-  position: absolute;
-  inset: 6px;
-  z-index: 2;
-  pointer-events: none;
-  background:
-    linear-gradient(var(--tick), var(--tick)) top left / var(--len) 1px no-repeat,
-    linear-gradient(var(--tick), var(--tick)) top left / 1px var(--len) no-repeat,
-    linear-gradient(var(--tick), var(--tick)) top right / var(--len) 1px no-repeat,
-    linear-gradient(var(--tick), var(--tick)) top right / 1px var(--len) no-repeat,
-    linear-gradient(var(--tick), var(--tick)) bottom left / var(--len) 1px no-repeat,
-    linear-gradient(var(--tick), var(--tick)) bottom left / 1px var(--len) no-repeat,
-    linear-gradient(var(--tick), var(--tick)) bottom right / var(--len) 1px no-repeat,
-    linear-gradient(var(--tick), var(--tick)) bottom right / 1px var(--len) no-repeat;
-  opacity: 0.8;
-}
-
-html[data-motion="full"][data-fx="1"] .card::before,
-html[data-motion="full"][data-fx="1"] .cta-band::before,
-html[data-motion="full"][data-fx="1"] .callout::before,
-html[data-motion="full"][data-fx="1"] .showcase-media::before,
-html[data-motion="full"][data-fx="2"] .card::before,
-html[data-motion="full"][data-fx="2"] .cta-band::before,
-html[data-motion="full"][data-fx="2"] .callout::before,
-html[data-motion="full"][data-fx="2"] .showcase-media::before {
-  transition:
-    transform 600ms var(--ease),
-    opacity 600ms var(--ease);
-}
-
-/* draw in: start oversized and faint, settle when the item is revealed */
-html.fx-ready[data-motion="full"][data-fx="1"] .card[data-reveal]:not(.is-in)::before,
-html.fx-ready[data-motion="full"][data-fx="1"] .cta-band[data-reveal]:not(.is-in)::before,
-html.fx-ready[data-motion="full"][data-fx="1"] .callout[data-reveal]:not(.is-in)::before,
-html.fx-ready[data-motion="full"][data-fx="2"] .card[data-reveal]:not(.is-in)::before,
-html.fx-ready[data-motion="full"][data-fx="2"] .cta-band[data-reveal]:not(.is-in)::before,
-html.fx-ready[data-motion="full"][data-fx="2"] .callout[data-reveal]:not(.is-in)::before {
-  transform: scale(1.1);
-  opacity: 0;
-}
-
-/* lock on hover */
-html[data-motion="full"][data-fx="1"] .card:hover::before,
-html[data-motion="full"][data-fx="1"] .cta-band:hover::before,
-html[data-motion="full"][data-fx="1"] .callout:hover::before,
-html[data-motion="full"][data-fx="2"] .card:hover::before,
-html[data-motion="full"][data-fx="2"] .cta-band:hover::before,
-html[data-motion="full"][data-fx="2"] .callout:hover::before {
-  --tick: var(--color-text);
-  transform: scale(0.985);
-  opacity: 1;
-}
-
-/* ── Text-button brackets: [ LABEL ] ───────────────────────────────────────
-   Buttons are just their word, so the brackets slide in from the sides on
-   hover / keyboard focus instead of an underline. */
-
-html[data-motion="full"][data-fx="1"] .button:not([disabled]),
-html[data-motion="full"][data-fx="2"] .button:not([disabled]) {
-  position: relative;
-}
-
-html[data-motion="full"][data-fx="1"] .button:not([disabled])::before,
-html[data-motion="full"][data-fx="1"] .button:not([disabled])::after,
-html[data-motion="full"][data-fx="2"] .button:not([disabled])::before,
-html[data-motion="full"][data-fx="2"] .button:not([disabled])::after {
-  display: block;
-  position: absolute;
-  top: 50%;
-  bottom: auto;
-  left: auto;
-  right: auto;
-  width: auto;
-  height: auto;
-  background: none;
-  color: var(--color-text);
-  font-family: var(--font-display);
-  font-size: var(--text-md);
-  line-height: 1;
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    transform var(--duration-fast) var(--ease),
-    opacity var(--duration-fast) var(--ease);
-}
-
-html[data-motion="full"][data-fx="1"] .button:not([disabled])::before,
-html[data-motion="full"][data-fx="2"] .button:not([disabled])::before {
-  content: "[";
-  left: calc(var(--button-pad-x) - 12px);
-  transform: translate(-6px, -50%);
-}
-
-html[data-motion="full"][data-fx="1"] .button:not([disabled])::after,
-html[data-motion="full"][data-fx="2"] .button:not([disabled])::after {
-  content: "]";
-  right: calc(var(--button-pad-x) - 12px);
-  transform: translate(6px, -50%);
-}
-
-html[data-motion="full"][data-fx="1"] .button:not([disabled]):hover::before,
-html[data-motion="full"][data-fx="1"] .button:not([disabled]):hover::after,
-html[data-motion="full"][data-fx="1"] .button:not([disabled]):focus-visible::before,
-html[data-motion="full"][data-fx="1"] .button:not([disabled]):focus-visible::after,
-html[data-motion="full"][data-fx="2"] .button:not([disabled]):hover::before,
-html[data-motion="full"][data-fx="2"] .button:not([disabled]):hover::after,
-html[data-motion="full"][data-fx="2"] .button:not([disabled]):focus-visible::before,
-html[data-motion="full"][data-fx="2"] .button:not([disabled]):focus-visible::after {
-  opacity: 1;
-}
-
-html[data-motion="full"][data-fx="1"] .button:not([disabled]):hover::before,
-html[data-motion="full"][data-fx="1"] .button:not([disabled]):focus-visible::before,
-html[data-motion="full"][data-fx="2"] .button:not([disabled]):hover::before,
-html[data-motion="full"][data-fx="2"] .button:not([disabled]):focus-visible::before {
-  transform: translate(0, -50%);
-}
-
-html[data-motion="full"][data-fx="1"] .button:not([disabled]):hover::after,
-html[data-motion="full"][data-fx="1"] .button:not([disabled]):focus-visible::after,
-html[data-motion="full"][data-fx="2"] .button:not([disabled]):hover::after,
-html[data-motion="full"][data-fx="2"] .button:not([disabled]):focus-visible::after {
-  transform: translate(0, -50%);
-}
-
-/* the brackets replace the underline */
-html[data-motion="full"][data-fx="1"] .button:not([disabled]):hover,
-html[data-motion="full"][data-fx="2"] .button:not([disabled]):hover {
-  text-decoration: none;
-}
-
-html[data-motion="full"] .button:not([disabled]):active {
-  transform: translateY(1px);
-  transition-duration: 80ms;
-}
-
 /* ── Nav: sliding indicator + stepped dropdown ──────────────────────────── */
 
 @media (min-width: 1321px) {
@@ -348,23 +195,23 @@ html[data-motion="full"][data-fx="2"] .badge--beta::before {
   }
 }
 
-/* ── Theme change: a short stepped wipe (View Transitions) ──────────────── */
+/* ── Theme change: a short fade (View Transitions) ──────────────── */
 
 html.vt-wipe::view-transition-old(root) {
   animation: none;
 }
 
 html.vt-wipe::view-transition-new(root) {
-  animation: ks-wipe 380ms steps(18, end) both;
+  animation: ks-fade 240ms var(--ease) both;
 }
 
-@keyframes ks-wipe {
+@keyframes ks-fade {
   from {
-    clip-path: inset(0 100% 0 0);
+    opacity: 0;
   }
 
   to {
-    clip-path: inset(0 0 0 0);
+    opacity: 1;
   }
 }
 
@@ -414,94 +261,6 @@ html[data-motion="full"][data-fx="2"] .callout.is-glitch::before {
   }
 }
 
-/* ── Boot sequence (assets/js/boot.js; created only when motion is full) ── */
-
-.ks-boot {
-  position: fixed;
-  inset: 0;
-  z-index: 3000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-base);
-  clip-path: inset(0 0 0 0);
-}
-
-.ks-boot-inner {
-  width: min(340px, 84vw);
-}
-
-.ks-boot-logo {
-  display: block;
-  width: 132px;
-  margin-bottom: var(--space-8);
-  fill: var(--color-text);
-  clip-path: inset(0 100% 0 0);
-}
-
-.ks-boot.is-on .ks-boot-logo {
-  clip-path: inset(0 0 0 0);
-  transition: clip-path 280ms steps(12, end);
-}
-
-.ks-boot-lines {
-  min-height: 7.5em;
-}
-
-.ks-boot-line {
-  margin: 0;
-  color: var(--color-text-subtle);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  line-height: 1.7;
-  letter-spacing: var(--tracking-label);
-  white-space: nowrap;
-}
-
-.ks-boot-line:first-child,
-.ks-boot-line:last-child {
-  color: var(--color-text);
-}
-
-/* on-demand variant (terminal BOOT / Ctrl+B): slower logo, more lines, progress bar */
-.ks-boot--long.is-on .ks-boot-logo {
-  transition: clip-path 700ms steps(20, end);
-}
-
-.ks-boot--long .ks-boot-lines {
-  min-height: calc(14 * 1.7 * var(--text-xs));
-}
-
-.ks-boot-bar {
-  height: 2px;
-  margin-top: var(--space-4);
-  background: var(--color-border);
-}
-
-.ks-boot-bar > span {
-  display: block;
-  height: 100%;
-  background: var(--color-text);
-  transform: scaleX(0);
-  transform-origin: left center;
-}
-
-.ks-boot-bar.is-fill > span {
-  transform: scaleX(1);
-  transition: transform 1300ms steps(26, end);
-}
-
-@media (max-height: 560px) {
-  .ks-boot--long .ks-boot-logo {
-    display: none;
-  }
-}
-
-.ks-boot.is-out {
-  clip-path: inset(0 0 100% 0);
-  transition: clip-path 180ms steps(9, end);
-}
-
 /* ── Page transitions (cross-document View Transitions) ───────────────────
    Chromium / Safari 18+. Elsewhere pages simply navigate. data-motion /
    data-fx are already correct on the first frame (assets/js/motion-boot.js),
@@ -518,92 +277,13 @@ html[data-motion="full"]::view-transition-old(root) {
 }
 
 html[data-motion="full"]::view-transition-new(root) {
-  animation: ks-wipe 340ms steps(16, end) both;
-}
-
-html[data-motion="full"][data-fx="2"]::view-transition-new(root) {
-  animation:
-    ks-wipe 340ms steps(16, end) both,
-    ks-glitch 140ms steps(1, end) 1 120ms;
+  animation: ks-fade 240ms var(--ease) both;
 }
 
 html:not([data-motion="full"])::view-transition-group(root),
 html:not([data-motion="full"])::view-transition-old(root),
 html:not([data-motion="full"])::view-transition-new(root) {
   animation: none;
-}
-
-/* ── Atmosphere: scanlines ────────────────────────────────────
-   All of it only where fx >= 1 (Dark, Light, Accent). Continuous pieces are
-   transform-only. Budget: the home page runs the wireframe hero canvas;
-   content pages have no continuous effect. */
-
-:root {
-  --floor-line: rgba(223, 229, 235, 0.14);
-  --scanline: rgba(223, 229, 235, 0.04);
-}
-
-[data-theme="light"] {
-  --floor-line: rgba(0, 0, 0, 0.14);
-  --scanline: rgba(0, 0, 0, 0.05);
-}
-
-/* faint static scanlines over the whole page */
-
-html[data-motion="full"][data-fx="1"] body::after,
-html[data-motion="full"][data-fx="2"] body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 39;
-  pointer-events: none;
-  background: repeating-linear-gradient(to bottom, var(--scanline) 0, var(--scanline) 1px, transparent 1px, transparent 3px);
-}
-
-/* ── Product strip hover (links only): reticle locks, scanlines over the shot ── */
-
-html[data-motion="full"][data-fx="1"] .showcase-media::after,
-html[data-motion="full"][data-fx="2"] .showcase-media::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: repeating-linear-gradient(to bottom, rgba(223, 229, 235, 0.04) 0, rgba(223, 229, 235, 0.04) 1px, transparent 1px, transparent 3px);
-}
-
-html[data-motion="full"][data-fx="1"] a.showcase-hit:hover .showcase-media::before,
-html[data-motion="full"][data-fx="2"] a.showcase-hit:hover .showcase-media::before {
-  --tick: var(--color-text);
-  transform: scale(0.97);
-  opacity: 1;
-}
-
-html[data-motion="full"][data-fx="2"] .showcase-soon.is-glitch {
-  animation: ks-glitch 140ms steps(1, end) 1;
-}
-
-/* "Off" also stops the product strip's own drift (OS reduce-motion already does, in home.css) */
-html[data-motion="off"] .showcase-track {
-  animation: none;
-}
-
-/* the header "//" carries a blinking cursor (the "Search" label sits after it) */
-html[data-motion="full"] .terminal-link-mark::after {
-  content: "_";
-  margin-left: 2px;
-  animation: caret-blink 1.8s ease-in-out infinite;
-}
-
-@keyframes caret-blink {
-  0%,
-  100% {
-    opacity: 1;
-  }
-
-  50% {
-    opacity: 0.2;
-  }
 }
 
 /* ── Touch parity: no hover on tablets and phones, so a press does the same job ── */
@@ -662,5 +342,18 @@ html[data-motion] .scroll-hint.is-gone {
   70%,
   100% {
     transform: translateY(36px);
+  }
+}
+
+/* ── Page header geometry: fades in once, a few pixels from the right ── */
+
+html:not([data-motion="off"]) .page-header::after {
+  animation: ks-geo-in 900ms var(--ease) both;
+}
+
+@keyframes ks-geo-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
   }
 }

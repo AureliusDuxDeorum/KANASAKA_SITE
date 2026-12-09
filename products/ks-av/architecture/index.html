@@ -34,16 +34,16 @@
   <link rel="preload" href="/assets/fonts/ChakraPetch-Regular-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/ShareTechMono-Regular-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/css/tokens.css?v=94e1480c">
-  <link rel="stylesheet" href="/assets/css/style.css?v=e9030cef">
+  <link rel="stylesheet" href="/assets/css/style.css?v=11284655">
   <link rel="stylesheet" href="/assets/css/redesign.css?v=a4623d35">
-  <link rel="stylesheet" href="/assets/css/components.css?v=ad722da5">
-  <link rel="stylesheet" href="/assets/css/motion.css?v=28822d53">
+  <link rel="stylesheet" href="/assets/css/components.css?v=bced105c">
+  <link rel="stylesheet" href="/assets/css/motion.css?v=f95dc973">
   <link rel="stylesheet" href="/assets/css/console.css?v=84f8057e">
   <script src="/assets/js/motion-boot.js?v=f8491e9f"></script>
   <script defer src="/assets/js/password-policy.js?v=798cda94"></script>
   <script defer src="/assets/js/auth.js?v=6b93f33a"></script>
   <script defer src="/assets/js/shell.js?v=b79cc35e"></script>
-  <script defer src="/assets/js/main.js?v=37449ad7"></script>
+  <script defer src="/assets/js/main.js?v=f9cea410"></script>
 </head>
 <body>
 <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -54,7 +54,7 @@
 
 <main id="main-content">
 
-  <section class="page-header">
+  <section class="page-header" data-geo="b">
     <div class="container">
       <nav class="breadcrumb" aria-label="Breadcrumb">
         <a href="/">Home</a><span aria-hidden="true">/</span><a href="/products/">Products</a><span aria-hidden="true">/</span><a href="/products/ks-av/">KS_AV</a><span aria-hidden="true">/</span><span aria-current="page">Architecture</span>
@@ -70,73 +70,100 @@
         <span class="kicker">Parts</span>
         <h2>Three pieces</h2>
       </div>
-      <ul class="feature-list">
-        <li class="feature">
-          <h3>The service</h3>
-          <p>A privileged background service that starts at boot, reads files, watches processes, connections and persistence points, and keeps quarantine. It never executes anything it is sent over its socket.</p>
+      <ul class="index-list index-list--compact">
+        <li>
+          <a class="index-row" href="/products/ks-av/architecture/service/">
+            <span class="index-num" aria-hidden="true">/1</span>
+            <span class="index-body"><span class="index-name">The service</span><span class="index-desc">A privileged background service that starts at boot, reads files, watches processes, connections and persistence points, and keeps quarantine.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>The window</h3>
-          <p>An unprivileged desktop window in the KS design. It runs as you and can only ask the service questions.</p>
+        <li>
+          <a class="index-row" href="/products/ks-av/architecture/window/">
+            <span class="index-num" aria-hidden="true">/2</span>
+            <span class="index-body"><span class="index-name">The window</span><span class="index-desc">An unprivileged desktop window in the KS design.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>The command line</h3>
-          <p>A CLI for the same questions, for scripts and for people who prefer a terminal.</p>
+        <li>
+          <a class="index-row" href="/products/ks-av/architecture/command-line/">
+            <span class="index-num" aria-hidden="true">/3</span>
+            <span class="index-body"><span class="index-name">The command line</span><span class="index-desc">A CLI for the same questions, for scripts and for people who prefer a terminal.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
       </ul>
     </div>
   </section>
-
   <section class="section">
     <div class="container">
       <div class="section-header">
         <span class="kicker">Method</span>
         <h2>How it is built</h2>
       </div>
-      <ul class="feature-list">
-        <li class="feature">
-          <h3>Existing kernel features only</h3>
-          <p>No kernel module of its own. It uses features Linux already has: file-access notification, eBPF, the process filesystem and netlink.</p>
+      <ul class="index-list index-list--compact">
+        <li>
+          <a class="index-row" href="/products/ks-av/architecture/existing-kernel-features-only/">
+            <span class="index-num" aria-hidden="true">/4</span>
+            <span class="index-body"><span class="index-name">Existing kernel features only</span><span class="index-desc">No kernel module of its own.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Reversible by design</h3>
-          <p>Quarantine can always be undone, and every action is logged. Nothing is deleted without your yes.</p>
+        <li>
+          <a class="index-row" href="/products/ks-av/architecture/reversible-by-design/">
+            <span class="index-num" aria-hidden="true">/5</span>
+            <span class="index-body"><span class="index-name">Reversible by design</span><span class="index-desc">Quarantine can always be undone, and every action is logged.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Signed updates</h3>
-          <p>Signature and rule updates are checked before use, since an update channel that can be spoofed is a malware delivery system.</p>
+        <li>
+          <a class="index-row" href="/products/ks-av/architecture/signed-updates/">
+            <span class="index-num" aria-hidden="true">/6</span>
+            <span class="index-body"><span class="index-name">Signed updates</span><span class="index-desc">Signature and rule updates are checked before use, since an update channel that can be spoofed is a malware delivery system.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Safe to test</h3>
-          <p>Development uses the EICAR test file and synthetic test rules. It never needs real malware.</p>
+        <li>
+          <a class="index-row" href="/products/ks-av/architecture/safe-to-test/">
+            <span class="index-num" aria-hidden="true">/7</span>
+            <span class="index-body"><span class="index-name">Safe to test</span><span class="index-desc">Development uses the EICAR test file and synthetic test rules.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
       </ul>
     </div>
   </section>
-
   <section class="section">
     <div class="container">
       <div class="section-header">
         <span class="kicker">Not goals</span>
         <h2>What it will not be</h2>
       </div>
-      <ul class="feature-list">
-        <li class="feature">
-          <h3>No cloud backend</h3>
-          <p>No accounts and no telemetry upload. Everything runs and stays local unless you turn a lookup on.</p>
+      <ul class="index-list index-list--compact">
+        <li>
+          <a class="index-row" href="/products/ks-av/architecture/no-cloud-backend/">
+            <span class="index-num" aria-hidden="true">/8</span>
+            <span class="index-body"><span class="index-name">No cloud backend</span><span class="index-desc">No accounts and no telemetry upload.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>No email or web filtering</h3>
-          <p>The scope is files, programs and the system.</p>
+        <li>
+          <a class="index-row" href="/products/ks-av/architecture/no-email-or-web-filtering/">
+            <span class="index-num" aria-hidden="true">/9</span>
+            <span class="index-body"><span class="index-name">No email or web filtering</span><span class="index-desc">The scope is files, programs and the system.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>No false claims</h3>
-          <p>The window shows real counts and real coverage only, and never claims protection it does not give.</p>
+        <li>
+          <a class="index-row" href="/products/ks-av/architecture/no-false-claims/">
+            <span class="index-num" aria-hidden="true">/10</span>
+            <span class="index-body"><span class="index-name">No false claims</span><span class="index-desc">The window shows real counts and real coverage only, and never claims protection it does not give.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
       </ul>
     </div>
   </section>
-
   <section class="section">
     <div class="container">
       <div class="callout">
@@ -145,7 +172,6 @@
       </div>
     </div>
   </section>
-
   <section class="section">
     <div class="container">
       <div class="cta-band">

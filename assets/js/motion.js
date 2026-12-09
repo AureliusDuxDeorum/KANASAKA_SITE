@@ -120,66 +120,11 @@
     if (!document.hidden && tasks.length && !rafId) rafId = window.requestAnimationFrame(tick);
   });
 
-  // ── decode: hex scramble that resolves into the real text ───────────────
-  var GLYPHS = "0123456789ABCDEF";
-  var DECODE_MS = 720;
-  // The site's text effects step on one fixed tick (about 15 Hz). Everything else on
-  // the page is compositor-driven and runs at the display rate.
+  // The one fixed tick the remaining text effects step on (about 15 Hz).
   var TICK_MS = 66;
 
-  function decode(el, force, lockWidth) {
-    if (!el || (el.hasAttribute("data-decoded") && !force) || el.children.length) return;
-    var text = el.textContent;
-    if (!text || !text.trim()) return;
-    el.setAttribute("data-decoded", "");
-
-    // keep the box stable while the glyphs change width
-    var rect = el.getBoundingClientRect();
-    el.style.minHeight = rect.height + "px";
-    if (lockWidth) {
-      // e.g. product names inside the moving strip: the strip must not change width
-      el.style.width = rect.width + "px";
-      el.style.overflow = "hidden";
-    }
-
-    // real text stays in the DOM for assistive tech; the animation is aria-hidden
-    var real = document.createElement("span");
-    real.className = "visually-hidden";
-    real.textContent = text;
-    var shown = document.createElement("span");
-    shown.setAttribute("aria-hidden", "true");
-    el.textContent = "";
-    el.appendChild(real);
-    el.appendChild(shown);
-
-    var length = text.length;
-    var lock = [];
-    for (var i = 0; i < length; i++) lock.push(0.15 + (i / length) * 0.65 + Math.random() * 0.2);
-    var start = performance.now();
-    var lastStep = -1e9;
-
-    raf(function (now) {
-      var t = (now - start) / DECODE_MS;
-      if (t >= 1) {
-        el.textContent = text;
-        el.style.minHeight = "";
-        if (lockWidth) {
-          el.style.width = "";
-          el.style.overflow = "";
-        }
-        return false;
-      }
-      if (now - lastStep < TICK_MS - 4) return true;
-      lastStep = now;
-      var out = "";
-      for (var j = 0; j < length; j++) {
-        var ch = text.charAt(j);
-        out += ch === " " || t >= lock[j] ? ch : GLYPHS.charAt((Math.random() * GLYPHS.length) | 0);
-      }
-      shown.textContent = out;
-      return true;
-    });
-  }
+  // Text simply appears: the hex-scramble "decode" effect was removed. Kept as a no-op because callers still name it.
+  function decode() {}
 
   // ── reveal choreography ────────────────────────────────────────────────
   // Sections draw their top hairline; the items inside fade/rise in a short

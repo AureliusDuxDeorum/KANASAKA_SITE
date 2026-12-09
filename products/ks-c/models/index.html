@@ -34,16 +34,16 @@
   <link rel="preload" href="/assets/fonts/ChakraPetch-Regular-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/ShareTechMono-Regular-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/css/tokens.css?v=94e1480c">
-  <link rel="stylesheet" href="/assets/css/style.css?v=e9030cef">
+  <link rel="stylesheet" href="/assets/css/style.css?v=11284655">
   <link rel="stylesheet" href="/assets/css/redesign.css?v=a4623d35">
-  <link rel="stylesheet" href="/assets/css/components.css?v=ad722da5">
-  <link rel="stylesheet" href="/assets/css/motion.css?v=28822d53">
+  <link rel="stylesheet" href="/assets/css/components.css?v=bced105c">
+  <link rel="stylesheet" href="/assets/css/motion.css?v=f95dc973">
   <link rel="stylesheet" href="/assets/css/console.css?v=84f8057e">
   <script src="/assets/js/motion-boot.js?v=f8491e9f"></script>
   <script defer src="/assets/js/password-policy.js?v=798cda94"></script>
   <script defer src="/assets/js/auth.js?v=6b93f33a"></script>
   <script defer src="/assets/js/shell.js?v=b79cc35e"></script>
-  <script defer src="/assets/js/main.js?v=37449ad7"></script>
+  <script defer src="/assets/js/main.js?v=f9cea410"></script>
 </head>
 <body>
 <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -54,7 +54,7 @@
 
 <main id="main-content">
 
-  <section class="page-header">
+  <section class="page-header" data-geo="b">
     <div class="container">
       <nav class="breadcrumb" aria-label="Breadcrumb">
         <a href="/">Home</a><span aria-hidden="true">/</span><a href="/products/">Products</a><span aria-hidden="true">/</span><a href="/products/ks-c/">KS_C</a><span aria-hidden="true">/</span><span aria-current="page">Models and modes</span>
@@ -70,63 +70,107 @@
         <span class="kicker">Providers</span>
         <h2>Your model, local or cloud</h2>
       </div>
-      <table class="data-table">
-        <thead><tr><th scope="col">Kind</th><th scope="col">Examples</th><th scope="col">Notes</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">Local</th><td>Ollama, LM Studio, any OpenAI-compatible server</td><td>Runs on your machine or network. Press Discover models to list what a server offers.</td></tr>
-          <tr><th scope="row">Cloud</th><td>Anthropic, OpenAI, Gemini, OpenRouter, Groq, DeepSeek, Mistral, Ollama cloud</td><td>Your own API key, kept in your operating system&rsquo;s keychain. Requests go only to the endpoints you configure.</td></tr>
-        </tbody>
-      </table>
-      <p class="statement-note">A mid-tier model is a good default. Task routing, a different model per kind of work, is optional under Settings &gt; Advanced.</p>
+      <ul class="index-list index-list--compact">
+        <li>
+          <a class="index-row" href="/products/ks-c/models/local/">
+            <span class="index-num" aria-hidden="true">/1</span>
+            <span class="index-body"><span class="index-name">Local</span><span class="index-desc">Runs on your machine or network.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
+        </li>
+        <li>
+          <a class="index-row" href="/products/ks-c/models/cloud/">
+            <span class="index-num" aria-hidden="true">/2</span>
+            <span class="index-body"><span class="index-name">Cloud</span><span class="index-desc">Your own API key, kept in your operating system’s keychain.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
+        </li>
+      </ul>
     </div>
   </section>
-
   <section class="section">
     <div class="container">
       <div class="section-header">
         <span class="kicker">Modes</span>
         <h2>Five ways to work</h2>
       </div>
-      <table class="data-table">
-        <thead><tr><th scope="col">Mode</th><th scope="col">What happens</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">Chat</th><td>Ask about the project. It reads and searches as it answers, and changes nothing.</td></tr>
-          <tr><th scope="row">Plan</th><td>Reads the project and drafts a plan and a to-do list. Changes no files.</td></tr>
-          <tr><th scope="row">Code</th><td>Works the to-do list one item at a time and pauses after each so you decide.</td></tr>
-          <tr><th scope="row">Auto</th><td>Works the whole list without pausing.</td></tr>
-          <tr><th scope="row">Security</th><td>Audits the project in full, fixes the gaps, then re-checks from scratch.</td></tr>
-        </tbody>
-      </table>
+      <ul class="index-list index-list--compact">
+        <li>
+          <a class="index-row" href="/products/ks-c/models/chat/">
+            <span class="index-num" aria-hidden="true">/3</span>
+            <span class="index-body"><span class="index-name">Chat</span><span class="index-desc">Ask about the project.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
+        </li>
+        <li>
+          <a class="index-row" href="/products/ks-c/models/plan/">
+            <span class="index-num" aria-hidden="true">/4</span>
+            <span class="index-body"><span class="index-name">Plan</span><span class="index-desc">Reads the project and drafts a plan and a to-do list.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
+        </li>
+        <li>
+          <a class="index-row" href="/products/ks-c/models/code/">
+            <span class="index-num" aria-hidden="true">/5</span>
+            <span class="index-body"><span class="index-name">Code</span><span class="index-desc">Works the to-do list one item at a time and pauses after each so you decide.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
+        </li>
+        <li>
+          <a class="index-row" href="/products/ks-c/models/auto/">
+            <span class="index-num" aria-hidden="true">/6</span>
+            <span class="index-body"><span class="index-name">Auto</span><span class="index-desc">Works the whole list without pausing.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
+        </li>
+        <li>
+          <a class="index-row" href="/products/ks-c/models/security/">
+            <span class="index-num" aria-hidden="true">/7</span>
+            <span class="index-body"><span class="index-name">Security</span><span class="index-desc">Audits the project in full, fixes the gaps, then re-checks from scratch.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
+        </li>
+      </ul>
     </div>
   </section>
-
   <section class="section">
     <div class="container">
       <div class="section-header">
         <span class="kicker">Tools</span>
         <h2>What the agent can use</h2>
       </div>
-      <ul class="feature-list">
-        <li class="feature">
-          <h3>Files and commands</h3>
-          <p>Read, list, glob, grep, edit and write files, run commands and background processes such as dev servers.</p>
+      <ul class="index-list index-list--compact">
+        <li>
+          <a class="index-row" href="/products/ks-c/models/files-and-commands/">
+            <span class="index-num" aria-hidden="true">/8</span>
+            <span class="index-body"><span class="index-name">Files and commands</span><span class="index-desc">Read, list, glob, grep, edit and write files, run commands and background processes such as dev servers.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Web and plugins</h3>
-          <p>Fetch web pages, search the web if you set up a service, GitHub and Blender through built-in plugins, and any tools from MCP servers you add.</p>
+        <li>
+          <a class="index-row" href="/products/ks-c/models/web-and-plugins/">
+            <span class="index-num" aria-hidden="true">/9</span>
+            <span class="index-body"><span class="index-name">Web and plugins</span><span class="index-desc">Fetch web pages, search the web if you set up a service, GitHub and Blender through built-in plugins, and any tools from MCP servers you add.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>A UI verifier</h3>
-          <p>Renders your app and compares it with a reference screenshot.</p>
+        <li>
+          <a class="index-row" href="/products/ks-c/models/ui-verifier/">
+            <span class="index-num" aria-hidden="true">/10</span>
+            <span class="index-body"><span class="index-name">A UI verifier</span><span class="index-desc">Renders your app and compares it with a reference screenshot.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Undo</h3>
-          <p>Per-edit and per-turn undo, a Changes tab with git status and diffs, and an optional per-run spend limit.</p>
+        <li>
+          <a class="index-row" href="/products/ks-c/models/undo/">
+            <span class="index-num" aria-hidden="true">/11</span>
+            <span class="index-body"><span class="index-name">Undo</span><span class="index-desc">Per-edit and per-turn undo, a Changes tab with git status and diffs, and an optional per-run spend limit.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
       </ul>
     </div>
   </section>
-
   <section class="section">
     <div class="container">
       <div class="cta-band">

@@ -34,16 +34,16 @@
   <link rel="preload" href="/assets/fonts/ChakraPetch-Regular-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/ShareTechMono-Regular-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/css/tokens.css?v=94e1480c">
-  <link rel="stylesheet" href="/assets/css/style.css?v=e9030cef">
+  <link rel="stylesheet" href="/assets/css/style.css?v=11284655">
   <link rel="stylesheet" href="/assets/css/redesign.css?v=a4623d35">
-  <link rel="stylesheet" href="/assets/css/components.css?v=ad722da5">
-  <link rel="stylesheet" href="/assets/css/motion.css?v=28822d53">
+  <link rel="stylesheet" href="/assets/css/components.css?v=bced105c">
+  <link rel="stylesheet" href="/assets/css/motion.css?v=f95dc973">
   <link rel="stylesheet" href="/assets/css/console.css?v=84f8057e">
   <script src="/assets/js/motion-boot.js?v=f8491e9f"></script>
   <script defer src="/assets/js/password-policy.js?v=798cda94"></script>
   <script defer src="/assets/js/auth.js?v=6b93f33a"></script>
   <script defer src="/assets/js/shell.js?v=b79cc35e"></script>
-  <script defer src="/assets/js/main.js?v=37449ad7"></script>
+  <script defer src="/assets/js/main.js?v=f9cea410"></script>
 </head>
 <body>
 <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -54,7 +54,7 @@
 
 <main id="main-content">
 
-  <section class="page-header">
+  <section class="page-header" data-geo="b">
     <div class="container">
       <nav class="breadcrumb" aria-label="Breadcrumb">
         <a href="/">Home</a><span aria-hidden="true">/</span><a href="/products/">Products</a><span aria-hidden="true">/</span><a href="/products/ks-c/">KS_C</a><span aria-hidden="true">/</span><span aria-current="page">Security</span>
@@ -70,70 +70,104 @@
         <span class="kicker">Threat model</span>
         <h2>What it defends against</h2>
       </div>
-      <ul class="feature-list">
-        <li class="feature">
-          <h3>Prompt injection</h3>
-          <p>Text the model reads (a file, a web page, command output, a tool result) tries to steer it.</p>
+      <ul class="index-list index-list--compact">
+        <li>
+          <a class="index-row" href="/products/ks-c/security/prompt-injection/">
+            <span class="index-num" aria-hidden="true">/1</span>
+            <span class="index-body"><span class="index-name">Prompt injection</span><span class="index-desc">Text the model reads (a file, a web page, command output, a tool result) tries to steer it.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>A hostile repository</h3>
-          <p>The project itself is written to attack the agent or the machine.</p>
+        <li>
+          <a class="index-row" href="/products/ks-c/security/hostile-repository/">
+            <span class="index-num" aria-hidden="true">/2</span>
+            <span class="index-body"><span class="index-name">A hostile repository</span><span class="index-desc">The project itself is written to attack the agent or the machine.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>A misbehaving provider or server</h3>
-          <p>A redirect, a stalled stream or a tool server that sends junk.</p>
+        <li>
+          <a class="index-row" href="/products/ks-c/security/misbehaving-provider-or-server/">
+            <span class="index-num" aria-hidden="true">/3</span>
+            <span class="index-body"><span class="index-name">A misbehaving provider or server</span><span class="index-desc">A redirect, a stalled stream or a tool server that sends junk.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Script in the app window</h3>
-          <p>The page allows only its own scripts, but the commands it can call are the real boundary, so they enforce the rules themselves.</p>
+        <li>
+          <a class="index-row" href="/products/ks-c/security/script-in-the-app-window/">
+            <span class="index-num" aria-hidden="true">/4</span>
+            <span class="index-body"><span class="index-name">Script in the app window</span><span class="index-desc">The page allows only its own scripts, but the commands it can call are the real boundary, so they enforce the rules themselves.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
       </ul>
     </div>
   </section>
-
   <section class="section">
     <div class="container">
       <div class="section-header">
         <span class="kicker">Enforced</span>
         <h2>What is enforced</h2>
       </div>
-      <ul class="feature-list">
-        <li class="feature">
-          <h3>Approvals</h3>
-          <p>Writes, commands and verification ask first unless ticked. A command that reaches outside the project always asks, with the exact command shown, whatever is ticked.</p>
+      <ul class="index-list index-list--compact">
+        <li>
+          <a class="index-row" href="/products/ks-c/security/approvals/">
+            <span class="index-num" aria-hidden="true">/5</span>
+            <span class="index-body"><span class="index-name">Approvals</span><span class="index-desc">Writes, commands and verification ask first unless ticked.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Command sandbox (Linux)</h3>
-          <p>Read-only system, only the project writable, secret folders such as <code>~/.ssh</code> and browser profiles hidden, git hooks read-only, capabilities dropped, a new session and process namespace. No network except for a plain install command.</p>
+        <li>
+          <a class="index-row" href="/products/ks-c/security/command-sandbox-linux/">
+            <span class="index-num" aria-hidden="true">/6</span>
+            <span class="index-body"><span class="index-name">Command sandbox (Linux)</span><span class="index-desc">Read-only system, only the project writable, secret folders such as ~/.ssh and browser profiles hidden, git hooks read-only, capabilities dropped, a</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Sandbox reach</h3>
-          <p>The session and system buses, keyring and agent sockets and container sockets are hidden, so a command cannot start a process outside the sandbox. Machine-level programs always ask, even behind wrappers.</p>
+        <li>
+          <a class="index-row" href="/products/ks-c/security/sandbox-reach/">
+            <span class="index-num" aria-hidden="true">/7</span>
+            <span class="index-body"><span class="index-name">Sandbox reach</span><span class="index-desc">The session and system buses, keyring and agent sockets and container sockets are hidden, so a command cannot start a process outside the sandbox.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Files that run outside the sandbox</h3>
-          <p>A write to a git hook, a CI workflow, an editor task or a build configuration file always asks, and no standing rule is offered.</p>
+        <li>
+          <a class="index-row" href="/products/ks-c/security/files-that-run-outside-the-sandbox/">
+            <span class="index-num" aria-hidden="true">/8</span>
+            <span class="index-body"><span class="index-name">Files that run outside the sandbox</span><span class="index-desc">A write to a git hook, a CI workflow, an editor task or a build configuration file always asks, and no standing rule is offered.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Hidden text</h3>
-          <p>Approval prompts show hidden, zero-width and text-reordering characters as visible markers, and say when a command uses look-alike letters.</p>
+        <li>
+          <a class="index-row" href="/products/ks-c/security/hidden-text/">
+            <span class="index-num" aria-hidden="true">/9</span>
+            <span class="index-body"><span class="index-name">Hidden text</span><span class="index-desc">Approval prompts show hidden, zero-width and text-reordering characters as visible markers, and say when a command uses look-alike letters.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Environment</h3>
-          <p>Every child process gets a filtered environment. Variables named like keys, tokens, secrets or passwords are dropped.</p>
+        <li>
+          <a class="index-row" href="/products/ks-c/security/environment/">
+            <span class="index-num" aria-hidden="true">/10</span>
+            <span class="index-body"><span class="index-name">Environment</span><span class="index-desc">Every child process gets a filtered environment.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Credential files</h3>
-          <p>The agent refuses dotenv files, private keys and credential files in reads and searches. Commits and pushes refuse secret-looking files.</p>
+        <li>
+          <a class="index-row" href="/products/ks-c/security/credential-files/">
+            <span class="index-num" aria-hidden="true">/11</span>
+            <span class="index-body"><span class="index-name">Credential files</span><span class="index-desc">The agent refuses dotenv files, private keys and credential files in reads and searches.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Paths</h3>
-          <p>Reads and writes resolve symlinks and refuse anything outside the project.</p>
+        <li>
+          <a class="index-row" href="/products/ks-c/security/paths/">
+            <span class="index-num" aria-hidden="true">/12</span>
+            <span class="index-body"><span class="index-name">Paths</span><span class="index-desc">Reads and writes resolve symlinks and refuse anything outside the project.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
       </ul>
     </div>
   </section>
-
   <section class="section">
     <div class="container">
       <div class="section-header">
@@ -146,7 +180,6 @@
       </dl>
     </div>
   </section>
-
   <section class="section">
     <div class="container">
       <div class="callout">
@@ -155,7 +188,6 @@
       </div>
     </div>
   </section>
-
   <section class="section">
     <div class="container">
       <div class="cta-band">

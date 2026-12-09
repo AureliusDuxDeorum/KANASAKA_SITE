@@ -34,16 +34,16 @@
   <link rel="preload" href="/assets/fonts/ChakraPetch-Regular-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/ShareTechMono-Regular-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/css/tokens.css?v=94e1480c">
-  <link rel="stylesheet" href="/assets/css/style.css?v=e9030cef">
+  <link rel="stylesheet" href="/assets/css/style.css?v=11284655">
   <link rel="stylesheet" href="/assets/css/redesign.css?v=a4623d35">
-  <link rel="stylesheet" href="/assets/css/components.css?v=ad722da5">
-  <link rel="stylesheet" href="/assets/css/motion.css?v=28822d53">
+  <link rel="stylesheet" href="/assets/css/components.css?v=bced105c">
+  <link rel="stylesheet" href="/assets/css/motion.css?v=f95dc973">
   <link rel="stylesheet" href="/assets/css/console.css?v=84f8057e">
   <script src="/assets/js/motion-boot.js?v=f8491e9f"></script>
   <script defer src="/assets/js/password-policy.js?v=798cda94"></script>
   <script defer src="/assets/js/auth.js?v=6b93f33a"></script>
   <script defer src="/assets/js/shell.js?v=b79cc35e"></script>
-  <script defer src="/assets/js/main.js?v=37449ad7"></script>
+  <script defer src="/assets/js/main.js?v=f9cea410"></script>
 </head>
 <body>
 <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -54,7 +54,7 @@
 
 <main id="main-content">
 
-  <section class="page-header">
+  <section class="page-header" data-geo="b">
     <div class="container">
       <nav class="breadcrumb" aria-label="Breadcrumb">
         <a href="/">Home</a><span aria-hidden="true">/</span><a href="/legal/security/">Security</a><span aria-hidden="true">/</span><span aria-current="page">kanasaka.com controls</span>
@@ -70,96 +70,131 @@
         <span class="kicker">Accounts</span>
         <h2>Sign-in and sessions</h2>
       </div>
-      <ul class="feature-list">
-        <li class="feature">
-          <h3>Passwords</h3>
-          <p>Hashed with Argon2id. At least 15 characters, checked against a blocklist. Signing in to an unknown address costs the same time as a known one, so timing does not reveal which accounts exist.</p>
+      <ul class="index-list index-list--compact">
+        <li>
+          <a class="index-row" href="/legal/security/website/passwords/">
+            <span class="index-num" aria-hidden="true">/1</span>
+            <span class="index-body"><span class="index-name">Passwords</span><span class="index-desc">Hashed with Argon2id.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Sessions</h3>
-          <p>Secure, HttpOnly, SameSite=Strict cookies with the <code>__Host-</code> prefix. Only hashes are stored, they rotate every 24 hours, and every session is revoked on sign-in, password change and when two-factor is switched off.</p>
+        <li>
+          <a class="index-row" href="/legal/security/website/sessions/">
+            <span class="index-num" aria-hidden="true">/2</span>
+            <span class="index-body"><span class="index-name">Sessions</span><span class="index-desc">Secure, HttpOnly, SameSite=Strict cookies with the __Host- prefix.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Two-factor</h3>
-          <p>An authenticator app or emailed codes, plus backup codes. Authenticator secrets are stored encrypted. Wrong codes are counted per account: after five, the challenge is destroyed. A code cannot be replayed within its 30-second step.</p>
+        <li>
+          <a class="index-row" href="/legal/security/website/two-factor/">
+            <span class="index-num" aria-hidden="true">/3</span>
+            <span class="index-body"><span class="index-name">Two-factor</span><span class="index-desc">An authenticator app or emailed codes, plus backup codes.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>App sessions</h3>
-          <p>KS_C and KS_C Remote sign in with a per-device token, stored only as a hash, limited to 150 days and revoked on password change, removing a two-factor method and account deletion.</p>
+        <li>
+          <a class="index-row" href="/legal/security/website/app-sessions/">
+            <span class="index-num" aria-hidden="true">/4</span>
+            <span class="index-body"><span class="index-name">App sessions</span><span class="index-desc">KS_C and KS_C Remote sign in with a per-device token, stored only as a hash, limited to 150 days and revoked on password change, removing a</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
       </ul>
     </div>
   </section>
-
   <section class="section">
     <div class="container">
       <div class="section-header">
         <span class="kicker">The site</span>
         <h2>Layers around every request</h2>
       </div>
-      <ul class="feature-list">
-        <li class="feature">
-          <h3>Content Security Policy</h3>
-          <p>Scripts, styles, images, fonts and connections come from this site only. No inline code and no third-party scripts. Embedding the site in a frame is refused.</p>
+      <ul class="index-list index-list--compact">
+        <li>
+          <a class="index-row" href="/legal/security/website/content-security-policy/">
+            <span class="index-num" aria-hidden="true">/5</span>
+            <span class="index-body"><span class="index-name">Content Security Policy</span><span class="index-desc">Scripts, styles, images, fonts and connections come from this site only.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Cross-site requests</h3>
-          <p>Every state-changing request from another origin is refused, in one place in front of every API route and again in each route.</p>
+        <li>
+          <a class="index-row" href="/legal/security/website/cross-site-requests/">
+            <span class="index-num" aria-hidden="true">/6</span>
+            <span class="index-body"><span class="index-name">Cross-site requests</span><span class="index-desc">Every state-changing request from another origin is refused, in one place in front of every API route and again in each route.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Rate limits</h3>
-          <p>Sign-in, registration, password reset, verification and every email or text send are limited per account, per address and per source, in the application and again at the network edge. A blocked request gets the same answer as an allowed one, so limits do not reveal accounts.</p>
+        <li>
+          <a class="index-row" href="/legal/security/website/rate-limits/">
+            <span class="index-num" aria-hidden="true">/7</span>
+            <span class="index-body"><span class="index-name">Rate limits</span><span class="index-desc">Sign-in, registration, password reset, verification and every email or text send are limited per account, per address and per source, in the</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Responses</h3>
-          <p>Database and provider details never reach the client. API responses carry the same security headers as pages.</p>
+        <li>
+          <a class="index-row" href="/legal/security/website/responses/">
+            <span class="index-num" aria-hidden="true">/8</span>
+            <span class="index-body"><span class="index-name">Responses</span><span class="index-desc">Database and provider details never reach the client.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Repository files are not served</h3>
-          <p>The site is deployed from the repository, so the schema, configuration, migrations, tests and source are answered with a 404.</p>
+        <li>
+          <a class="index-row" href="/legal/security/website/repository-files-are-not-served/">
+            <span class="index-num" aria-hidden="true">/9</span>
+            <span class="index-body"><span class="index-name">Repository files are not served</span><span class="index-desc">The site is deployed from the repository, so the schema, configuration, migrations, tests and source are answered with a 404.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
       </ul>
     </div>
   </section>
-
   <section class="section">
     <div class="container">
       <div class="section-header">
         <span class="kicker">Administration</span>
         <h2>Admin access</h2>
       </div>
-      <ul class="feature-list">
-        <li class="feature">
-          <h3>Role and second factor</h3>
-          <p>Administrative tools need an admin role and two-factor, and a role change needs the password again.</p>
+      <ul class="index-list index-list--compact">
+        <li>
+          <a class="index-row" href="/legal/security/website/role-and-second-factor/">
+            <span class="index-num" aria-hidden="true">/10</span>
+            <span class="index-body"><span class="index-name">Role and second factor</span><span class="index-desc">Administrative tools need an admin role and two-factor, and a role change needs the password again.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Lockout and audit</h3>
-          <p>Three wrong confirmations lock the action. Administrative actions are written to an audit log, and a role change emails the affected account with a link to cancel it.</p>
+        <li>
+          <a class="index-row" href="/legal/security/website/lockout-and-audit/">
+            <span class="index-num" aria-hidden="true">/11</span>
+            <span class="index-body"><span class="index-name">Lockout and audit</span><span class="index-desc">Three wrong confirmations lock the action.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
       </ul>
     </div>
   </section>
-
   <section class="section">
     <div class="container">
       <div class="section-header">
         <span class="kicker">Data</span>
         <h2>Retention</h2>
       </div>
-      <ul class="feature-list">
-        <li class="feature">
-          <h3>Security events</h3>
-          <p>Sign-in and security events, which include IP addresses and email addresses, are deleted after 90 days.</p>
+      <ul class="index-list index-list--compact">
+        <li>
+          <a class="index-row" href="/legal/security/website/security-events/">
+            <span class="index-num" aria-hidden="true">/12</span>
+            <span class="index-body"><span class="index-name">Security events</span><span class="index-desc">Sign-in and security events, which include IP addresses and email addresses, are deleted after 90 days.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
-        <li class="feature">
-          <h3>Message content</h3>
-          <p>kanasaka.com holds no message content. See the <a href="/products/ks-link/privacy/">KS_Link privacy model</a>.</p>
+        <li>
+          <a class="index-row" href="/legal/security/website/message-content/">
+            <span class="index-num" aria-hidden="true">/13</span>
+            <span class="index-body"><span class="index-name">Message content</span><span class="index-desc">kanasaka.com holds no message content.</span></span>
+            <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
+          </a>
         </li>
       </ul>
     </div>
   </section>
-
   <section class="section">
     <div class="container">
       <div class="section-header">
@@ -176,7 +211,6 @@
       <p class="statement-note">The automated test suite includes tests for each of these controls and runs on every change.</p>
     </div>
   </section>
-
   <section class="section">
     <div class="container">
       <div class="cta-band">
