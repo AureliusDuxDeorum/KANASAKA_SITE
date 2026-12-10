@@ -1122,6 +1122,23 @@ html:has(.site-nav.open) {
   color: var(--color-text);
 }
 
+/* with a pointer, the pages of a section appear only while it is hovered or focused */
+@media (hover: hover) {
+  .site-nav.open .nav-dropdown {
+    max-height: 0;
+    padding-top: 0;
+    overflow: hidden;
+    opacity: 0;
+    transition: max-height var(--duration-base, 240ms) ease, opacity var(--duration-base, 240ms) ease, padding-top var(--duration-base, 240ms) ease;
+  }
+  .site-nav.open .nav-item:hover .nav-dropdown,
+  .site-nav.open .nav-item:focus-within .nav-dropdown {
+    max-height: 12rem;
+    padding-top: var(--space-2);
+    opacity: 1;
+  }
+}
+
 /* middle and right: plain lists */
 .nav-tours,
 .nav-quick {

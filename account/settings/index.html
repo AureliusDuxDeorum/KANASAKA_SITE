@@ -19,18 +19,16 @@
   <link rel="stylesheet" href="/assets/css/tokens.css?v=94e1480c">
   <link rel="stylesheet" href="/assets/css/style.css?v=11284655">
   <link rel="stylesheet" href="/assets/css/redesign.css?v=a4623d35">
-  <link rel="stylesheet" href="/assets/css/components.css?v=d1ad9066">
+  <link rel="stylesheet" href="/assets/css/components.css?v=812471c7">
   <link rel="stylesheet" href="/assets/css/motion.css?v=bc14b915">
   <link rel="stylesheet" href="/assets/css/console.css?v=84f8057e">
-  <link rel="stylesheet" href="/assets/css/settings.css?v=f8bf18af">
+  <link rel="stylesheet" href="/assets/css/settings.css?v=07805ad2">
   <script src="/assets/js/motion-boot.js?v=f8491e9f"></script>
   <script defer src="/assets/js/password-policy.js?v=798cda94"></script>
   <script defer src="/assets/js/qrcode.js?v=34689bb5"></script>
   <script defer src="/assets/js/auth.js?v=6b93f33a"></script>
-  <script defer src="/assets/js/wire-font-outlines.js?v=e1daf27e"></script>
-  <script defer src="/assets/js/wire-font.js?v=e68f9123"></script>
-  <script defer src="/assets/js/account-wire.js?v=519edca1"></script>
-  <script defer src="/assets/js/auth-settings.js?v=1259b4d8"></script>
+  <script defer src="/assets/js/account-id.js?v=6fc83661"></script>
+  <script defer src="/assets/js/auth-settings.js?v=505b09f0"></script>
   <script defer src="/assets/js/shell.js?v=a8a99c05"></script>
   <script defer src="/assets/js/main.js?v=d2c47d4c"></script>
 </head>
@@ -53,7 +51,7 @@
           <h1>Settings</h1>
           <p>Manage your profile, appearance, and account.</p>
         </div>
-        <div class="settings-void" aria-hidden="true"><canvas id="settings-wire"></canvas></div>
+        <div class="settings-void" id="settings-identity"><span class="settings-identity-label">//ID</span><p id="settings-id" class="settings-id"></p></div>
         <nav id="settings-nav" class="settings-nav" aria-label="Account settings sections">
           <button type="button" class="settings-nav-item is-active" data-settings-panel="personal">
             <svg class="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.5 L16.5 8 L12 12.5 L7.5 8 Z"/><path d="M4.5 20.5 V17 L8.5 13.5 H15.5 L19.5 17 V20.5"/></svg>
@@ -103,9 +101,7 @@
 
             <form id="settings-profile-form" class="auth-form settings-form">
               <div class="auth-modal-step" data-step="accountId">
-                <p class="auth-eyebrow">Account &middot; Step 1 of 2</p>
-                <h1>Personal Information</h1>
-                <p class="auth-lead">Choose a unique account ID.</p>
+                <h3 class="settings-subsection-title">Step 1 of 2 &middot; Choose a unique account ID.</h3>
                 <div class="auth-field">
                   <label for="settings-account-id">Account ID</label>
                   <input id="settings-account-id" name="accountId" type="text" minlength="3" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username">
@@ -116,9 +112,7 @@
               </div>
 
               <div class="auth-modal-step" data-step="displayName" hidden>
-                <p class="auth-eyebrow">Account &middot; Step 2 of 2</p>
-                <h1>Personal Information</h1>
-                <p class="auth-lead">Choose how your name appears to others.</p>
+                <h3 class="settings-subsection-title">Step 2 of 2 &middot; Choose how your name appears to others.</h3>
                 <div class="auth-field">
                   <label for="settings-display-name">Display Name</label>
                   <input id="settings-display-name" name="displayName" type="text" maxlength="40" autocomplete="nickname">
