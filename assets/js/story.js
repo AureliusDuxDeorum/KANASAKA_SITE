@@ -46,24 +46,41 @@
     });
   }
 
-  // The background logo: scaled up past the screen, and moved so that, slide by slide, a different horizontal line of it runs
+  // The background logo. On the first slide, and again at the end, the whole logo is shown, centred, so you can tell which one it is.
+  // On the slides between, it is scaled up past the screen and moved so that, slide by slide, a different horizontal line of it runs
   // under the text (72 percent down) and a different vertical line stands at the left margin.
   var bgIndex = 0;
-  function placeBg(index) {
+  var bgFit = true;
+  function placeBg(index, fit) {
     var bg = document.querySelector(".story-bg");
     if (!bg) return;
-    if (typeof index === "number") bgIndex = index;
+    if (typeof index === "number") {
+      bgIndex = index;
+      bgFit = Boolean(fit);
+    }
     var g = bg.querySelector("g");
-    var h = bg.getAttribute("data-h").split(",").map(Number);
-    var v = bg.getAttribute("data-v").split(",").map(Number);
     var width = Number(bg.getAttribute("data-w"));
+    var height = Number(bg.getAttribute("data-height"));
+    var minx = Number(bg.getAttribute("data-minx"));
+    var miny = Number(bg.getAttribute("data-miny"));
     var vw = window.innerWidth || 1280;
     var vh = window.innerHeight || 800;
-    var scale = (1.7 * Math.max(vw, vh * 1.1)) / width;
-    var fy = h[(bgIndex * 2) % h.length];
-    var fx = v[bgIndex % v.length];
-    var x = Math.max(24, vw * 0.045) - fx * scale;
-    var y = vh * 0.72 - fy * scale;
+    var scale;
+    var x;
+    var y;
+    if (bgFit) {
+      scale = Math.min((vw * 0.8) / width, (vh * 0.55) / height);
+      x = (vw - width * scale) / 2 - minx * scale;
+      y = vh * 0.5 - (miny + height / 2) * scale;
+    } else {
+      var h = bg.getAttribute("data-h").split(",").map(Number);
+      var v = bg.getAttribute("data-v").split(",").map(Number);
+      scale = (1.7 * Math.max(vw, vh * 1.1)) / width;
+      var fy = h[(bgIndex * 2) % h.length];
+      var fx = v[bgIndex % v.length];
+      x = Math.max(24, vw * 0.045) - fx * scale;
+      y = vh * 0.72 - fy * scale;
+    }
     g.style.setProperty("transform", "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) scale(" + scale.toFixed(4) + ")");
   }
 
@@ -82,7 +99,8 @@
         entries.forEach(function (entry) {
           entry.target.classList.toggle("is-active", entry.isIntersecting);
           if (entry.isIntersecting) {
-            placeBg(scenes.indexOf(entry.target));
+            var at = scenes.indexOf(entry.target);
+            placeBg(at, at <= 0 || at === -1);
             links.forEach(function (a) {
               a.classList.toggle("is-active", a.getAttribute("href") === "#" + entry.target.id);
             });
@@ -94,9 +112,13 @@
     scenes.forEach(function (scene) {
       io.observe(scene);
     });
-    placeBg(0);
+    // the closing slide shows the whole logo again
+    Array.prototype.slice.call(root.querySelectorAll(".story-end")).forEach(function (end) {
+      io.observe(end);
+    });
+    placeBg(0, true);
     window.addEventListener("resize", function () {
-      placeBg();
+      placeBg(bgIndex, bgFit);
     });
 
     // One gesture moves exactly one slide: a wheel turn or an arrow, page or space key. (CSS scroll snap alone can leave a short
