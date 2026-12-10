@@ -487,3 +487,51 @@ html[data-motion="reduced"].has-story .abc-more,
 html[data-motion="reduced"].has-story .abc-track {
   transition: none;
 }
+
+/* ── The logo as the page's background: outlines only, scaled past the screen, a shade brighter than black. The slides sit on its
+   lines: each slide's text ends on a horizontal line of the logo, and story.js moves the logo from one slide to the next so
+   another line takes that place. ── */
+
+.story-bg {
+  display: none;
+}
+
+html.has-story .story-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.story-bg g {
+  transform-origin: 0 0;
+  transition: transform 1400ms var(--ease);
+}
+
+.story-bg path {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-opacity: 0.11;
+  stroke-width: 1.5;
+  stroke-linejoin: miter;
+  vector-effect: non-scaling-stroke;
+}
+
+html.has-story .story-stage {
+  position: relative;
+  z-index: 1;
+}
+
+/* text rests on the line: the content of a slide ends where the logo's line runs (72 percent down the screen) */
+html.has-story .story-scene:not(.story-scene--abc) .story-stage {
+  justify-content: flex-end;
+  padding-bottom: 28vh;
+  padding-bottom: 28svh;
+}
+
+html[data-motion="reduced"].has-story .story-bg g {
+  transition: none;
+}
