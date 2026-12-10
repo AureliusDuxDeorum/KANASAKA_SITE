@@ -52,51 +52,6 @@
   font-size: var(--text-lg);
   line-height: 1.55;
 }
-/* Scroll hint: a mono label over a hairline, bottom centre of the first screen. A short bright
-   segment runs down the line (motion.css); it fades out for good at the first scroll
-   (hero-wire.js adds .is-gone). With motion off it is simply there. */
-.scroll-hint {
-  position: absolute;
-  left: 50%;
-  bottom: var(--space-6);
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-  transform: translateX(-50%);
-  color: var(--color-text-subtle);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-wide);
-  text-decoration: none;
-  transition: opacity 500ms ease;
-}
-.scroll-hint:hover {
-  color: var(--color-text);
-}
-.scroll-hint-line {
-  position: relative;
-  display: block;
-  width: 1px;
-  height: 36px;
-  overflow: hidden;
-  background: var(--color-border-light);
-}
-.scroll-hint-line::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 1px;
-  height: 14px;
-  background: var(--color-text);
-}
-.scroll-hint.is-gone {
-  opacity: 0;
-  pointer-events: none;
-}
-
 /* the hero film: 16:9, centred on black so a tall or narrow screen letterboxes instead of cropping the line work.
    The headline stays in the page for screen readers and search; the film already carries the name. */
 .hero-film {

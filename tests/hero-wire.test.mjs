@@ -215,7 +215,7 @@ test("the first screen holds only the headline; the what-is-new chips come after
   assert.ok(hero.includes("KANASAKA, software and AI."));
   for (const later of ["coding agent", "Download KS_C", "Beta"]) assert.ok(!hero.includes(later), "not in the hero: " + later);
   for (const here of ["KS_C 2.0", "KS_Link alpha", "KS_AV pre-alpha"]) assert.ok(detail.slice(0, detail.indexOf("</section>")).includes(here), "after the hero: " + here);
-  assert.match(hero, /id="scroll-hint"[^>]*href="#hero-detail"[^>]*aria-label=/);
+  assert.ok(!hero.includes("scroll-hint"), "no scroll mark in the hero");
   assert.ok(html.includes('id="hero-detail"'));
 });
 
