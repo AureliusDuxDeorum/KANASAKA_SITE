@@ -1395,3 +1395,34 @@ html:has(.site-nav.open) {
   border: var(--border-width) solid var(--color-border);
   box-shadow: none;
 }
+
+/* ── Product heroes: one looping scene per product page, plain SVG, drawn in the text colour on a hairline band ── */
+
+.product-hero {
+  padding: var(--space-6) 0;
+  border-top: var(--border-width) solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.product-hero-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 52vh;
+  color: var(--color-text);
+}
+
+.product-hero .ph-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.product-hero .ph-fill {
+  fill: currentColor;
+}
+
+.product-hero .ph-dim {
+  opacity: 0.28;
+}

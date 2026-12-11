@@ -115,3 +115,7 @@ Plain, specific, third person. Sentence-case headings, no hype. Claims must matc
 ## Theme follows the device
 
 With no stored choice the site follows `prefers-color-scheme` (light or dark) and switches live when the device does; `motion-boot.js` decides before first paint and `main.js` keeps listening. Picking Dark, Light or Accent in Account Settings stores the choice; "Device" removes it again. The hero film is drawn light on black, so on the light theme it is shown inverted (`filter: invert(1) hue-rotate(180deg)` on `.hero-film`) instead of shipping a second film. No theme has shadows or glows (`--glass-shadow`, `--glass-inset` and `--color-glow` are `none`/transparent): surfaces are told apart by hairlines. Menu sub pages are a plain list beside the hovered section, under a hairline, no arrows or underlines.
+
+## Product heroes
+
+Each product page (KS_C, KS_C Craft, KS_C Security, KS_C Remote, KS_Link, KS_AV) has its own looping scene in a hairline band under the page header (`.product-hero`). They are plain inline SVG with SMIL timing, drawn in the text colour so they work in every theme, 0/45/90° geometry only: KS_C lines of code written one by one with a cursor; Craft rough lines straightened; Security a boundary whose gate opens only after an ask; Remote a pulse between a desktop and a phone; KS_Link a packet that is drawn dashed between two brackets (encrypted) and solid outside; KS_AV a scan across a field that stops at one square and asks. `product-hero.js` holds the scene on a still frame when motion is off.
