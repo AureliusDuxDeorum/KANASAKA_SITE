@@ -1097,29 +1097,64 @@ html:has(.site-nav.open) {
 }
 
 .site-nav.open .nav-dropdown {
+  position: static;
+  min-width: 0;
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: none;
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  padding: var(--space-2) 0 0;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-1) 0 var(--space-1) var(--space-4);
   border: 0;
+  border-left: var(--border-width) solid var(--color-border);
   background: transparent;
 }
 
+/* sub pages: a plain list under a hairline, as in the product menus of large sites (Apple, Microsoft),
+   no arrows, no underlines, no background; the hovered page turns full colour and gets a short tick */
 .site-nav.open .nav-dropdown a {
-  padding: 0;
+  position: relative;
+  padding: var(--space-1) 0 var(--space-1) var(--space-4);
+  border: 0;
+  background: transparent;
   color: var(--color-text-muted);
+  font-family: var(--font-body);
   font-size: var(--text-sm);
+  line-height: 1.35;
+  text-decoration: none;
+  transition: color var(--duration-fast) var(--ease-smooth);
 }
 
 .site-nav.open .nav-dropdown a::before {
-  content: "\21B3\00A0";
-  color: var(--color-text-subtle);
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 6px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-smooth);
 }
 
 .site-nav.open .nav-dropdown a:hover,
 .site-nav.open .nav-dropdown a:focus-visible,
 .site-nav.open .nav-dropdown a.active {
+  padding-left: var(--space-4);
+  background: transparent;
   color: var(--color-text);
+}
+
+.site-nav.open .nav-dropdown a:hover::before,
+.site-nav.open .nav-dropdown a:focus-visible::before,
+.site-nav.open .nav-dropdown a.active::before {
+  opacity: 1;
 }
 
 /* with a pointer, the pages of a section appear beside it while it is hovered or focused. They
@@ -1135,12 +1170,14 @@ html:has(.site-nav.open) {
     top: 0;
     left: 100%;
     z-index: 1;
+    margin: 0;
     display: none;
     flex-direction: column;
     flex-wrap: nowrap;
     gap: var(--space-1);
     min-width: 12rem;
-    padding: var(--space-2) 0;
+    padding: var(--space-1) 0 var(--space-1) var(--space-4);
+    border-left: var(--border-width) solid var(--color-border);
     white-space: nowrap;
   }
   .site-nav.open .nav-item:hover .nav-dropdown,
@@ -1334,4 +1371,27 @@ html:has(.site-nav.open) {
 .index-list--compact .index-name {
   font-size: var(--text-display-2);
   line-height: 1.05;
+}
+
+/* ── No shadows or glows in any theme: surfaces are told apart by hairlines only (on white a drop shadow reads as dirt) ── */
+
+[data-theme] {
+  --glass-shadow: none;
+  --glass-inset: none;
+  --color-glow: transparent;
+}
+
+.site-header {
+  box-shadow: none;
+}
+
+/* dialogs on the light theme: a white card with a hairline over a pale scrim, not a grey box on a dark one */
+[data-theme="light"] .auth-modal-backdrop {
+  background: rgba(255, 255, 255, 0.78);
+}
+
+[data-theme="light"] .auth-modal-card {
+  background: var(--color-base);
+  border: var(--border-width) solid var(--color-border);
+  box-shadow: none;
 }

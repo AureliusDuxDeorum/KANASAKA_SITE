@@ -9,22 +9,47 @@
     return path.endsWith("/") ? path : path + "/";
   }
 
+  // The theme follows the device (prefers-color-scheme) until the visitor picks one; "system" in the
+  // picker removes the choice again. motion-boot.js does the same before first paint.
+  const deviceScheme = window.matchMedia("(prefers-color-scheme: light)");
+
+  function storedTheme() {
+    try {
+      const stored = localStorage.getItem("kanasaka-theme");
+      return stored === "light" || stored === "dark" || stored === "accent" ? stored : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function resolveTheme() {
+    return storedTheme() || (deviceScheme.matches ? "light" : "dark");
+  }
+
   function initTheme() {
-    const stored = localStorage.getItem("kanasaka-theme");
-    const theme =
-      stored === "light" || stored === "dark" || stored === "accent" ? stored : "dark";
-    applyTheme(theme);
+    applyTheme(resolveTheme(), true);
+    const onChange = function () {
+      if (!storedTheme()) applyTheme(resolveTheme(), true);
+    };
+    if (deviceScheme.addEventListener) deviceScheme.addEventListener("change", onChange);
   }
 
-  function applyTheme(theme) {
+  function applyTheme(theme, keepChoice) {
     document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("kanasaka-theme", theme);
-    syncThemePicker(theme);
+    if (!keepChoice) {
+      try {
+        localStorage.setItem("kanasaka-theme", theme);
+      } catch (e) {
+        // storage blocked: the theme still applies for this page
+      }
+    }
+    syncThemePicker();
   }
 
-  function syncThemePicker(theme) {
+  function syncThemePicker() {
+    const choice = storedTheme() || "system";
     document.querySelectorAll("[data-theme-option]").forEach(function (button) {
-      const selected = button.getAttribute("data-theme-option") === theme;
+      const selected = button.getAttribute("data-theme-option") === choice;
       button.classList.toggle("is-selected", selected);
       button.setAttribute("aria-pressed", selected ? "true" : "false");
     });
@@ -35,6 +60,22 @@
   }
 
   function setTheme(theme) {
+    if (theme === "system") {
+      try {
+        localStorage.removeItem("kanasaka-theme");
+      } catch (e) {
+        // ignore
+      }
+      theme = resolveTheme();
+      if (window.KanasakaMotion && getTheme() !== theme) {
+        window.KanasakaMotion.transition(function () {
+          applyTheme(theme, true);
+        });
+        return;
+      }
+      applyTheme(theme, true);
+      return;
+    }
     if (theme !== "dark" && theme !== "light" && theme !== "accent") {
       return;
     }

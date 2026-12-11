@@ -62,6 +62,11 @@
   object-fit: contain;
   background: var(--color-base);
 }
+/* the film is drawn light on black; on the light theme it is inverted (greys flip, hues stay) */
+[data-theme="light"] .hero-film {
+  background: #000;
+  filter: invert(1) hue-rotate(180deg);
+}
 .hero-wire .hero-copy {
   position: absolute;
   width: 1px;

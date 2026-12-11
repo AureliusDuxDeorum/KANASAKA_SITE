@@ -11,7 +11,10 @@
     var store = window.localStorage;
 
     var theme = store.getItem("kanasaka-theme");
-    if (theme !== "light" && theme !== "dark" && theme !== "accent") theme = "dark";
+    if (theme !== "light" && theme !== "dark" && theme !== "accent") {
+      // no choice stored: follow the device
+      theme = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    }
     root.setAttribute("data-theme", theme);
 
     var pref = store.getItem("kanasaka-motion");

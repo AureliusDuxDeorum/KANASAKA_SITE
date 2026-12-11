@@ -2534,6 +2534,10 @@ body.auth-modal-open > #site-footer {
   transform: scale(1.04);
 }
 
+.theme-preview-system {
+  background: linear-gradient(135deg, #000000 50%, #ffffff 50%);
+}
+
 .theme-preview-dark {
   background: linear-gradient(135deg, #000000 55%, #DFE5EB 55%);
 }

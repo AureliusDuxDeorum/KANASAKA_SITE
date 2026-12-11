@@ -697,7 +697,7 @@
   function initThemePicker() {
     if (!window.KanasakaTheme) return;
 
-    window.KanasakaTheme.syncThemePicker(window.KanasakaTheme.getTheme());
+    window.KanasakaTheme.syncThemePicker();
 
     document.querySelectorAll("[data-theme-option]").forEach(function (button) {
       button.addEventListener("click", function () {
