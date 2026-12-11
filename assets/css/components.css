@@ -210,23 +210,6 @@
   pointer-events: none;
 }
 
-/* ── Product video ── */
-
-.product-video {
-  margin: 0;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius);
-  overflow: hidden;
-  background: #000;
-}
-
-.product-video video {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1920 / 804;
-}
-
 /* ── Callout ── */
 
 .callout {
