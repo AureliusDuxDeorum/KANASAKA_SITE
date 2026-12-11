@@ -190,3 +190,36 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* One plain sentence and one action on the first screen, over the foot of the film. */
+.hero-lede {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: 0 var(--gutter) var(--space-8);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-8);
+}
+.hero-lede p {
+  margin: 0;
+  max-width: 48ch;
+  color: var(--color-text);
+  font-size: var(--text-lg);
+  line-height: 1.5;
+}
+.hero-lede .hero-lede-actions {
+  display: flex;
+  gap: var(--space-3);
+  max-width: none;
+}
+/* On a first visit the notice bar sits over the foot of the screen: lift the sentence clear of it. */
+body:has(.terms-notice) .hero-lede {
+  padding-bottom: calc(var(--space-8) + 76px);
+}

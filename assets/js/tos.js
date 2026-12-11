@@ -1,7 +1,7 @@
 (function () {
   var TOS_KEY = "kanasaka-tos-accepted";
   var TOS_VERSION = "14";
-  var SHOW_DELAY_MS = 1000;
+  var SHOW_DELAY_MS = 400;
 
   var TERMS_HTML =
     '<section class="tos-section">' +
@@ -95,6 +95,7 @@
 
   var scheduled = false;
   var visible = false;
+  var COOKIE_ACK_KEY = "kanasaka-cookie-ack";
 
   function isAccepted() {
     try {
@@ -104,180 +105,64 @@
     }
   }
 
-  function isHomePage() {
-    var path = window.location.pathname;
-    return path === "/" || path === "/index.html";
-  }
-
-  function buildModal() {
-    var overlay = document.createElement("div");
-    overlay.id = "tos-overlay";
-    overlay.className = "tos-overlay";
-    overlay.setAttribute("role", "dialog");
-    overlay.setAttribute("aria-modal", "true");
-    overlay.setAttribute("aria-labelledby", "tos-title");
-    overlay.hidden = true;
-
-    overlay.innerHTML =
-      '<div class="tos-dialog">' +
-      '<div class="tos-dialog-header">' +
-      '<span class="coming-soon-label">Legal</span>' +
-      '<h2 id="tos-title">Terms of Service</h2>' +
-      "<p>Please review and accept our Terms of Service to continue using KANASAKA.</p>" +
-      "</div>" +
-      '<div class="tos-dialog-body" tabindex="0">' +
-      TERMS_HTML +
-      "</div>" +
-      '<div class="tos-dialog-footer">' +
-      '<label class="tos-accept-label">' +
-      '<input type="checkbox" id="tos-accept-checkbox">' +
-      "<span>I have read and agree to the Terms of Service</span>" +
-      "</label>" +
-      '<p class="tos-legal-links"><a href="/legal/terms/" target="_blank" rel="noopener">Terms of Service</a> · <a href="/legal/privacy/" target="_blank" rel="noopener">Privacy Policy</a></p>' +
-      '<div class="tos-dialog-actions">' +
-      '<div class="tos-email-panel" id="tos-email-panel" hidden>' +
-      '<label class="tos-email-label" for="tos-email-input">Email address</label>' +
-      '<div class="tos-email-row">' +
-      '<input type="email" id="tos-email-input" class="tos-email-input" placeholder="you@example.com" autocomplete="email">' +
-      '<button type="button" class="button secondary" id="tos-email-send">Send</button>' +
-      "</div>" +
-      '<p class="tos-email-status" id="tos-email-status" hidden></p>' +
-      "</div>" +
-      '<div class="tos-dialog-actions-row">' +
-      '<button type="button" class="button secondary" id="tos-receive-button">Receive Full Terms</button>' +
-      '<button type="button" class="button" id="tos-accept-button" disabled>Accept &amp; Continue</button>' +
-      "</div>" +
-      "</div>" +
-      "</div>" +
-      "</div>";
-
-    document.body.appendChild(overlay);
-    return overlay;
-  }
-
-  function bindModalActions(overlay) {
-    var checkbox = overlay.querySelector("#tos-accept-checkbox");
-    var acceptButton = overlay.querySelector("#tos-accept-button");
-    var receiveButton = overlay.querySelector("#tos-receive-button");
-    var emailPanel = overlay.querySelector("#tos-email-panel");
-    var emailInput = overlay.querySelector("#tos-email-input");
-    var emailSend = overlay.querySelector("#tos-email-send");
-    var emailStatus = overlay.querySelector("#tos-email-status");
-
-    function syncAcceptState() {
-      acceptButton.disabled = !checkbox.checked;
+  function recordAcceptance() {
+    try {
+      localStorage.setItem(TOS_KEY, TOS_VERSION);
+      localStorage.setItem(COOKIE_ACK_KEY, "1");
+    } catch (err) {
+      /* continue even if storage is blocked */
     }
 
-    function showEmailStatus(message, isError) {
-      emailStatus.textContent = message;
-      emailStatus.hidden = false;
-      emailStatus.classList.toggle("is-error", Boolean(isError));
+    if (
+      window.KanasakaAuth &&
+      window.KanasakaAuth.getSession &&
+      window.KanasakaAuth.getSession().authenticated
+    ) {
+      fetch("/api/tos/accept", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tosVersion: TOS_VERSION }),
+      }).catch(function () {
+        /* best effort */
+      });
     }
-
-    checkbox.addEventListener("change", syncAcceptState);
-
-    receiveButton.addEventListener("click", function () {
-      emailPanel.hidden = !emailPanel.hidden;
-      receiveButton.setAttribute(
-        "aria-expanded",
-        emailPanel.hidden ? "false" : "true"
-      );
-      if (!emailPanel.hidden) {
-        emailInput.focus();
-      }
-    });
-
-    emailSend.addEventListener("click", async function () {
-      var email = emailInput.value.trim();
-      emailStatus.hidden = true;
-
-      if (!email) {
-        showEmailStatus("Enter an email address.", true);
-        return;
-      }
-
-      emailSend.disabled = true;
-      emailSend.textContent = "Sending...";
-
-      try {
-        var response = await fetch("/api/terms/send", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: email }),
-        });
-        var data = await response.json();
-
-        if (!response.ok) {
-          throw new Error((data && data.error) || "Could not send email.");
-        }
-
-        showEmailStatus(
-          (data && data.message) ||
-            "If the address is valid, the full Terms of Service will arrive shortly.",
-          false
-        );
-        emailInput.value = "";
-      } catch (error) {
-        showEmailStatus(error.message || "Could not send email.", true);
-      } finally {
-        emailSend.disabled = false;
-        emailSend.textContent = "Send";
-      }
-    });
-
-    acceptButton.addEventListener("click", function () {
-      if (!checkbox.checked) {
-        return;
-      }
-
-      try {
-        localStorage.setItem(TOS_KEY, TOS_VERSION);
-      } catch (err) {
-        /* continue even if storage is blocked */
-      }
-
-      if (
-        window.KanasakaAuth &&
-        window.KanasakaAuth.getSession &&
-        window.KanasakaAuth.getSession().authenticated
-      ) {
-        fetch("/api/tos/accept", {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ tosVersion: TOS_VERSION }),
-        }).catch(function () {
-          /* best effort */
-        });
-      }
-
-      overlay.classList.remove("is-visible");
-      overlay.hidden = true;
-      document.body.classList.remove("tos-open");
-      visible = false;
-    });
   }
 
-  function showModal() {
+  // The Terms are a quiet notice at the foot of the page, never a wall: the
+  // site can be read before anything is accepted. Creating an account asks
+  // for its own, explicit agreement (register form), and the full text is at
+  // /legal/terms/.
+  function showNotice() {
     if (visible || isAccepted()) {
       return;
     }
 
-    var overlay = document.getElementById("tos-overlay") || buildModal();
+    var banner = document.createElement("div");
+    banner.className = "cookie-consent terms-notice";
+    banner.setAttribute("role", "region");
+    banner.setAttribute("aria-label", "Terms and cookie notice");
 
-    if (!overlay.dataset.bound) {
-      bindModalActions(overlay);
-      overlay.dataset.bound = "1";
-    }
+    var text = document.createElement("p");
+    text.className = "cookie-consent-text";
+    text.innerHTML =
+      'By using this site you agree to the <a href="/legal/terms/">Terms of Service</a> and the <a href="/legal/privacy/">Privacy Policy</a>. ' +
+      'It sets one strictly necessary session cookie and no tracking or advertising cookies (<a href="/legal/cookies/">Cookie Policy</a>).';
 
-    overlay.hidden = false;
-    window.requestAnimationFrame(function () {
-      overlay.classList.add("is-visible");
-      document.body.classList.add("tos-open");
-      visible = true;
-      overlay.querySelector(".tos-dialog-body").focus();
+    var ok = document.createElement("button");
+    ok.type = "button";
+    ok.className = "cookie-consent-ok";
+    ok.textContent = "Accept";
+    ok.addEventListener("click", function () {
+      recordAcceptance();
+      banner.remove();
+      visible = false;
     });
+
+    banner.appendChild(text);
+    banner.appendChild(ok);
+    document.body.appendChild(banner);
+    visible = true;
   }
 
   function scheduleShow() {
@@ -286,16 +171,11 @@
     }
 
     scheduled = true;
-    window.setTimeout(showModal, SHOW_DELAY_MS);
+    window.setTimeout(showNotice, SHOW_DELAY_MS);
   }
 
   function init() {
     if (isAccepted()) {
-      return;
-    }
-
-    if (isHomePage()) {
-      window.addEventListener("kanasaka:hero-ready", scheduleShow, { once: true });
       return;
     }
 

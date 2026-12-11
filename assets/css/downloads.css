@@ -88,3 +88,14 @@
 .dl-actions--sub {
   margin-top: 0;
 }
+
+.dl-version {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.dl-version a {
+  color: var(--color-text);
+  text-decoration: underline;
+}

@@ -210,6 +210,27 @@
   pointer-events: none;
 }
 
+/* ── Product screenshot ── */
+
+.product-shot {
+  margin: 0;
+}
+
+.product-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+  background: #000;
+}
+
+.product-shot figcaption {
+  margin-top: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
 /* ── Callout ── */
 
 .callout {
@@ -1408,4 +1429,35 @@ html:has(.site-nav.open) {
 
 .product-hero .ph-dim {
   opacity: 0.28;
+}
+
+/* The four places most visitors want, in the bar itself; the menu holds everything else. */
+.header-primary {
+  display: none;
+  align-items: center;
+  gap: var(--space-1);
+  margin-right: var(--space-2);
+}
+
+.header-primary a {
+  padding: 10px var(--space-3);
+  color: var(--color-text-muted);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-label);
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: color var(--duration-fast) var(--ease);
+}
+
+.header-primary a:hover,
+.header-primary a:focus-visible {
+  color: var(--color-text);
+}
+
+@media (min-width: 1000px) {
+  .header-primary {
+    display: flex;
+  }
 }

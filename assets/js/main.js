@@ -322,7 +322,7 @@
         return;
       }
 
-      loadScript("/assets/js/tos.js?v=6d22070a").then(resolve);
+      loadScript("/assets/js/tos.js?v=40862158").then(resolve);
     });
   }
 
@@ -354,6 +354,8 @@
 
   function initCookieConsent() {
     if (localStorage.getItem(COOKIE_ACK_KEY) === "1") return;
+    // Until the Terms are accepted, one notice (tos.js) covers both.
+    if (localStorage.getItem("kanasaka-tos-accepted") === null) return;
 
     const banner = document.createElement("div");
     banner.className = "cookie-consent";
@@ -389,7 +391,7 @@
 
     // The shell data normally arrives with its own <script> tag; this is the
     // fallback for a page that lacks it.
-    if (!window.KanasakaShell) await loadScript("/assets/js/shell.js?v=a8a99c05");
+    if (!window.KanasakaShell) await loadScript("/assets/js/shell.js?v=ff68d711");
 
     // Header and footer first: the session check is a network call, and the
     // page used to sit without its header until it came back. The sign-in

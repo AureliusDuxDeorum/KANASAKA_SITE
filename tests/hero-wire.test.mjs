@@ -208,12 +208,14 @@ test("egg: the shape stays smooth into and out of the words, and the loop resume
 });
 
 // ── first screen: the headline only, a scroll hint, the rest after one scroll ───────────────
-test("the first screen holds only the headline; the what-is-new chips come after the hero", () => {
+test("the first screen holds the headline, one plain sentence and two actions; the what-is-new chips come after the hero", () => {
   const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const hero = html.slice(html.indexOf('<section class="hero-wire"'), html.indexOf("</section>", html.indexOf('<section class="hero-wire"')));
   const detail = html.slice(html.indexOf('<section class="section hero-detail"'));
   assert.ok(hero.includes("KANASAKA, software and AI."));
-  for (const later of ["coding agent", "Download KS_C", "Beta"]) assert.ok(!hero.includes(later), "not in the hero: " + later);
+  assert.ok(hero.includes("hero-lede") && hero.includes('href="/products/ks-c/"') && hero.includes('href="/downloads/"'), "a sentence and two actions on the first screen");
+  assert.equal((hero.match(/class="button/g) || []).length, 2, "two actions, no more");
+  for (const later of ["Download KS_C", "Beta"]) assert.ok(!hero.includes(later), "not in the hero: " + later);
   for (const here of ["KS_C 2.0", "KS_Link alpha", "KS_AV pre-alpha"]) assert.ok(detail.slice(0, detail.indexOf("</section>")).includes(here), "after the hero: " + here);
   assert.ok(!hero.includes("scroll-hint"), "no scroll mark in the hero");
   assert.ok(html.includes('id="hero-detail"'));

@@ -234,6 +234,7 @@
       '<span class="site-logo-text">KANASAKA</span></a>' +
       renderNav(opts.path) +
       '<div class="header-actions">' +
+      '<nav class="header-primary" aria-label="Primary"><a href="/products/">Products</a><a href="/legal/security/">Security</a><a href="/support/">Support</a><a href="/company/">Company</a></nav>' +
       '<button type="button" class="terminal-link" aria-label="Search the site (opens the KS_Site terminal)" title="Search (Ctrl+K)">' +
       '<span class="terminal-link-mark" aria-hidden="true">//</span><span class="terminal-link-label">Search</span></button>' +
       '<a class="header-cta" href="/downloads/">Download</a>' +

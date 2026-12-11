@@ -16,8 +16,8 @@
   --font-mono: "Share Tech Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   /* seven-step UI scale + two fluid display sizes */
-  --text-2xs: 11px; /* HUD, badges, dense meta */
-  --text-xs: 12px; /* labels, captions, nav */
+  --text-2xs: 12px; /* HUD, badges, dense meta */
+  --text-xs: 13px; /* labels, captions, nav */
   --text-sm: 14px; /* UI text, secondary copy */
   --text-md: 16px; /* body */
   --text-lg: 18px; /* lead paragraphs, small headings */
