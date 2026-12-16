@@ -13,6 +13,7 @@ import {
   unusablePasswordHash,
 } from "../../../lib/google.js";
 import { approxLocation, clientIp, logAuthEvent, notifyLogin, tooManyRecentEvents } from "../../../lib/security.js";
+import { approveAppRequest } from "../../../lib/ks-link-google.js";
 import { createTwoFactorChallenge } from "../../../lib/two-factor.js";
 
 function redirect(location, cookies) {
@@ -78,7 +79,7 @@ export async function onRequestGet({ request, env }) {
   }
 
   if (!userId) {
-    const token = await createPending(env, { purpose: "signup", profile, remember: saved.remember, next: saved.next });
+    const token = await createPending(env, { purpose: "signup", profile, remember: saved.remember, next: saved.next, app: saved.app });
     return redirect("/login/google/", [clearState, cookieHeader(GOOGLE_PENDING_COOKIE, token, GOOGLE_PENDING_MINUTES * 60)]);
   }
 
@@ -88,12 +89,19 @@ export async function onRequestGet({ request, env }) {
   if (user.totp_enabled) {
     try {
       const challenge = await createTwoFactorChallenge(env, user.id, saved.remember);
-      const token = await createPending(env, { purpose: "two_factor", profile, challenge: challenge.challenge, remember: saved.remember, next: saved.next });
+      const token = await createPending(env, { purpose: "two_factor", profile, challenge: challenge.challenge, remember: saved.remember, next: saved.next, app: saved.app });
       await logAuthEvent(env, "login_2fa_required", { ip, userId: user.id, method: "google" });
       return redirect("/login/google/", [clearState, cookieHeader(GOOGLE_PENDING_COOKIE, token, GOOGLE_PENDING_MINUTES * 60)]);
     } catch {
       return fail("two_factor_unavailable");
     }
+  }
+
+  // From the KS_Link app: no website session, the app collects the result itself.
+  if (saved.app) {
+    if (!(await approveAppRequest(env, saved.app, user.id))) return fail("state");
+    await logAuthEvent(env, "google_app_approved", { ip, userId: user.id });
+    return redirect("/link/connected/", [clearState]);
   }
 
   await deleteAllUserSessions(env, user.id);

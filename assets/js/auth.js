@@ -753,6 +753,10 @@
     }
 
     if (info.purpose === "signup") {
+      if (info.app) {
+        const lead = document.getElementById("google-setup-lead");
+        if (lead) lead.textContent = "Your Google account is connected. Pick the ID this account will use on KANASAKA; KS_Link continues on its own afterwards.";
+      }
       document.getElementById("google-setup-email").textContent = info.email || "";
       document.getElementById("google-setup-name").textContent = info.name || "—";
       setupForm.hidden = false;
@@ -779,6 +783,10 @@
           }
           if (!response.ok) throw new Error((data && data.error) || "Could not create the account.");
           const next = data && typeof data.next === "string" && data.next.startsWith("/") && !data.next.startsWith("//") ? data.next : "/";
+          if (data && data.app) {
+            goAfterSignIn(next);
+            return;
+          }
           updateSession(data);
           goAfterSignIn(next);
         } catch (error) {
@@ -807,13 +815,22 @@
       const submit = verifyForm.querySelector('[type="submit"]');
       setButtonLoading(submit, true);
       try {
-        const { response, data } = await apiRequest("/api/auth/two-factor", {
+        const { response, data } = await apiRequest("/api/auth/google/verify", {
           method: "POST",
-          body: JSON.stringify({ challenge: info.challenge, code: verifyForm.querySelector('[name="code"]').value.trim() }),
+          body: JSON.stringify({ code: verifyForm.querySelector('[name="code"]').value.trim() }),
         });
+        if (response.status === 410) {
+          verifyForm.hidden = true;
+          expired.hidden = false;
+          return;
+        }
         if (!response.ok) throw new Error((data && data.error) || "Verification failed.");
+        if (data && data.app) {
+          goAfterSignIn(data.next || "/link/connected/");
+          return;
+        }
         updateSession(data);
-        goAfterSignIn("/");
+        goAfterSignIn(data && typeof data.next === "string" && data.next.startsWith("/") && !data.next.startsWith("//") ? data.next : "/");
       } catch (error) {
         showFormError(verifyForm, error.message || "Verification failed.");
         setButtonLoading(submit, false);

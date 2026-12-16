@@ -27,7 +27,7 @@ export function isValidCodeChallenge(value) {
   return CHALLENGE_PATTERN.test(String(value || ""));
 }
 
-async function s256(verifier) {
+export async function s256(verifier) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
   let binary = "";
   new Uint8Array(digest).forEach((b) => (binary += String.fromCharCode(b)));

@@ -67,14 +67,14 @@ export function clearCookieHeader(name) {
 
 // The state cookie carries "<state>.<verifier>.<nonce>.<remember>.<next>" so nothing about a pending
 // sign-in is stored on the server until Google answers.
-export function packState({ state, verifier, nonce, remember, next }) {
-  return [state, verifier, nonce, remember ? "1" : "0", base64Url(new TextEncoder().encode(next || "/"))].join(".");
+export function packState({ state, verifier, nonce, remember, next, app = "" }) {
+  return [state, verifier, nonce, remember ? "1" : "0", base64Url(new TextEncoder().encode(next || "/")), app || "-"].join(".");
 }
 
 export function unpackState(value) {
   const parts = String(value || "").split(".");
-  if (parts.length !== 5) return null;
-  const [state, verifier, nonce, remember, next] = parts;
+  if (parts.length !== 6) return null;
+  const [state, verifier, nonce, remember, next, app] = parts;
   if (!state || !verifier || !nonce) return null;
   let decoded = "/";
   try {
@@ -83,10 +83,10 @@ export function unpackState(value) {
   } catch {
     return null;
   }
-  return { state, verifier, nonce, remember: remember === "1", next: safeNextPath(decoded) };
+  return { state, verifier, nonce, remember: remember === "1", next: safeNextPath(decoded), app: app === "-" ? "" : app };
 }
 
-export async function buildAuthorizationRequest(env, { remember = true, next = "/" } = {}) {
+export async function buildAuthorizationRequest(env, { remember = true, next = "/", app = "" } = {}) {
   const state = generateRawToken(24);
   const verifier = generateRawToken(48);
   const nonce = generateRawToken(24);
@@ -103,7 +103,7 @@ export async function buildAuthorizationRequest(env, { remember = true, next = "
     code_challenge_method: "S256",
     prompt: "select_account",
   }).toString();
-  return { url: url.toString(), cookie: packState({ state, verifier, nonce, remember, next: safeNextPath(next) }) };
+  return { url: url.toString(), cookie: packState({ state, verifier, nonce, remember, next: safeNextPath(next), app }) };
 }
 
 function decodeJwtPayload(jwt) {
@@ -175,15 +175,15 @@ export function cleanDisplayName(name) {
   return cleaned || null;
 }
 
-export async function createPending(env, { purpose, profile, challenge = null, remember = true, next = "/" }) {
+export async function createPending(env, { purpose, profile, challenge = null, remember = true, next = "/", app = "" }) {
   const raw = generateRawToken(32);
   const hash = await hashSecret("gpending:" + raw, env);
   const expiresAt = new Date(Date.now() + GOOGLE_PENDING_MINUTES * 60 * 1000).toISOString();
   await env.DB.prepare(
-    `INSERT INTO google_pending (token_hash, purpose, subject, email, name, picture, challenge, remember, next_path, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO google_pending (token_hash, purpose, subject, email, name, picture, challenge, remember, next_path, expires_at, app_request)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
-    .bind(hash, purpose, profile.subject, profile.email, profile.name || null, profile.picture || null, challenge, remember ? 1 : 0, safeNextPath(next), expiresAt)
+    .bind(hash, purpose, profile.subject, profile.email, profile.name || null, profile.picture || null, challenge, remember ? 1 : 0, safeNextPath(next), expiresAt, app || null)
     .run();
   return raw;
 }

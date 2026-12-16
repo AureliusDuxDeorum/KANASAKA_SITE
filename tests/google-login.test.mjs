@@ -11,7 +11,10 @@ import { onRequestGet as callback } from "../functions/api/auth/google/callback.
 import { onRequestGet as pendingInfo } from "../functions/api/auth/google/pending.js";
 import { onRequestPost as complete } from "../functions/api/auth/google/complete.js";
 import { onRequestGet as sessionInfo } from "../functions/api/auth/session.js";
-import { onRequestPost as twoFactorLogin } from "../functions/api/auth/two-factor.js";
+import { onRequestPost as googleVerify } from "../functions/api/auth/google/verify.js";
+import { onRequestPost as appBegin } from "../functions/api/ks-link/google.js";
+import { onRequestPost as appPoll } from "../functions/api/ks-link/google-poll.js";
+import { s256 } from "../functions/lib/ks-link-oauth.js";
 import { CURRENT_TOS_VERSION } from "../functions/lib/terms.js";
 import { insertUser, json, makeEnv, ORIGIN, req, ROOT } from "./helpers.mjs";
 
@@ -247,13 +250,16 @@ test("an account with two-factor still has to enter its code after Google", asyn
     assert.ok(!back.headers.getSetCookie().some((c) => c.startsWith("__Host-kanasaka_session=") && !c.endsWith("=")), "no session before the code");
     const info = await json(await pendingInfo({ request: req("/api/auth/google/pending", { headers: { Cookie: cookiesFrom(back) } }), env }));
     assert.equal(info.purpose, "two_factor");
-    assert.ok(info.challenge);
+    assert.equal(info.challenge, undefined, "the challenge stays on the server");
 
     const code = /\b(\d{6})\b/.exec(mailed.replace(/\\n/g, " "));
     assert.ok(code, "a code was emailed");
-    const done = await twoFactorLogin({ request: req("/api/auth/two-factor", { method: "POST", body: { challenge: info.challenge, code: code[1] }, headers: IP }), env });
+    const verify = (c) => googleVerify({ request: req("/api/auth/google/verify", { method: "POST", body: { code: c }, headers: { ...IP, Cookie: cookiesFrom(back) } }), env });
+    assert.equal((await verify("000000")).status, 400, "a wrong code is refused");
+    const done = await verify(code[1]);
     assert.equal(done.status, 200);
-    assert.match(done.headers.get("set-cookie"), /^__Host-kanasaka_session=/);
+    assert.ok(done.headers.getSetCookie().some((c) => c.startsWith("__Host-kanasaka_session=") && !c.endsWith("=")));
+    assert.equal((await verify(code[1])).status, 410, "the parked sign-in is spent");
   });
   globalThis.fetch = realFetch;
 });
@@ -333,4 +339,129 @@ test("a Google-made account cannot be entered with a password, and a return path
     const res = await passwordLogin({ request: req("/api/auth/login", { method: "POST", body: { email: "ada@example.com", password }, headers: IP }), env });
     assert.equal(res.status, 401);
   }
+});
+
+// ---- the KS_Link app: begin -> browser -> Google -> poll ----
+
+const appEnv = (extra = {}) => googleEnv({ KS_LINK_OAUTH_CLIENT_ID: "ks-link", KS_LINK_OAUTH_CLIENT_SECRET: "app-secret", ...extra });
+const VERIFIER = "v".repeat(64);
+const verifierChallenge = () => s256(VERIFIER);
+const appPost = (handler, env, path, body) => handler({ request: req(path, { method: "POST", body, origin: null, headers: IP }), env });
+
+async function beginApp(env) {
+  const res = await appPost(appBegin, env, "/api/ks-link/google", { code_challenge: await verifierChallenge() });
+  assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
+  const body = await json(res);
+  assert.match(body.url, /^https:\/\/kanasaka\.com\/api\/auth\/google\/start\?app=/);
+  return body;
+}
+
+// the person's browser: opens the url, comes back from Google
+async function browserFlow(env, begin) {
+  const startRes = await start({ request: req(new URL(begin.url).pathname + new URL(begin.url).search, { headers: IP }), env });
+  assert.equal(startRes.status, 302);
+  globalThis.__nonce = new URL(startRes.headers.get("location")).searchParams.get("nonce");
+  const state = new URL(startRes.headers.get("location")).searchParams.get("state");
+  return callback({
+    request: req("/api/auth/google/callback?code=abc&state=" + encodeURIComponent(state), { headers: { ...IP, Cookie: startRes.headers.getSetCookie()[0].split(";")[0] } }),
+    env,
+  });
+}
+
+const poll = (env, request, verifier = VERIFIER) => appPost(appPoll, env, "/api/ks-link/google-poll", { request, code_verifier: verifier });
+
+test("app: a known Google account is signed in to the app without any website session", async () => {
+  const env = appEnv();
+  const user = await insertUser(env, { email: "ada@example.com", account_id: "ada" });
+  await env.DB.prepare("INSERT INTO user_identities (user_id, provider, subject) VALUES (?, 'google', '1234567890')").bind(user.id).run();
+  await withGoogle({}, async () => {
+    const begin = await beginApp(env);
+    assert.equal((await json(await poll(env, begin.request))).status, "pending");
+    assert.equal((await json(await poll(env, begin.request, "w".repeat(64)))).status, "expired", "the wrong verifier gets nothing");
+
+    const back = await browserFlow(env, begin);
+    assert.equal(back.headers.get("location"), "/link/connected/");
+    assert.ok(!back.headers.getSetCookie().some((c) => c.startsWith("__Host-kanasaka_session=") && !c.endsWith("=")), "no website session for an app sign-in");
+
+    const done = await json(await poll(env, begin.request));
+    assert.equal(done.status, "approved");
+    assert.ok(done.code && done.code.length > 20);
+    assert.equal((await json(await poll(env, begin.request))).status, "expired", "collected once");
+    const issued = await env.DB.prepare("SELECT user_id, code_challenge FROM oauth_authorizations").first();
+    assert.equal(issued.user_id, user.id);
+    assert.equal(issued.code_challenge, await verifierChallenge());
+  });
+});
+
+test("app: a first-time Google visitor makes an account through the browser and the app signs in", async () => {
+  const env = appEnv();
+  await withGoogle({}, async () => {
+    const begin = await beginApp(env);
+    const back = await browserFlow(env, begin);
+    assert.equal(back.headers.get("location"), "/login/google/");
+    const cookie = cookiesFrom(back);
+    const info = await json(await pendingInfo({ request: req("/api/auth/google/pending", { headers: { Cookie: cookie } }), env }));
+    assert.equal(info.app, true);
+    assert.equal((await json(await poll(env, begin.request))).status, "pending", "nothing until the account exists");
+
+    const ok = await complete({
+      request: req("/api/auth/google/complete", { method: "POST", body: { accountId: "ada", tosAccepted: true, tosVersion: CURRENT_TOS_VERSION }, headers: { ...IP, Cookie: cookie } }),
+      env,
+    });
+    assert.equal(ok.status, 200);
+    const body = await json(ok);
+    assert.equal(body.app, true);
+    assert.equal(body.next, "/link/connected/");
+    assert.ok(!ok.headers.getSetCookie().some((c) => c.startsWith("__Host-kanasaka_session=") && !c.endsWith("=")));
+
+    const done = await json(await poll(env, begin.request));
+    assert.equal(done.status, "approved");
+    const row = await env.DB.prepare("SELECT email, account_id FROM users").first();
+    assert.equal(row.account_id, "ada");
+  });
+});
+
+test("app: an account with two-factor needs its code in the browser before the app is signed in", async () => {
+  const env = appEnv({ RESEND_API_KEY: "re_test" });
+  const user = await insertUser(env, { email: "ada@example.com", account_id: "ada", totp_enabled: 1, twofa_email_enabled: 1 });
+  await env.DB.prepare("INSERT INTO user_identities (user_id, provider, subject) VALUES (?, 'google', '1234567890')").bind(user.id).run();
+  await withGoogle({}, async () => {
+    const google = globalThis.fetch;
+    let mailed = "";
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes("resend.com")) {
+        mailed = String(init.body);
+        return new Response(JSON.stringify({ id: "m" }), { status: 200 });
+      }
+      return google(url, init);
+    };
+    const begin = await beginApp(env);
+    const back = await browserFlow(env, begin);
+    assert.equal(back.headers.get("location"), "/login/google/");
+    assert.equal((await json(await poll(env, begin.request))).status, "pending");
+    const code = /\b(\d{6})\b/.exec(mailed.replace(/\\n/g, " "));
+    const done = await googleVerify({ request: req("/api/auth/google/verify", { method: "POST", body: { code: code[1] }, headers: { ...IP, Cookie: cookiesFrom(back) } }), env });
+    assert.equal(done.status, 200);
+    assert.equal((await json(done)).app, true);
+    assert.equal((await json(await poll(env, begin.request))).status, "approved");
+  });
+});
+
+test("app: begin needs a PKCE challenge and the app sign-in to be configured; the request id alone is useless", async () => {
+  const env = appEnv();
+  assert.equal((await appPost(appBegin, env, "/api/ks-link/google", {})).status, 400);
+  assert.equal((await appPost(appBegin, env, "/api/ks-link/google", { code_challenge: "short" })).status, 400);
+  assert.equal((await appPost(appBegin, googleEnv(), "/api/ks-link/google", { code_challenge: await verifierChallenge() })).status, 503, "no app client configured");
+  assert.equal((await appPost(appBegin, appEnv({ GOOGLE_CLIENT_ID: "" }), "/api/ks-link/google", { code_challenge: await verifierChallenge() })).status, 503, "no Google configured");
+  assert.equal((await appPost(appPoll, env, "/api/ks-link/google-poll", { request: "nope", code_verifier: VERIFIER })).status, 200);
+  assert.equal((await json(await appPost(appPoll, env, "/api/ks-link/google-poll", { request: "nope", code_verifier: VERIFIER }))).status, "expired");
+  // a browser on another site cannot drive it
+  const cross = await appBegin({ request: req("/api/ks-link/google", { method: "POST", body: { code_challenge: await verifierChallenge() }, origin: "https://evil.example", headers: IP }), env });
+  assert.equal(cross.status, 403);
+});
+
+test("app: a request that is not open cannot be used to start Google", async () => {
+  const env = appEnv();
+  const res = await start({ request: req("/api/auth/google/start?app=" + "x".repeat(43), { headers: IP }), env });
+  assert.equal(res.headers.get("location"), "/login/?google_error=state");
 });

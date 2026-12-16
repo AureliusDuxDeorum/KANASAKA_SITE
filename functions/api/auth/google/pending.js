@@ -14,6 +14,7 @@ export async function onRequestGet({ request, env }) {
     return jsonResponse({
       pending: true,
       purpose: "signup",
+      app: Boolean(pending.app_request),
       email: pending.email,
       name: pending.name || "",
       tosVersion: CURRENT_TOS_VERSION,
@@ -30,8 +31,8 @@ export async function onRequestGet({ request, env }) {
   return jsonResponse({
     pending: true,
     purpose: "two_factor",
+    app: Boolean(pending.app_request),
     email: pending.email,
-    challenge: pending.challenge,
     method: methods[0] || "email",
     methods,
     emailMasked: user && methods.includes("email") ? maskEmail(user.email) : null,

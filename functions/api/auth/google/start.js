@@ -1,4 +1,5 @@
 import { buildAuthorizationRequest, cookieHeader, GOOGLE_STATE_COOKIE, GOOGLE_STATE_MINUTES, googleConfigured, googleErrorRedirect, safeNextPath } from "../../../lib/google.js";
+import { appRequestIsOpen } from "../../../lib/ks-link-google.js";
 import { clientIp, logAuthEvent, tooManyRecentEvents } from "../../../lib/security.js";
 
 export async function onRequestGet({ request, env }) {
@@ -11,9 +12,13 @@ export async function onRequestGet({ request, env }) {
   await logAuthEvent(env, "google_start", { ip });
 
   const params = new URL(request.url).searchParams;
+  // The KS_Link app sends its person here with the request it opened (see lib/ks-link-google.js).
+  const app = params.get("app") || "";
+  if (app && !(await appRequestIsOpen(env, app))) return googleErrorRedirect("state");
   const auth = await buildAuthorizationRequest(env, {
     remember: params.get("remember") !== "0",
     next: safeNextPath(params.get("next")),
+    app,
   });
 
   return new Response(null, {

@@ -76,6 +76,7 @@ const EXPIRING_TABLES = [
   "twofa_challenges",
   "app_sessions",
   "google_pending",
+  "app_google_requests",
 ];
 
 export async function purgeExpiredRows(env) {

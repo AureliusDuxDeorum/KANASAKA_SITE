@@ -19,6 +19,7 @@ import {
   unusablePasswordHash,
 } from "../../../lib/google.js";
 import { AVATAR_MAX_BYTES, isValidImageSignature, saveAvatar } from "../../../lib/profile.js";
+import { approveAppRequest } from "../../../lib/ks-link-google.js";
 import { clientIp, logAuthEvent, notifyLogin, approxLocation, requireSameOrigin } from "../../../lib/security.js";
 import { CURRENT_TOS_VERSION } from "../../../lib/terms.js";
 
@@ -71,6 +72,15 @@ export async function onRequestPost({ request, env }) {
 
   if (pending.picture) await importAvatar(env, userId, pending.picture, saveAvatar, isValidImageSignature, AVATAR_MAX_BYTES);
   await deletePending(env, pending.hash);
+
+  // From the KS_Link app: no website session; the app collects the sign-in itself.
+  if (pending.app_request) {
+    await approveAppRequest(env, pending.app_request, userId);
+    await logAuthEvent(env, "register_success", { ip: clientIp(request), userId, method: "google-app" });
+    const headers = new Headers({ "Content-Type": "application/json", "Cache-Control": "no-store" });
+    headers.append("Set-Cookie", clearCookieHeader(GOOGLE_PENDING_COOKIE));
+    return new Response(JSON.stringify({ authenticated: false, app: true, next: "/link/connected/" }), { status: 200, headers });
+  }
 
   await deleteAllUserSessions(env, userId);
   const session = await createSession(env, userId, pending.remember !== 0);
