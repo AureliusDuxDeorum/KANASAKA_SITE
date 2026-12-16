@@ -28,6 +28,18 @@ Accounts made this way have no usable password. They can set one through *Forgot
 
 Tables: `user_identities (provider, subject, user_id)` and `google_pending`. Events in `auth_events`: `google_start`, `google_failed`, `google_linked`, `login_success` / `register_success` with `method: google`.
 
+## KS Stocks desktop app
+
+KS Stocks signs in the same way KS_Link does (a request the app opens, the person signs in with Google in their own browser, the app collects the result with a PKCE verifier), with one difference at the end: KS Stocks has no relay and no client secret, so instead of a code it gets an ordinary website session cookie.
+
+| Step | What happens |
+| --- | --- |
+| `POST /api/auth/google/app-begin` | `{ code_challenge, remember? }`; returns `{ request, url }`. The request id is prefixed `st_` |
+| browser | the person opens `url` (the normal `/api/auth/google/start?app=...`), signs in with Google, gives a two-factor code or chooses an account ID if the account needs it, and lands on `/stocks/connected/` |
+| `POST /api/auth/google/app-poll` | `{ request, code_verifier, remember? }`; `pending`, `expired`, or `approved` with the session payload and a `Set-Cookie` for the session (one live session per account, as after a password sign-in) |
+
+The `st_` prefix keeps the two apps apart: `/api/ks-link/google-poll` refuses a KS Stocks request and `app-poll` refuses a KS_Link one, and each lands on its own "connected" page. Needs only `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, not the KS_Link client variables. Events: `stocks_google_begin`, `login_success` with `method: stocks-app-google`.
+
 ## Not covered
 
 The KS_Link app sign-in (`/api/ks-link/login`) is still email + password, so a Google-only account has to set a password first. The privacy policy does not yet name Google as a sign-in provider.

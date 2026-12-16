@@ -13,7 +13,7 @@ import {
   unusablePasswordHash,
 } from "../../../lib/google.js";
 import { approxLocation, clientIp, logAuthEvent, notifyLogin, tooManyRecentEvents } from "../../../lib/security.js";
-import { approveAppRequest } from "../../../lib/ks-link-google.js";
+import { appConnectedPath, approveAppRequest } from "../../../lib/ks-link-google.js";
 import { createTwoFactorChallenge } from "../../../lib/two-factor.js";
 
 function redirect(location, cookies) {
@@ -101,7 +101,7 @@ export async function onRequestGet({ request, env }) {
   if (saved.app) {
     if (!(await approveAppRequest(env, saved.app, user.id))) return fail("state");
     await logAuthEvent(env, "google_app_approved", { ip, userId: user.id });
-    return redirect("/link/connected/", [clearState]);
+    return redirect(appConnectedPath(saved.app), [clearState]);
   }
 
   await deleteAllUserSessions(env, user.id);

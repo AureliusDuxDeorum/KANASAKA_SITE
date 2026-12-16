@@ -1570,6 +1570,16 @@
     const panel = params.get("section");
     if (panel) {
       showSettingsPanel(panel);
+      // The 2FA reminder links straight to its section: open it and bring it into view.
+      if (window.location.hash === "#settings-2fa-section") {
+        const section = document.getElementById("settings-2fa-section");
+        if (section) {
+          section.open = true;
+          window.setTimeout(function () {
+            section.scrollIntoView({ block: "start" });
+          }, 400);
+        }
+      }
       return;
     }
 

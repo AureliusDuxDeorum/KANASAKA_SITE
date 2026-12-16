@@ -12,8 +12,22 @@ import { isValidCodeChallenge, s256 } from "./ks-link-oauth.js";
 
 export const APP_REQUEST_MINUTES = 10;
 
-export async function createAppRequest(env, codeChallenge) {
-  const raw = generateRawToken(32);
+// A request begun by the KS Stocks desktop app carries this prefix. The two apps share one table and one Google flow; the prefix is
+// what keeps their ends apart: each poll endpoint refuses the other app's requests, and the page the browser lands on says which app
+// to go back to.
+export const STOCKS_REQUEST_PREFIX = "st_";
+
+export function isStocksRequest(raw) {
+  return String(raw || "").startsWith(STOCKS_REQUEST_PREFIX);
+}
+
+// Where the browser is sent once the Google sign-in for an app request is done.
+export function appConnectedPath(raw) {
+  return isStocksRequest(raw) ? "/stocks/connected/" : "/link/connected/";
+}
+
+export async function createAppRequest(env, codeChallenge, { stocks = false } = {}) {
+  const raw = (stocks ? STOCKS_REQUEST_PREFIX : "") + generateRawToken(32);
   const hash = await hashSecret("appgoogle:" + raw, env);
   const expiresAt = new Date(Date.now() + APP_REQUEST_MINUTES * 60 * 1000).toISOString();
   await env.DB.prepare("INSERT INTO app_google_requests (id_hash, code_challenge, expires_at) VALUES (?, ?, ?)")

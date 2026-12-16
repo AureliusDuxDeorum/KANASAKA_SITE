@@ -19,7 +19,7 @@ import {
   unusablePasswordHash,
 } from "../../../lib/google.js";
 import { AVATAR_MAX_BYTES, isValidImageSignature, saveAvatar } from "../../../lib/profile.js";
-import { approveAppRequest } from "../../../lib/ks-link-google.js";
+import { appConnectedPath, approveAppRequest } from "../../../lib/ks-link-google.js";
 import { clientIp, logAuthEvent, notifyLogin, approxLocation, requireSameOrigin } from "../../../lib/security.js";
 import { CURRENT_TOS_VERSION } from "../../../lib/terms.js";
 
@@ -79,7 +79,7 @@ export async function onRequestPost({ request, env }) {
     await logAuthEvent(env, "register_success", { ip: clientIp(request), userId, method: "google-app" });
     const headers = new Headers({ "Content-Type": "application/json", "Cache-Control": "no-store" });
     headers.append("Set-Cookie", clearCookieHeader(GOOGLE_PENDING_COOKIE));
-    return new Response(JSON.stringify({ authenticated: false, app: true, next: "/link/connected/" }), { status: 200, headers });
+    return new Response(JSON.stringify({ authenticated: false, app: true, next: appConnectedPath(pending.app_request) }), { status: 200, headers });
   }
 
   await deleteAllUserSessions(env, userId);

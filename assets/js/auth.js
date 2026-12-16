@@ -1757,6 +1757,60 @@
   // cookie-policy updates the signed-in user hasn't acknowledged yet) --
   // see functions/lib/legal-notices.js. Anonymous visitors never hit this;
   // they only get the plain cookie-consent banner in main.js.
+  // A reminder for every signed-in account that has no two-factor authentication yet: a small card at the
+  // bottom left with a link to the setup in Account Settings. "Later" hides it for this browser session only,
+  // so it comes back the next time the site is opened. Not shown on the settings page itself.
+  const TWOFA_REMINDER_KEY = "kanasaka-2fa-reminder-later";
+
+  function initTwoFactorReminder() {
+    const session = getSession();
+    if (!session.authenticated || session.twoFactorEnabled) return;
+    if (window.location.pathname.indexOf("/account/settings") === 0) return;
+    if (document.getElementById("twofa-reminder")) return;
+    try {
+      if (window.sessionStorage.getItem(TWOFA_REMINDER_KEY) === "1") return;
+    } catch {
+      // storage blocked: the card simply shows on every page
+    }
+
+    const card = document.createElement("aside");
+    card.id = "twofa-reminder";
+    card.className = "twofa-reminder";
+    card.setAttribute("aria-label", "Two-factor authentication reminder");
+
+    const title = document.createElement("strong");
+    title.textContent = "Add two-factor authentication";
+    const text = document.createElement("p");
+    text.textContent =
+      "A second step at log in keeps your account safe even if your password leaks. It takes about a minute: an authenticator app, email codes, or both.";
+
+    const actions = document.createElement("div");
+    actions.className = "twofa-reminder-actions";
+    const setup = document.createElement("a");
+    setup.className = "button twofa-reminder-setup";
+    setup.href = "/account/settings/?section=account#settings-2fa-section";
+    setup.textContent = "Add 2FA";
+    const later = document.createElement("button");
+    later.type = "button";
+    later.className = "link-button twofa-reminder-later";
+    later.textContent = "Later";
+    later.addEventListener("click", function () {
+      try {
+        window.sessionStorage.setItem(TWOFA_REMINDER_KEY, "1");
+      } catch {
+        // ignore
+      }
+      card.remove();
+    });
+    actions.append(setup, later);
+    card.append(title, text, actions);
+    document.body.appendChild(card);
+
+    // Above the cookie notice while that is still on screen.
+    const cookie = document.querySelector(".cookie-consent");
+    if (cookie) card.style.setProperty("bottom", cookie.offsetHeight + 16 + "px");
+  }
+
   async function initLegalNotices() {
     if (!getSession().authenticated) return;
 
@@ -1857,6 +1911,7 @@
   window.KanasakaAuth = {
     initSession: initSession,
     initLegalNotices: initLegalNotices,
+    initTwoFactorReminder: initTwoFactorReminder,
     getSession: getSession,
     canSeeAccountGated: canSeeAccountGated,
     applyAccountGatedVisibility: applyAccountGatedVisibility,

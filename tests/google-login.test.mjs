@@ -14,6 +14,8 @@ import { onRequestGet as sessionInfo } from "../functions/api/auth/session.js";
 import { onRequestPost as googleVerify } from "../functions/api/auth/google/verify.js";
 import { onRequestPost as appBegin } from "../functions/api/ks-link/google.js";
 import { onRequestPost as appPoll } from "../functions/api/ks-link/google-poll.js";
+import { onRequestPost as stocksBegin } from "../functions/api/auth/google/app-begin.js";
+import { onRequestPost as stocksPoll } from "../functions/api/auth/google/app-poll.js";
 import { s256 } from "../functions/lib/ks-link-oauth.js";
 import { CURRENT_TOS_VERSION } from "../functions/lib/terms.js";
 import { insertUser, json, makeEnv, ORIGIN, req, ROOT } from "./helpers.mjs";
@@ -464,4 +466,111 @@ test("app: a request that is not open cannot be used to start Google", async () 
   const env = appEnv();
   const res = await start({ request: req("/api/auth/google/start?app=" + "x".repeat(43), { headers: IP }), env });
   assert.equal(res.headers.get("location"), "/login/?google_error=state");
+});
+
+// ---- the KS Stocks app: begin -> browser -> Google -> poll, ending in an ordinary website session ----
+
+const sBegin = async (env, extra = {}) => {
+  const res = await appPost(stocksBegin, env, "/api/auth/google/app-begin", { code_challenge: await verifierChallenge(), ...extra });
+  assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
+  const body = await json(res);
+  assert.match(body.url, /^https:\/\/kanasaka\.com\/api\/auth\/google\/start\?app=st_/);
+  return body;
+};
+const sPoll = (env, request, extra = {}, verifier = VERIFIER) => appPost(stocksPoll, env, "/api/auth/google/app-poll", { request, code_verifier: verifier, ...extra });
+const sessionCookieFrom = (res) => res.headers.getSetCookie().find((c) => c.startsWith("__Host-kanasaka_session=") && !c.startsWith("__Host-kanasaka_session=;"));
+
+test("stocks app: a known Google account gets a website session, once, with the right verifier", async () => {
+  const env = appEnv();
+  const user = await insertUser(env, { email: "ada@example.com", account_id: "ada" });
+  await env.DB.prepare("INSERT INTO user_identities (user_id, provider, subject) VALUES (?, 'google', '1234567890')").bind(user.id).run();
+  await withGoogle({}, async () => {
+    const begin = await sBegin(env);
+    assert.match(begin.url, /&remember=1$/);
+    assert.equal((await json(await sPoll(env, begin.request))).status, "pending");
+    assert.equal((await json(await sPoll(env, begin.request, {}, "w".repeat(64)))).status, "expired", "the wrong verifier gets nothing");
+
+    const back = await browserFlow(env, begin);
+    assert.equal(back.headers.get("location"), "/stocks/connected/", "the browser is sent to the KS Stocks page, not KS_Link's");
+    assert.ok(!sessionCookieFrom(back), "the browser gets no session: only the app does");
+
+    const done = await sPoll(env, begin.request);
+    const body = await json(done);
+    assert.equal(body.status, "approved");
+    assert.equal(body.email, "ada@example.com");
+    const cookie = sessionCookieFrom(done);
+    assert.ok(cookie && /Max-Age=\d+/.test(cookie), "a persistent session by default");
+    // The cookie is a real session: the ordinary session endpoint accepts it.
+    const me = await json(await sessionInfo({ request: req("/api/auth/session", { headers: { Cookie: cookie.split(";")[0] } }), env }));
+    assert.equal(me.authenticated, true);
+    assert.equal(me.accountId, "ada");
+    assert.equal((await json(await sPoll(env, begin.request))).status, "expired", "collected once");
+  });
+});
+
+test("stocks app: not staying signed in gives a session that ends with the run", async () => {
+  const env = appEnv();
+  const user = await insertUser(env, { email: "ada@example.com", account_id: "ada" });
+  await env.DB.prepare("INSERT INTO user_identities (user_id, provider, subject) VALUES (?, 'google', '1234567890')").bind(user.id).run();
+  await withGoogle({}, async () => {
+    const begin = await sBegin(env, { remember: false });
+    assert.match(begin.url, /&remember=0$/);
+    await browserFlow(env, begin);
+    const done = await sPoll(env, begin.request, { remember: false });
+    assert.equal((await json(done)).status, "approved");
+    assert.ok(!/Max-Age/.test(sessionCookieFrom(done)), "a browser-session cookie: no Max-Age");
+  });
+});
+
+test("stocks app: a first-time visitor makes the account in the browser, and an account with two-factor gives its code there", async () => {
+  const env = appEnv();
+  await withGoogle({}, async () => {
+    const begin = await sBegin(env);
+    const back = await browserFlow(env, begin);
+    assert.equal(back.headers.get("location"), "/login/google/");
+    const cookie = cookiesFrom(back);
+    assert.equal((await json(await sPoll(env, begin.request))).status, "pending", "nothing until the account exists");
+    const ok = await complete({
+      request: req("/api/auth/google/complete", { method: "POST", body: { accountId: "ada", tosAccepted: true, tosVersion: CURRENT_TOS_VERSION }, headers: { ...IP, Cookie: cookie } }),
+      env,
+    });
+    const body = await json(ok);
+    assert.equal(body.app, true);
+    assert.equal(body.next, "/stocks/connected/");
+    assert.ok(!sessionCookieFrom(ok), "the browser still gets no session");
+    assert.equal((await json(await sPoll(env, begin.request))).status, "approved");
+  });
+});
+
+test("stocks app: the two apps cannot collect each other's sign-ins", async () => {
+  const env = appEnv();
+  const user = await insertUser(env, { email: "ada@example.com", account_id: "ada" });
+  await env.DB.prepare("INSERT INTO user_identities (user_id, provider, subject) VALUES (?, 'google', '1234567890')").bind(user.id).run();
+  await withGoogle({}, async () => {
+    const stocks = await sBegin(env);
+    const link = await beginApp(env);
+    await browserFlow(env, stocks);
+    await browserFlow(env, link);
+    // KS_Link's poll will not hand out a code for a KS Stocks request, nor KS Stocks' poll a session for a KS_Link request.
+    assert.equal((await json(await poll(env, stocks.request))).status, "expired");
+    assert.equal((await json(await sPoll(env, link.request))).status, "expired");
+    // Each still works at its own end.
+    assert.equal((await json(await sPoll(env, stocks.request))).status, "approved");
+    assert.equal((await json(await poll(env, link.request))).status, "approved");
+  });
+});
+
+test("stocks app: begin needs a PKCE challenge and Google configured, refuses other sites, and is limited per address", async () => {
+  const env = appEnv();
+  assert.equal((await appPost(stocksBegin, env, "/api/auth/google/app-begin", {})).status, 400);
+  assert.equal((await appPost(stocksBegin, env, "/api/auth/google/app-begin", { code_challenge: "short" })).status, 400);
+  assert.equal((await appPost(stocksBegin, appEnv({ GOOGLE_CLIENT_ID: "" }), "/api/auth/google/app-begin", { code_challenge: await verifierChallenge() })).status, 503);
+  // No KS_Link client is needed: KS Stocks has no relay.
+  assert.equal((await appPost(stocksBegin, googleEnv(), "/api/auth/google/app-begin", { code_challenge: await verifierChallenge() })).status, 200);
+  const cross = await stocksBegin({ request: req("/api/auth/google/app-begin", { method: "POST", body: { code_challenge: await verifierChallenge() }, origin: "https://evil.example", headers: IP }), env });
+  assert.equal(cross.status, 403);
+  assert.equal((await json(await sPoll(env, "nope"))).status, "expired");
+  assert.equal((await json(await sPoll(env, "st_" + "x".repeat(43)))).status, "expired");
+  for (let i = 0; i < 20; i++) await appPost(stocksBegin, env, "/api/auth/google/app-begin", { code_challenge: await verifierChallenge() });
+  assert.equal((await appPost(stocksBegin, env, "/api/auth/google/app-begin", { code_challenge: await verifierChallenge() })).status, 429);
 });

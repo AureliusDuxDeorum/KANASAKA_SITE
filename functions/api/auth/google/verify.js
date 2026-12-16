@@ -8,7 +8,7 @@ import {
   sessionPayload,
 } from "../../../lib/auth.js";
 import { clearCookieHeader, deletePending, GOOGLE_PENDING_COOKIE, loadPending } from "../../../lib/google.js";
-import { approveAppRequest } from "../../../lib/ks-link-google.js";
+import { appConnectedPath, approveAppRequest } from "../../../lib/ks-link-google.js";
 import { approxLocation, clientIp, logAuthEvent, notifyLogin, requireSameOrigin } from "../../../lib/security.js";
 import { verifyTwoFactorLogin } from "../../../lib/two-factor.js";
 import { errorStatus, publicError } from "../../../lib/errors.js";
@@ -45,7 +45,7 @@ export async function onRequestPost({ request, env }) {
     await logAuthEvent(env, "google_app_approved", { ip, userId: user.user_id, method: "2fa" });
     const headers = new Headers({ "Content-Type": "application/json", "Cache-Control": "no-store" });
     headers.append("Set-Cookie", cleared);
-    return new Response(JSON.stringify({ authenticated: false, app: true, next: "/link/connected/" }), { status: 200, headers });
+    return new Response(JSON.stringify({ authenticated: false, app: true, next: appConnectedPath(pending.app_request) }), { status: 200, headers });
   }
 
   await deleteAllUserSessions(env, user.user_id);

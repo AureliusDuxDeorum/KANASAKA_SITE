@@ -422,6 +422,9 @@
       if (window.KanasakaAuth.initLegalNotices) {
         window.KanasakaAuth.initLegalNotices();
       }
+      if (window.KanasakaAuth.initTwoFactorReminder) {
+        window.KanasakaAuth.initTwoFactorReminder();
+      }
     }
 
     await loadLogoAnimation();
