@@ -75,6 +75,7 @@ const EXPIRING_TABLES = [
   "sms_otp_codes",
   "twofa_challenges",
   "app_sessions",
+  "google_pending",
 ];
 
 export async function purgeExpiredRows(env) {

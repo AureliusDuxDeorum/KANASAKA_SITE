@@ -20,6 +20,10 @@ pages_build_output_dir = "."
 # Legal notice system (publish a policy update, email + in-app banner):
 #   npx wrangler d1 execute kanasaka-auth --remote --file=./migrations/017_legal_notices.sql
 #   see docs/LEGAL_NOTICES.md
+# Sign in with Google (migrations/023_google_login.sql, then these Pages secrets):
+#   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET   (Google Cloud Console > APIs & Services > Credentials > OAuth client ID, "Web application")
+#   Authorised redirect URI: https://kanasaka.com/api/auth/google/callback
+#   see docs/GOOGLE_LOGIN.md
 # Developer admin @dev_ks gets permanent full access.
 
 [[r2_buckets]]

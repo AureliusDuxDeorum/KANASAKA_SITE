@@ -1461,3 +1461,68 @@ html:has(.site-nav.open) {
     display: flex;
   }
 }
+
+/* ── Sign in with Google: a plain secondary button under a hairline "or" ── */
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+  color: var(--color-text-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: var(--border-width);
+  background: var(--color-border);
+}
+
+.button.auth-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  width: 100%;
+  text-decoration: none;
+}
+
+.auth-google-mark {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.google-identity {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-6) 0;
+  padding: var(--space-4) 0;
+  border-top: var(--border-width) solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.google-identity div {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.google-identity dt {
+  min-width: 5rem;
+  color: var(--color-text-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+.google-identity dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

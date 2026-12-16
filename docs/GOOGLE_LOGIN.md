@@ -1,0 +1,33 @@
+# Sign in with Google
+
+OpenID Connect authorization-code flow with PKCE, done on the server (`functions/lib/google.js`, `functions/api/auth/google/`).
+
+## Setup (once)
+
+1. Google Cloud Console → APIs & Services → Credentials → **Create OAuth client ID** → *Web application*.
+   - Authorised redirect URI: `https://kanasaka.com/api/auth/google/callback`
+   - Consent screen scopes: `openid`, `email`, `profile` (nothing sensitive, so no Google verification review is needed beyond the basic brand check).
+2. Cloudflare Pages → Settings → Variables and Secrets (production): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (secret).
+3. Apply the migration: `npx wrangler d1 execute kanasaka-auth --remote --file=./migrations/023_google_login.sql`
+4. Without the two variables the buttons stay on the page, and pressing one returns to `/login/` with "Sign in with Google is not available right now."
+
+## Flow
+
+| Step | What happens |
+| --- | --- |
+| `GET /api/auth/google/start` | state, nonce and a PKCE verifier go into an httpOnly `__Host-ks_gstate` cookie (10 min); redirect to Google |
+| `GET /api/auth/google/callback` | state checked, code exchanged (secret + verifier), ID token claims checked (issuer, audience, expiry, nonce, `email_verified`) |
+| known Google subject | signed in (the two-factor step first if the account has one) |
+| verified site account with the same email | Google is linked to it, then as above. An *unverified* account with that email is taken over: its password is replaced by an unusable one and it is marked verified, so whoever registered it cannot get in |
+| new | the profile is parked in `google_pending` (20 min, httpOnly `__Host-ks_gpending`), redirect to `/login/google/` |
+| `POST /api/auth/google/complete` | the visitor chose an account ID and accepted the Terms; the account is created with email (verified), display name and picture from Google, linked to the Google subject, and signed in |
+
+What is imported: email, display name (cleaned to the characters the site allows) and the profile picture (only from `*.googleusercontent.com`, size and signature checked, same rules as an uploaded avatar). The Google subject ID is the link; nothing else from Google is stored.
+
+Accounts made this way have no usable password. They can set one through *Forgot password* whenever they like.
+
+Tables: `user_identities (provider, subject, user_id)` and `google_pending`. Events in `auth_events`: `google_start`, `google_failed`, `google_linked`, `login_success` / `register_success` with `method: google`.
+
+## Not covered
+
+The KS_Link app sign-in (`/api/ks-link/login`) is still email + password, so a Google-only account has to set a password first. The privacy policy does not yet name Google as a sign-in provider.

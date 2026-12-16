@@ -729,6 +729,98 @@
     sync();
   }
 
+  // ===== /login/google/: the page between Google and the site =====
+  // A first-time visitor chooses an account ID and accepts the Terms; an existing account that has
+  // two-factor authentication enters its code. Both read what the server parked after Google's redirect.
+
+  async function initGoogleContinuePage() {
+    const setupForm = document.getElementById("google-setup-form");
+    const verifyForm = document.getElementById("google-verify-form");
+    const expired = document.getElementById("google-expired");
+    if (!setupForm || !verifyForm || !expired) return;
+
+    let info = null;
+    try {
+      const { response, data } = await apiRequest("/api/auth/google/pending", { method: "GET" });
+      info = response.ok ? data : null;
+    } catch {
+      info = null;
+    }
+
+    if (!info || !info.pending) {
+      expired.hidden = false;
+      return;
+    }
+
+    if (info.purpose === "signup") {
+      document.getElementById("google-setup-email").textContent = info.email || "";
+      document.getElementById("google-setup-name").textContent = info.name || "—";
+      setupForm.hidden = false;
+      initRegisterAccountIdCheck();
+
+      setupForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        clearFormError(setupForm);
+        const submit = setupForm.querySelector('[type="submit"]');
+        setButtonLoading(submit, true);
+        try {
+          const { response, data } = await apiRequest("/api/auth/google/complete", {
+            method: "POST",
+            body: JSON.stringify({
+              accountId: setupForm.querySelector('[name="accountId"]').value.trim(),
+              tosAccepted: setupForm.querySelector('[name="tosAccepted"]').checked,
+              tosVersion: info.tosVersion,
+            }),
+          });
+          if (response.status === 410) {
+            setupForm.hidden = true;
+            expired.hidden = false;
+            return;
+          }
+          if (!response.ok) throw new Error((data && data.error) || "Could not create the account.");
+          const next = data && typeof data.next === "string" && data.next.startsWith("/") && !data.next.startsWith("//") ? data.next : "/";
+          updateSession(data);
+          goAfterSignIn(next);
+        } catch (error) {
+          showFormError(setupForm, error.message || "Could not create the account.");
+          setButtonLoading(submit, false);
+        }
+      });
+      return;
+    }
+
+    // two-factor
+    verifyForm.hidden = false;
+    const lead = document.getElementById("google-verify-lead");
+    if (lead) {
+      lead.textContent =
+        info.method === "totp"
+          ? "Enter the 6-digit code from your authenticator app."
+          : info.emailMasked
+            ? "Enter the 6-digit code we sent to " + info.emailMasked + "."
+            : "Enter the 6-digit code we sent you.";
+    }
+    initOtpGroup(document.getElementById("google-verify-boxes"), verifyForm.querySelector('[name="code"]'));
+    verifyForm.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      clearFormError(verifyForm);
+      const submit = verifyForm.querySelector('[type="submit"]');
+      setButtonLoading(submit, true);
+      try {
+        const { response, data } = await apiRequest("/api/auth/two-factor", {
+          method: "POST",
+          body: JSON.stringify({ challenge: info.challenge, code: verifyForm.querySelector('[name="code"]').value.trim() }),
+        });
+        if (!response.ok) throw new Error((data && data.error) || "Verification failed.");
+        updateSession(data);
+        goAfterSignIn("/");
+      } catch (error) {
+        showFormError(verifyForm, error.message || "Verification failed.");
+        setButtonLoading(submit, false);
+      }
+    });
+  }
+
   function initProtectedPages() {
     applyAccountGatedVisibility(document);
 
@@ -742,7 +834,9 @@
       initVerifyPage();
     }
 
-    if (path.indexOf("/login") === 0) {
+    if (path.indexOf("/login/google") === 0) {
+      initGoogleContinuePage();
+    } else if (path.indexOf("/login") === 0) {
       openAuthModal("login");
     }
 
@@ -951,7 +1045,7 @@
 
   function onAuthModalPage() {
     const path = window.location.pathname;
-    return path.indexOf("/login") === 0 || path.indexOf("/register") === 0;
+    return (path.indexOf("/login") === 0 && path.indexOf("/login/google") !== 0) || path.indexOf("/register") === 0;
   }
 
   function dismissAuthModal() {
@@ -987,6 +1081,7 @@
       renderAuthModalRegister(built.content);
     } else {
       renderAuthModalLogin(built.content);
+      showGoogleReturnError(built.content);
     }
 
     window.requestAnimationFrame(function () {
@@ -1070,6 +1165,41 @@
     });
   }
 
+  // ===== Sign in with Google =====
+
+  const GOOGLE_G =
+    '<svg class="auth-google-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09zM12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23zM5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84zM12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>';
+
+  const GOOGLE_ERRORS = {
+    unavailable: "Sign in with Google is not available right now.",
+    cancelled: "Google sign-in was cancelled.",
+    google_refused: "Google did not allow the sign-in.",
+    state: "That Google sign-in expired or did not start here. Please try again.",
+    exchange_failed: "Google could not confirm the sign-in. Please try again.",
+    bad_token: "Google could not confirm the sign-in. Please try again.",
+    unreachable: "Google could not be reached. Please try again.",
+    email_unverified: "Your Google account's email address is not verified, so it cannot be used here.",
+    too_many: "Too many attempts. Please try again in a few minutes.",
+    two_factor_unavailable: "Two-factor verification could not be started. Please try again.",
+  };
+
+  function googleButtonHtml(label) {
+    const next = new URLSearchParams(window.location.search).get("next");
+    const href = "/api/auth/google/start" + (next ? "?next=" + encodeURIComponent(next) : "");
+    return (
+      '<div class="auth-divider" aria-hidden="true"><span>or</span></div>' +
+      '<a class="button secondary auth-google" href="' + href + '">' + GOOGLE_G + "<span>" + label + "</span></a>"
+    );
+  }
+
+  // Google sends the visitor back to /login/?google_error=<code> when something went wrong.
+  function showGoogleReturnError(root) {
+    const code = new URLSearchParams(window.location.search).get("google_error");
+    if (!code) return;
+    const form = root.querySelector("form");
+    if (form) showFormError(form, GOOGLE_ERRORS[code] || "Google sign-in failed. Please try again.");
+  }
+
   function renderAuthModalLogin(root) {
     const hasChooser = getRememberedAccounts().length > 0;
 
@@ -1081,6 +1211,7 @@
           '<p class="auth-lead">Choose an account to continue.</p>' +
           '<div class="auth-modal-chooser-list" id="auth-modal-chooser-list"></div>' +
           '<button type="button" class="button secondary" data-action="new-account">Log in with new account</button>' +
+          googleButtonHtml("Continue with Google") +
           "</div>"
         : "") +
       '<form id="auth-modal-login-form" novalidate>' +
@@ -1095,6 +1226,7 @@
       '<input id="auth-modal-login-email" name="email" type="email" autocomplete="email" required>' +
       "</div>" +
       '<button type="button" class="button auth-submit" data-action="next">Continue</button>' +
+      googleButtonHtml("Continue with Google") +
       (hasChooser
         ? '<p class="auth-switch"><button type="button" class="link-button" data-action="back">Back</button></p>'
         : "") +
@@ -1413,6 +1545,7 @@
       '<p id="register-account-id-status" class="auth-field-status" hidden></p>' +
       "</div>" +
       '<button type="button" class="button auth-submit" data-action="next">Continue</button>' +
+      googleButtonHtml("Register with Google") +
       "</div>" +
       '<div class="auth-modal-step" data-step="email" hidden>' +
       '<p class="auth-eyebrow">Account · Step 2 of 3</p>' +
