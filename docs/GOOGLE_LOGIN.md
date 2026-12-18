@@ -40,6 +40,18 @@ KS Stocks signs in the same way KS_Link does (a request the app opens, the perso
 
 The `st_` prefix keeps the two apps apart: `/api/ks-link/google-poll` refuses a KS Stocks request and `app-poll` refuses a KS_Link one, and each lands on its own "connected" page. Needs only `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, not the KS_Link client variables. Events: `stocks_google_begin`, `login_success` with `method: stocks-app-google`.
 
+## KS_D desktop app
+
+KS_D signs in with Google the same way, but ends with an **app session** (the bearer token `/api/app/login` returns, for one device, client `ks-d`), not a website cookie and not a code to redeem. It uses the app endpoints, so it never touches the website's single-session rule.
+
+| Step | What happens |
+| --- | --- |
+| `POST /api/app/google/begin` | `{ code_challenge }`; returns `{ request, url }`. The request id is prefixed `kd_`; 15 attempts per address per 15 minutes |
+| browser | the person opens `url` (the normal `/api/auth/google/start?app=...`), signs in with Google, gives a two-factor code or chooses an account ID if the account needs it, and lands on `/products/ks-d/connected/` |
+| `POST /api/app/google/poll` | `{ request, code_verifier, device }`; `pending`, `expired`, or `approved` with `{ token, expiresAt, profile, plan }` exactly as `/api/app/login` answers |
+
+The `kd_` prefix keeps the three apps apart: `/api/ks-link/google-poll` and `/api/auth/google/app-poll` refuse a `kd_` request, and `/api/app/google/poll` refuses theirs. Needs only `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and migration 021 (app sessions). Events: `ksd_google_begin`, `login_success` with `method: app:ks-d-google`. Password sign-in for KS_D uses `/api/app/login` with `client: "ks-d"`.
+
 ## Not covered
 
 The KS_Link app sign-in (`/api/ks-link/login`) is still email + password, so a Google-only account has to set a password first. The privacy policy does not yet name Google as a sign-in provider.

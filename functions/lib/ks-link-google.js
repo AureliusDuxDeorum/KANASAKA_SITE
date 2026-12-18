@@ -21,13 +21,22 @@ export function isStocksRequest(raw) {
   return String(raw || "").startsWith(STOCKS_REQUEST_PREFIX);
 }
 
+// A request begun by the KS_D desktop app carries this prefix, for the same reason. KS_D collects an APP session (a bearer token for
+// one device, like /api/app/login) at /api/app/google/poll; the other two apps' polls refuse its requests, and it refuses theirs.
+export const KSD_REQUEST_PREFIX = "kd_";
+
+export function isKsdRequest(raw) {
+  return String(raw || "").startsWith(KSD_REQUEST_PREFIX);
+}
+
 // Where the browser is sent once the Google sign-in for an app request is done.
 export function appConnectedPath(raw) {
+  if (isKsdRequest(raw)) return "/products/ks-d/connected/";
   return isStocksRequest(raw) ? "/stocks/connected/" : "/link/connected/";
 }
 
-export async function createAppRequest(env, codeChallenge, { stocks = false } = {}) {
-  const raw = (stocks ? STOCKS_REQUEST_PREFIX : "") + generateRawToken(32);
+export async function createAppRequest(env, codeChallenge, { stocks = false, ksd = false } = {}) {
+  const raw = (stocks ? STOCKS_REQUEST_PREFIX : ksd ? KSD_REQUEST_PREFIX : "") + generateRawToken(32);
   const hash = await hashSecret("appgoogle:" + raw, env);
   const expiresAt = new Date(Date.now() + APP_REQUEST_MINUTES * 60 * 1000).toISOString();
   await env.DB.prepare("INSERT INTO app_google_requests (id_hash, code_challenge, expires_at) VALUES (?, ?, ?)")
