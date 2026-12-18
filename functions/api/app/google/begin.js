@@ -1,9 +1,9 @@
-// POST /api/app/google/begin -- begins signing in to the KS_D desktop app with Google.
-//   body: { code_challenge }          (PKCE S256, made by the app)
+// POST /api/app/google/begin -- begins signing in to a KANASAKA app (KS_D, or the KS_Mesh hub) with Google.
+//   body: { code_challenge, client? } (PKCE S256, made by the app; client is "ks-d", the default, or "ks-mesh")
 //   200   { request, url }            open `url` in the person's browser; poll /api/app/google/poll with `request`
 //
 // The same flow KS_Link and KS Stocks use (docs/GOOGLE_LOGIN.md), ending in an APP session like /api/app/login's: a bearer token for one
-// device, not a website cookie and not a code to redeem elsewhere. The request id is prefixed `kd_`, which keeps the three apps apart.
+// device, not a website cookie and not a code to redeem elsewhere. The request id is prefixed `kd_` (KS_D) or `km_` (KS_Mesh), which keeps the four apps apart.
 import { errorResponse, jsonResponse, readJson } from "../../../lib/auth.js";
 import { googleConfigured } from "../../../lib/google.js";
 import { createAppRequest, isValidCodeChallenge } from "../../../lib/ks-link-google.js";
@@ -15,17 +15,21 @@ export async function onRequestPost({ request, env }) {
   if (originError) return originError;
 
   const ip = clientIp(request);
-  if (await tooManyRecentEvents(env, "ksd_google_begin", "ip", ip, { max: 15, windowMinutes: 15 })) {
+  // Read the body first: which app is asking decides which allowance it spends, so one app's use does not use up the other's.
+  const body = await readJson(request);
+  const client = body && body.client !== undefined && body.client !== null && body.client !== "" ? body.client : "ks-d";
+  if (client !== "ks-d" && client !== "ks-mesh") return errorResponse("Unknown app.");
+  const event = client === "ks-mesh" ? "ksmesh_google_begin" : "ksd_google_begin";
+  if (await tooManyRecentEvents(env, event, "ip", ip, { max: 15, windowMinutes: 15 })) {
     return errorResponse("Too many sign-in attempts. Please try again in a few minutes.", 429);
   }
 
-  const body = await readJson(request);
   if (!body || !isValidCodeChallenge(body.code_challenge)) {
     return errorResponse("A PKCE S256 code_challenge is required.");
   }
 
-  await logAuthEvent(env, "ksd_google_begin", { ip });
-  const id = await createAppRequest(env, body.code_challenge, { ksd: true });
+  await logAuthEvent(env, event, { ip });
+  const id = await createAppRequest(env, body.code_challenge, client === "ks-mesh" ? { ksmesh: true } : { ksd: true });
   return jsonResponse({
     request: id,
     url: allowedSiteOrigin(env) + "/api/auth/google/start?app=" + encodeURIComponent(id) + "&remember=0",

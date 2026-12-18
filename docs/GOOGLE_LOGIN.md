@@ -55,3 +55,8 @@ The `kd_` prefix keeps the three apps apart: `/api/ks-link/google-poll` and `/ap
 ## Not covered
 
 The KS_Link app sign-in (`/api/ks-link/login`) is still email + password, so a Google-only account has to set a password first. The privacy policy does not yet name Google as a sign-in provider.
+
+## KS_Mesh hub
+
+KS_Mesh signs in the same way KS_D does, as an app with its own client name, so its device shows in the account's device list as "KS_Mesh (<host>)" and the person can remove it there. `POST /api/app/google/begin` takes `{ code_challenge, client: "ks-mesh" }`; the request id is prefixed `km_` and is collected at the same `/api/app/google/poll`, which creates the session for the client the prefix names (a `kd_` request makes a `ks-d` session, a `km_` request a `ks-mesh` one, and neither can be collected as the other). The browser lands on `/products/ks-mesh/connected/`. `begin` without a `client` is KS_D's, exactly as before. Events: `ksmesh_google_begin` (its own per-address allowance of 15 in 15 minutes), `login_success` with `method: app:ks-mesh-google`. `/api/ks-link/google-poll` refuses `km_` requests as it refuses `kd_` and `st_` ones.
+

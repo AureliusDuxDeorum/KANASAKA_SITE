@@ -630,7 +630,7 @@ A native app signs in at /api/app/* and holds its own session, one per device. D
   handle for listing/signing out. 30 days, sliding (written at most hourly), and never past 150 days after sign-in (APP_SESSION_MAX_DAYS: then sign in again). NOT rotated: a bearer token the server replaced but the
   app never received would strand it; revocation does the work. At most 10 devices per account; the least recently used goes first.
 - Revoked together with the website sessions on: password change, password reset, switching a 2FA method off. Deleted with the account.
-- Allowed apps: APP_CLIENTS in lib/app-sessions.js ("ks-c1" for KS_C1 on a computer, "ks-c1-mobile" for the KS_C1 Remote phone app, "ks-d" for KS_D). KS_Link is a separate service with its own sign-in (9b) and does not use
+- Allowed apps: APP_CLIENTS in lib/app-sessions.js ("ks-c1" for KS_C1 on a computer, "ks-c1-mobile" for the KS_C1 Remote phone app, "ks-d" for KS_D, "ks-mesh" for the KS_Mesh hub). KS_Link is a separate service with its own sign-in (9b) and does not use
   these endpoints.
 - `plan` is { id: "free", paid: false } until paid plans exist; appPlan() is the one place that will change.
 - WAF: see "KS_C1 app sign-in endpoints" in docs/CLOUDFLARE_WAF.md. NO managed challenge under /api/app/ (a native app cannot solve it).
@@ -689,6 +689,12 @@ Full notes: KS_Link docs/ARCHITECTURE.md section 9. Privacy policy must disclose
 
 11. CHANGE LOG (agent-maintained)
 ---------------------------------
+2026-12-18  The KS_Mesh hub (the KS ecosystem's host, which signs in so the ecosystem can be rooted in the account) signs in as an app under
+            client "ks-mesh" (APP_CLIENTS). Password sign-in needs nothing else. Google: POST /api/app/google/begin now takes an optional
+            `client` ("ks-d", the default, or "ks-mesh"); a ks-mesh request id is prefixed "km_" and is collected at the same /api/app/google/poll,
+            which makes the session for the client the prefix names. Its begin allowance is separate from KS_D's ("ksmesh_google_begin"). ks-link/
+            google-poll refuses km_ requests as it refuses kd_ and st_ ones. New page /products/ks-mesh/connected/ (noindex). Tests:
+            tests/app-google-mesh.test.mjs. Not deployed: deploy this BEFORE a KS_Mesh build that signs in. No migration.
 2026-12-18  KS_D (the encrypted-databases desktop app) signs in through the app endpoints under client "ks-d" (APP_CLIENTS), and with Google
             through POST /api/app/google/begin and /poll (functions/api/app/google/, request ids prefixed "kd_", an app session at the end, no
             cookie; documented in docs/GOOGLE_LOGIN.md). ks-link/google-poll refuses kd_ requests as it refuses st_ ones. New page

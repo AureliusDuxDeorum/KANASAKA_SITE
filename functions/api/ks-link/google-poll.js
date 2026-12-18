@@ -4,7 +4,7 @@
 //         { status: "approved", code }                the single-use sign-in code, as after a password sign-in
 //         { status: "expired" }                       start again
 import { errorResponse, jsonResponse, readJson } from "../../lib/auth.js";
-import { collectAppRequest, isKsdRequest, isStocksRequest } from "../../lib/ks-link-google.js";
+import { collectAppRequest, isKsMeshRequest, isKsdRequest, isStocksRequest } from "../../lib/ks-link-google.js";
 import { issueAppSigninCode, ksLinkOAuthConfigured } from "../../lib/ks-link-oauth.js";
 import { clientIp, logAuthEvent, notifyLogin, approxLocation, requireSameOrigin } from "../../lib/security.js";
 
@@ -17,7 +17,7 @@ export async function onRequestPost({ request, env }) {
   if (!body) return errorResponse("Invalid request body.");
 
   // A request begun by KS Stocks is collected at /api/auth/google/app-poll, and one begun by KS_D at /api/app/google/poll, never here.
-  if (isStocksRequest(body.request) || isKsdRequest(body.request)) return jsonResponse({ status: "expired" });
+  if (isStocksRequest(body.request) || isKsdRequest(body.request) || isKsMeshRequest(body.request)) return jsonResponse({ status: "expired" });
   const result = await collectAppRequest(env, String(body.request || ""), String(body.code_verifier || ""));
   if (result.status !== "approved") return jsonResponse({ status: result.status });
 

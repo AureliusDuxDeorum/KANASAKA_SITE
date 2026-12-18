@@ -1,4 +1,4 @@
-// POST /api/app/google/poll -- the KS_D app asks whether the Google sign-in it began has finished.
+// POST /api/app/google/poll -- the KS_D app (or the KS_Mesh hub) asks whether the Google sign-in it began has finished.
 //   body: { request, code_verifier, device? }
 //   200   { status: "pending" }                       keep asking
 //         { status: "approved", token, expiresAt, profile, plan }   an app session, exactly as /api/app/login answers
@@ -9,7 +9,7 @@
 import { errorResponse, jsonResponse, readJson } from "../../../lib/auth.js";
 import { appSessionsTableExists } from "../../../lib/schema.js";
 import { appPlan, appProfile, cleanDeviceLabel, createAppSession, loadProfileUser } from "../../../lib/app-sessions.js";
-import { collectAppRequest, isKsdRequest } from "../../../lib/ks-link-google.js";
+import { collectAppRequest, isKsMeshRequest, isKsdRequest } from "../../../lib/ks-link-google.js";
 import { approxLocation, clientIp, logAuthEvent, notifyLogin, requireSameOrigin } from "../../../lib/security.js";
 
 export async function onRequestPost({ request, env }) {
@@ -21,7 +21,11 @@ export async function onRequestPost({ request, env }) {
   if (!body) return errorResponse("Invalid request body.");
 
   // A request begun by another app is collected at that app's own poll, never here.
-  if (!isKsdRequest(body.request)) return jsonResponse({ status: "expired" });
+  // The request's prefix says which app began it, and so which client the session is for: it cannot be asked for from the other end.
+  const mesh = isKsMeshRequest(body.request);
+  if (!mesh && !isKsdRequest(body.request)) return jsonResponse({ status: "expired" });
+  const client = mesh ? "ks-mesh" : "ks-d";
+  const appName = mesh ? "KS_Mesh" : "the KS_D app";
 
   if (!(await appSessionsTableExists(env))) return errorResponse("App sign-in is not available yet. Try again later.", 503);
 
@@ -31,11 +35,11 @@ export async function onRequestPost({ request, env }) {
   const user = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(result.userId).first();
   if (!user) return jsonResponse({ status: "expired" });
 
-  const session = await createAppSession(env, { userId: user.id, client: "ks-d", device: body.device });
-  await logAuthEvent(env, "login_success", { ip: clientIp(request), userId: user.id, method: "app:ks-d-google" });
+  const session = await createAppSession(env, { userId: user.id, client, device: body.device });
+  await logAuthEvent(env, "login_success", { ip: clientIp(request), userId: user.id, method: `app:${client}-google` });
   await notifyLogin(env, user.email, {
     success: true,
-    reason: "Signed in to the KS_D app on " + cleanDeviceLabel(body.device) + " with Google.",
+    reason: "Signed in to " + appName + " on " + cleanDeviceLabel(body.device) + " with Google.",
     location: approxLocation(request),
     userId: user.id,
   });

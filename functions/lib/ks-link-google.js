@@ -29,14 +29,23 @@ export function isKsdRequest(raw) {
   return String(raw || "").startsWith(KSD_REQUEST_PREFIX);
 }
 
+// A request begun by the KS_Mesh hub carries this one. KS_Mesh signs in as an app too, and collects an APP session for client "ks-mesh" at the
+// same /api/app/google/poll; the prefix is what says which client the session is for, and what keeps the four apps apart.
+export const KSMESH_REQUEST_PREFIX = "km_";
+
+export function isKsMeshRequest(raw) {
+  return String(raw || "").startsWith(KSMESH_REQUEST_PREFIX);
+}
+
 // Where the browser is sent once the Google sign-in for an app request is done.
 export function appConnectedPath(raw) {
   if (isKsdRequest(raw)) return "/products/ks-d/connected/";
+  if (isKsMeshRequest(raw)) return "/products/ks-mesh/connected/";
   return isStocksRequest(raw) ? "/stocks/connected/" : "/link/connected/";
 }
 
-export async function createAppRequest(env, codeChallenge, { stocks = false, ksd = false } = {}) {
-  const raw = (stocks ? STOCKS_REQUEST_PREFIX : ksd ? KSD_REQUEST_PREFIX : "") + generateRawToken(32);
+export async function createAppRequest(env, codeChallenge, { stocks = false, ksd = false, ksmesh = false } = {}) {
+  const raw = (stocks ? STOCKS_REQUEST_PREFIX : ksd ? KSD_REQUEST_PREFIX : ksmesh ? KSMESH_REQUEST_PREFIX : "") + generateRawToken(32);
   const hash = await hashSecret("appgoogle:" + raw, env);
   const expiresAt = new Date(Date.now() + APP_REQUEST_MINUTES * 60 * 1000).toISOString();
   await env.DB.prepare("INSERT INTO app_google_requests (id_hash, code_challenge, expires_at) VALUES (?, ?, ?)")
