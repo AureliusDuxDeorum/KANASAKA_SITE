@@ -63,9 +63,9 @@ const pollApp = (env, request, verifier = VERIFIER) => post(appPoll, env, "/api/
 test("ks-mesh is an allowed app client, and the others are unchanged", () => {
   assert.equal(normalizeClient("ks-mesh"), "ks-mesh");
   assert.equal(normalizeClient(" KS-MESH "), "ks-mesh");
-  for (const c of ["ks-c1", "ks-c1-mobile", "ks-d"]) assert.ok(APP_CLIENTS.has(c), c);
+  for (const c of ["ks-c1", "ks-c1-mobile", "ks-d", "ks-aim", "ks-stocks"]) assert.ok(APP_CLIENTS.has(c), c);
   assert.equal(normalizeClient("ks-mesh-evil"), null);
-  assert.equal(APP_CLIENTS.size, 4);
+  assert.equal(APP_CLIENTS.size, 6);
 });
 
 test("a password sign-in for client ks-mesh makes a ks-mesh session that shows in the device list", async () => {
