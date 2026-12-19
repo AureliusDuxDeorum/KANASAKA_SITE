@@ -69,3 +69,17 @@ test("attest: a key that is not an Ed25519 PKCS#8 key issues nothing rather than
   const { token } = await signedIn(env);
   assert.equal((await ask(env, token, { aud: "ks-mesh", nonce: NONCE })).status, 404);
 });
+
+test("attest-key: publishes the public half of the signing key, which verifies a statement, and nothing before a key is set", async () => {
+  const { onRequestGet } = await import("../functions/api/app/attest-key.js");
+  assert.equal((await onRequestGet({ env: makeEnv() })).status, 404);
+  assert.equal((await onRequestGet({ env: makeEnv({ KS_ATTEST_KEY: "bm90IGEga2V5" }) })).status, 404);
+  const k = await keys();
+  const env = makeEnv({ KS_ATTEST_KEY: k.pkcs8 });
+  const body = await json(await onRequestGet({ env }));
+  assert.equal(body.alg, "Ed25519");
+  const pub = await webcrypto.subtle.importKey("spki", Buffer.from(body.spki, "base64"), { name: "Ed25519" }, false, ["verify"]);
+  const { token } = await signedIn(env);
+  const [, payload, sig] = (await json(await ask(env, token, { aud: "ks-mesh", nonce: NONCE }))).assertion.split(".");
+  assert.equal(await webcrypto.subtle.verify({ name: "Ed25519" }, pub, fromUrl(sig), new TextEncoder().encode(`ksa1.${payload}`)), true);
+});
