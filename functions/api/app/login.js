@@ -5,7 +5,7 @@
 // other devices are left alone. It sits outside /api/auth/ on purpose, so the managed challenge the WAF puts on /api/auth/login
 // (which a native app cannot solve) does not apply; see docs/CLOUDFLARE_WAF.md.
 //
-//   body:  { email, password, client, device }
+//   body:  { email, password, client, device, forceSecondStep? }   (forceSecondStep: honoured for client "ks-mesh" only)
 //   200    { token, expiresAt, profile, plan }
 //   200    { twoFactorRequired, challenge, method, methods, phoneMasked, emailMasked, expiresIn }
 //            -> finish with POST /api/app/two-factor
@@ -36,7 +36,8 @@ export async function onRequestPost(context) {
   const client = normalizeClient(body.client);
   if (!client) return errorResponse("Unknown app.");
 
-  const result = await authenticateLogin(context, body, { remember: false });
+  // Only the KS_Mesh console may ask for a second step the account does not have switched on: it is the hub's admin door.
+  const result = await authenticateLogin(context, body, { remember: false, forceSecondStep: client === "ks-mesh" && body.forceSecondStep === true });
   if (result.response) return result.response;
   const { user, ip, location } = result;
 

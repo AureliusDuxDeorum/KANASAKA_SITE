@@ -537,10 +537,11 @@ export async function sendDisableEmailCode(env, userId) {
   };
 }
 
-export async function sendLoginEmailCode(env, userId) {
+export async function sendLoginEmailCode(env, userId, { force = false } = {}) {
   const { row, methods } = await loadMethodState(env, userId);
 
-  if (!methods.includes("email")) {
+  // `force`: a second step the account did not ask for (KS_Mesh's console), so the emailed code is the method even though none is switched on.
+  if (!force && !methods.includes("email")) {
     throw new Error("Two-factor authentication is misconfigured.");
   }
 
@@ -559,7 +560,7 @@ export function twoFactorMethodFromUser(user) {
   return twoFactorMethodsFromUser(user)[0] || null;
 }
 
-export async function createTwoFactorChallenge(env, userId, remember = true) {
+export async function createTwoFactorChallenge(env, userId, remember = true, { forceEmail = false } = {}) {
   const rawToken = generateRawToken(32);
   const challengeHash = await hashSecret("2fa:" + rawToken, env);
   const expiresAt = new Date(Date.now() + CHALLENGE_MINUTES * 60 * 1000).toISOString();
@@ -585,7 +586,7 @@ export async function createTwoFactorChallenge(env, userId, remember = true) {
   )
     .bind(userId)
     .first();
-  const methods = twoFactorMethodsFromUser(user);
+  const methods = forceEmail ? ["email"] : twoFactorMethodsFromUser(user);
   const method = methods[0] || "email";
 
   // A code is sent on its own only when it's the account's single method. With
@@ -594,7 +595,7 @@ export async function createTwoFactorChallenge(env, userId, remember = true) {
   if (methods.length === 1 && method === "sms") {
     await sendLoginSmsCode(env, userId);
   } else if (methods.length === 1 && method === "email") {
-    await sendLoginEmailCode(env, userId);
+    await sendLoginEmailCode(env, userId, { force: forceEmail });
   }
 
   return { challenge: rawToken, expiresIn: CHALLENGE_MINUTES * 60, method, methods };
@@ -644,7 +645,8 @@ export async function sendLoginSmsCode(env, userId) {
   };
 }
 
-async function loadChallengeUser(env, rawChallenge) {
+// `allowOff`: the challenge may belong to an account whose second step is off, which only a forced one (KS_Mesh's console) can be.
+async function loadChallengeUser(env, rawChallenge, { allowOff = false } = {}) {
   const challengeHash = await hashSecret("2fa:" + rawChallenge, env);
   const rememberSelect = (await twofaChallengesHaveRememberColumn(env))
     ? ", c.remember"
@@ -660,7 +662,7 @@ async function loadChallengeUser(env, rawChallenge) {
      LEFT JOIN user_avatars ua ON ua.user_id = u.id
      WHERE c.challenge_hash = ?
        AND datetime(c.expires_at) > datetime('now')
-       AND u.totp_enabled = 1`
+       ${allowOff ? "" : "AND u.totp_enabled = 1"}`
   )
     .bind(challengeHash)
     .first();
@@ -679,11 +681,15 @@ async function loadChallengeUser(env, rawChallenge) {
   return row;
 }
 
-export async function verifyTwoFactorLogin(env, rawChallenge, code) {
-  const row = await loadChallengeUser(env, rawChallenge);
+export async function verifyTwoFactorLogin(env, rawChallenge, code, { allowOff = false } = {}) {
+  const row = await loadChallengeUser(env, rawChallenge, { allowOff });
   if (!row) {
     throw new Error("Two-factor challenge expired. Sign in again.");
   }
+
+  // A forced second step on an account with none switched on is checked against the emailed code alone, even if an old authenticator secret lingers.
+  const forcedOff = allowOff && !row.totp_enabled;
+  const totpSecret = forcedOff ? null : row.totp_secret;
 
   let verified = false;
   try {
@@ -694,10 +700,10 @@ export async function verifyTwoFactorLogin(env, rawChallenge, code) {
     const hasSentCode = twoFactorMethodsFromUser(row).some(function (m) {
       return m === "email" || m === "sms";
     });
-    if (sixDigits && row.totp_secret) {
+    if (sixDigits && totpSecret) {
       // Either the app's code or (if the user asked for one) the emailed code;
       // the entry counts as one failure only if neither matches.
-      verified = await verifyTotpCodeFor(env, row.user_id, row.totp_secret, code, "login", {
+      verified = await verifyTotpCodeFor(env, row.user_id, totpSecret, code, "login", {
         countFailure: !hasSentCode,
       });
       if (!verified && hasSentCode) {

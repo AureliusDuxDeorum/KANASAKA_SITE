@@ -39,7 +39,8 @@ export async function onRequestPost(context) {
   if (!code) return errorResponse("Enter your verification code.");
 
   try {
-    const user = await verifyTwoFactorLogin(env, challenge, code);
+    // A challenge for an account with no second step can only be one KS_Mesh forced (login.js), so only that client may finish one.
+    const user = await verifyTwoFactorLogin(env, challenge, code, { allowOff: client === "ks-mesh" });
     const session = await createAppSession(env, { userId: user.user_id, client, device: body.device });
     await logAuthEvent(env, "login_success", { ip, userId: user.user_id, method: "app:" + client + ":2fa" });
     await notifyLogin(env, user.email, {

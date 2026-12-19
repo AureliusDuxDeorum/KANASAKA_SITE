@@ -28,7 +28,9 @@ import { smsConfigured } from "./sms.js";
 import { approxLocation, clientIp, tooManyRecentEvents, logAuthEvent, notifyLogin, tooManyRecentFailures } from "./security.js";
 import { publicError, errorStatus } from "./errors.js";
 
-export async function authenticateLogin({ request, env }, body, { remember = false } = {}) {
+// `forceSecondStep` (the KS_Mesh console asks for it) makes the second step happen even for an account that has none switched on: the code is
+// then emailed, whatever the account's own setting. An account that has a second step keeps its own methods; this only adds one where there is none.
+export async function authenticateLogin({ request, env }, body, { remember = false, forceSecondStep = false } = {}) {
   const ip = clientIp(request);
   const location = approxLocation(request);
 
@@ -90,8 +92,9 @@ export async function authenticateLogin({ request, env }, body, { remember = fal
 
   await upgradePasswordHash(env, user.id, password, user.password_hash);
 
-  if (user.totp_enabled) {
-    const methods = twoFactorMethodsFromUser(user);
+  if (user.totp_enabled || forceSecondStep) {
+    const forcedEmail = !user.totp_enabled;
+    const methods = forcedEmail ? ["email"] : twoFactorMethodsFromUser(user);
     const method = methods[0];
 
     if (methods.includes("sms") && !smsConfigured(env)) {
@@ -113,7 +116,7 @@ export async function authenticateLogin({ request, env }, body, { remember = fal
     }
 
     try {
-      const challenge = await createTwoFactorChallenge(env, user.id, remember);
+      const challenge = await createTwoFactorChallenge(env, user.id, remember, { forceEmail: forcedEmail });
       await logAuthEvent(env, "login_2fa_required", { ip, userId: user.id });
       if (!(methods.length === 1 && method === "email")) {
         // An account whose only method is email gets the code by email, which
