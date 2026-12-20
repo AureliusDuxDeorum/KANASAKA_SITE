@@ -13,7 +13,7 @@ import {
   unusablePasswordHash,
 } from "../../../lib/google.js";
 import { approxLocation, clientIp, logAuthEvent, notifyLogin, tooManyRecentEvents } from "../../../lib/security.js";
-import { appConnectedPath, approveAppRequest } from "../../../lib/ks-link-google.js";
+import { appConnectedPath, approveAppRequest, isKsMeshRequest } from "../../../lib/ks-link-google.js";
 import { createTwoFactorChallenge } from "../../../lib/two-factor.js";
 
 function redirect(location, cookies) {
@@ -86,9 +86,12 @@ export async function onRequestGet({ request, env }) {
   const user = await env.DB.prepare("SELECT id, email, totp_enabled FROM users WHERE id = ?").bind(userId).first();
   if (!user) return fail("state");
 
-  if (user.totp_enabled) {
+  // The KS_Mesh console is the ecosystem's admin door: its sign-in always ends in a second step, even for an account that has none switched on,
+  // and the step is made HERE, on the site, once. The app is never asked for a code after Google: it collects a finished sign-in.
+  const forcedForMesh = Boolean(saved.app) && isKsMeshRequest(saved.app) && !user.totp_enabled;
+  if (user.totp_enabled || forcedForMesh) {
     try {
-      const challenge = await createTwoFactorChallenge(env, user.id, saved.remember);
+      const challenge = await createTwoFactorChallenge(env, user.id, saved.remember, { forceEmail: forcedForMesh });
       const token = await createPending(env, { purpose: "two_factor", profile, challenge: challenge.challenge, remember: saved.remember, next: saved.next, app: saved.app });
       await logAuthEvent(env, "login_2fa_required", { ip, userId: user.id, method: "google" });
       return redirect("/login/google/", [clearState, cookieHeader(GOOGLE_PENDING_COOKIE, token, GOOGLE_PENDING_MINUTES * 60)]);

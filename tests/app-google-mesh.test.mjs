@@ -5,6 +5,7 @@ import { test } from "node:test";
 
 import { onRequestGet as start } from "../functions/api/auth/google/start.js";
 import { onRequestGet as callback } from "../functions/api/auth/google/callback.js";
+import { onRequestPost as siteVerify } from "../functions/api/auth/google/verify.js";
 import { onRequestPost as appBegin } from "../functions/api/app/google/begin.js";
 import { onRequestPost as appPoll } from "../functions/api/app/google/poll.js";
 import { onRequestPost as linkBegin } from "../functions/api/ks-link/google.js";
@@ -51,6 +52,41 @@ async function browser(env, b) {
   return callback({ request: req("/api/auth/google/callback?code=abc&state=" + encodeURIComponent(state), { headers: { ...IP, Cookie: s.headers.getSetCookie()[0].split(";")[0] } }), env });
 }
 
+// The KS_Mesh console's sign-in always ends in a second step, and the site makes it in the browser: Google, then a page asking for the emailed code.
+// `finishOnSite` is that page: it reads the code from the mail the site sent and sends it with the cookie the callback set.
+async function finishOnSite(env, back, mails, { wrong = false } = {}) {
+  assert.equal(back.headers.get("location"), "/login/google/", "the browser is sent to the site's own code page, not back to the app");
+  const cookie = back.headers.getSetCookie().map((c) => c.split(";")[0]).find((c) => c.startsWith("ks_google_pending") || /pending/i.test(c));
+  assert.ok(cookie, "the site keeps the sign-in in a cookie while it waits for the code");
+  const code = /\b(\d{6})\b/.exec(mails.join(" "))?.[1];
+  assert.ok(code, "the site mailed a code");
+  const send = (c) => siteVerify({ request: req("/api/auth/google/verify", { method: "POST", body: { code: c }, origin: null, headers: { ...IP, Cookie: cookie } }), env });
+  if (wrong) assert.equal((await send(code === "000000" ? "111111" : "000000")).status, 400);
+  const ok = await send(code);
+  assert.equal(ok.status, 200);
+  assert.equal((await json(ok)).next, "/products/ks-mesh/connected/");
+}
+
+async function withMail(fn) {
+  const mails = [];
+  const realFetch = globalThis.fetch;
+  await withGoogle(async () => {
+    const googleFetch = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      if (String(url).startsWith("https://api.resend.com")) {
+        mails.push(String(init?.body ?? ""));
+        return new Response(JSON.stringify({ id: "m" }), { status: 200 });
+      }
+      return googleFetch(url, init);
+    };
+    try {
+      await fn(mails);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+}
+
 async function userWithGoogle(env) {
   const user = await insertUser(env, { email: "ada@example.com", account_id: "ada" });
   await env.DB.prepare("INSERT INTO user_identities (user_id, provider, subject) VALUES (?, 'google', '1234567890')").bind(user.id).run();
@@ -94,18 +130,20 @@ test("begin without a client is KS_D's, with ks-mesh is Mesh's, and any other cl
   }
 });
 
-test("Google for Mesh: an app session for client ks-mesh, once, the browser sent to Mesh's page, no cookie", async () => {
-  const env = googleEnv();
+test("Google for Mesh: the site asks for the code in the browser, then an app session for client ks-mesh is collected once, no cookie, no code asked of the app", async () => {
+  const env = googleEnv({ RESEND_API_KEY: "re_test" });
   const user = await userWithGoogle(env);
-  await withGoogle(async () => {
+  await withMail(async (mails) => {
     const b = await beginAs(env, "ks-mesh");
     assert.equal((await json(await pollApp(env, b.request))).status, "pending");
     assert.equal((await json(await pollApp(env, b.request, "w".repeat(64)))).status, "expired", "the wrong verifier gets nothing");
     const back = await browser(env, b);
-    assert.equal(back.headers.get("location"), "/products/ks-mesh/connected/");
+    assert.equal((await json(await pollApp(env, b.request))).status, "pending", "until the code is entered on the site, nothing is approved");
+    await finishOnSite(env, back, mails, { wrong: true });
     const done = await pollApp(env, b.request);
     const body = await json(done);
     assert.equal(body.status, "approved");
+    assert.equal(body.twoFactorRequired, undefined, "the app is never asked for a second code after Google");
     assert.ok(!done.headers.getSetCookie().length);
     assert.equal((await json(await appSession({ request: req("/api/app/session", { headers: { Authorization: "Bearer " + body.token } }), env }))).authenticated, true);
     const row = await env.DB.prepare("SELECT client, user_id FROM app_sessions").first();
@@ -126,13 +164,15 @@ test("a request for KS_D still makes a ks-d session when Mesh exists", async () 
 });
 
 test("the four apps cannot collect each other's Google sign-ins", async () => {
-  const env = googleEnv();
+  const env = googleEnv({ RESEND_API_KEY: "re_test" });
   await userWithGoogle(env);
-  await withGoogle(async () => {
+  await withMail(async (mails) => {
     const mesh = await beginAs(env, "ks-mesh");
     const stocks = await json(await post(stocksBegin, env, "/api/auth/google/app-begin", { code_challenge: await challenge() }));
     const link = await json(await post(linkBegin, env, "/api/ks-link/google", { code_challenge: await challenge() }));
-    for (const b of [mesh, stocks, link]) await browser(env, b);
+    const meshBack = await browser(env, mesh);
+    for (const b of [stocks, link]) await browser(env, b);
+    await finishOnSite(env, meshBack, mails);
     assert.equal((await json(await post(stocksPoll, env, "/api/auth/google/app-poll", { request: mesh.request, code_verifier: VERIFIER }))).status, "expired");
     assert.equal((await json(await post(linkPoll, env, "/api/ks-link/google-poll", { request: mesh.request, code_verifier: VERIFIER }))).status, "expired");
     assert.equal((await json(await pollApp(env, stocks.request))).status, "expired");
@@ -148,39 +188,19 @@ test("Mesh's begin is limited per address on its own, so KS_D's allowance is not
   assert.equal((await post(appBegin, env, "/api/app/google/begin", { code_challenge: await challenge() })).status, 200, "KS_D from the same address is not limited by Mesh's use");
 });
 
-test("Google for the Mesh console with forceSecondStep: no session after Google, a code is emailed, and the code finishes it", async () => {
-  const { onRequestPost: appTwoFactor } = await import("../functions/api/app/two-factor.js");
+test("the Mesh console's second step is made once, on the site; asking the poll for another is ignored", async () => {
   const env = googleEnv({ RESEND_API_KEY: "re_test" });
   await userWithGoogle(env);
-  const mails = [];
-  const realFetch = globalThis.fetch;
-  await withGoogle(async () => {
-    const withGoogleFetch = globalThis.fetch;
-    globalThis.fetch = async (url, init) => {
-      if (String(url).startsWith("https://api.resend.com")) {
-        mails.push(String(init?.body ?? ""));
-        return new Response(JSON.stringify({ id: "m" }), { status: 200 });
-      }
-      return withGoogleFetch(url, init);
-    };
-    try {
-      const b = await beginAs(env, "ks-mesh");
-      await browser(env, b);
-      const done = await post(appPoll, env, "/api/app/google/poll", { request: b.request, code_verifier: VERIFIER, device: "KS_Mesh console", forceSecondStep: true });
-      const body = await json(done);
-      assert.equal(body.twoFactorRequired, true);
-      assert.equal(body.token, undefined, "Google alone gives no session to the console");
-      assert.equal((await env.DB.prepare("SELECT COUNT(*) AS c FROM app_sessions").first()).c, 0);
-      const code = /\b(\d{6})\b/.exec(mails.join(" "))?.[1];
-      assert.ok(code, "a code was mailed");
-      const wrong = await post(appTwoFactor, env, "/api/app/two-factor", { challenge: body.challenge, code: code === "000000" ? "111111" : "000000", client: "ks-mesh", device: "d" });
-      assert.equal(wrong.status, 401);
-      const ok = await post(appTwoFactor, env, "/api/app/two-factor", { challenge: body.challenge, code, client: "ks-mesh", device: "d" });
-      assert.equal(ok.status, 200);
-      assert.ok((await json(ok)).token);
-    } finally {
-      globalThis.fetch = realFetch;
-    }
+  await withMail(async (mails) => {
+    const b = await beginAs(env, "ks-mesh");
+    const back = await browser(env, b);
+    assert.equal(back.headers.get("location"), "/login/google/", "Google alone does not approve the console: the site asks for a code first");
+    assert.equal((await env.DB.prepare("SELECT COUNT(*) AS c FROM app_sessions").first()).c, 0);
+    await finishOnSite(env, back, mails);
+    const body = await json(await post(appPoll, env, "/api/app/google/poll", { request: b.request, code_verifier: VERIFIER, device: "KS_Mesh console", forceSecondStep: true }));
+    assert.equal(body.status, "approved");
+    assert.equal(body.twoFactorRequired, undefined);
+    assert.ok(body.token);
   });
 });
 

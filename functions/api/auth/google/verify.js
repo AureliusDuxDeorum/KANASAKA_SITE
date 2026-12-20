@@ -8,7 +8,7 @@ import {
   sessionPayload,
 } from "../../../lib/auth.js";
 import { clearCookieHeader, deletePending, GOOGLE_PENDING_COOKIE, loadPending } from "../../../lib/google.js";
-import { appConnectedPath, approveAppRequest } from "../../../lib/ks-link-google.js";
+import { appConnectedPath, approveAppRequest, isKsMeshRequest } from "../../../lib/ks-link-google.js";
 import { approxLocation, clientIp, logAuthEvent, notifyLogin, requireSameOrigin } from "../../../lib/security.js";
 import { verifyTwoFactorLogin } from "../../../lib/two-factor.js";
 import { errorStatus, publicError } from "../../../lib/errors.js";
@@ -30,7 +30,7 @@ export async function onRequestPost({ request, env }) {
 
   let user;
   try {
-    user = await verifyTwoFactorLogin(env, pending.challenge, code);
+    user = await verifyTwoFactorLogin(env, pending.challenge, code, { allowOff: Boolean(pending.app_request) && isKsMeshRequest(pending.app_request) });
   } catch (err) {
     await logAuthEvent(env, "login_2fa_failed", { ip: clientIp(request), userId: err.userId });
     return errorResponse(publicError(err, "Verification failed."), errorStatus(err, 400));

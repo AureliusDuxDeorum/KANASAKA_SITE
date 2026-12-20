@@ -1,8 +1,7 @@
 // POST /api/app/google/poll -- the KS_D app (or the KS_Mesh hub) asks whether the Google sign-in it began has finished.
-//   body: { request, code_verifier, device?, forceSecondStep? }   (forceSecondStep: honoured for KS_Mesh requests only)
+//   body: { request, code_verifier, device? }
 //   200   { status: "pending" }                       keep asking
 //         { status: "approved", token, expiresAt, profile, plan }   an app session, exactly as /api/app/login answers
-//         { twoFactorRequired, challenge, ... }       (forceSecondStep) finish with POST /api/app/two-factor
 //         { status: "expired" }                       start again
 //
 // The request id alone is useless: collecting the result needs the PKCE verifier only the app holds, and an approved request can be
@@ -10,8 +9,6 @@
 import { errorResponse, jsonResponse, readJson } from "../../../lib/auth.js";
 import { appSessionsTableExists } from "../../../lib/schema.js";
 import { appPlan, appProfile, cleanDeviceLabel, createAppSession, loadProfileUser } from "../../../lib/app-sessions.js";
-import { twoFactorColumns } from "../../../lib/two-factor.js";
-import { beginSecondStep } from "../../../lib/login-flow.js";
 import { collectAppRequest, isKsMeshRequest, isKsdRequest } from "../../../lib/ks-link-google.js";
 import { approxLocation, clientIp, logAuthEvent, notifyLogin, requireSameOrigin } from "../../../lib/security.js";
 
@@ -38,12 +35,8 @@ export async function onRequestPost({ request, env }) {
   const user = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(result.userId).first();
   if (!user) return jsonResponse({ status: "expired" });
 
-  // The KS_Mesh console is the ecosystem's admin door: it asks for a second step even after Google, and even for an account that has none.
-  if (mesh && body.forceSecondStep === true) {
-    const row = await env.DB.prepare(`SELECT u.id, u.email, u.totp_enabled, ${await twoFactorColumns(env, "u")} FROM users u WHERE u.id = ?`).bind(user.id).first();
-    const step = await beginSecondStep({ request, env }, row, { ip: clientIp(request), location: approxLocation(request), remember: false, forceSecondStep: true });
-    return step.response;
-  }
+  // The second step (mandatory for the KS_Mesh console) was made on the site, in the browser, before this request was approved: the app collects a
+  // finished sign-in and is never asked for a code after Google.
 
   const session = await createAppSession(env, { userId: user.id, client, device: body.device });
   await logAuthEvent(env, "login_success", { ip: clientIp(request), userId: user.id, method: `app:${client}-google` });
@@ -60,5 +53,7 @@ export async function onRequestPost({ request, env }) {
     expiresAt: session.expiresAt,
     profile: appProfile(await loadProfileUser(env, user.id), env),
     plan: appPlan(),
+    // For the KS_Mesh console: the site says it made the second step itself, in the browser. The hub takes that as the answer and asks for no code.
+    ...(mesh ? { secondStep: true } : {}),
   });
 }
