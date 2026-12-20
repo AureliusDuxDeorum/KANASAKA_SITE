@@ -93,6 +93,15 @@ export async function authenticateLogin({ request, env }, body, { remember = fal
   await upgradePasswordHash(env, user.id, password, user.password_hash);
 
   if (user.totp_enabled || forceSecondStep) {
+    return beginSecondStep({ request, env }, user, { ip, location, remember, forceSecondStep });
+  }
+
+  return { user, ip, location };
+}
+
+// The second step of a sign-in whose password (or Google) check already passed: sends the code and answers with the challenge.
+// Shared by the password login above and the Google poll for the KS_Mesh console (functions/api/app/google/poll.js).
+export async function beginSecondStep({ env }, user, { ip, location, remember = false, forceSecondStep = false } = {}) {
     const forcedEmail = !user.totp_enabled;
     const methods = forcedEmail ? ["email"] : twoFactorMethodsFromUser(user);
     const method = methods[0];
@@ -152,7 +161,5 @@ export async function authenticateLogin({ request, env }, body, { remember = fal
       });
       return { response: errorResponse(publicError(err, "Could not send verification code."), errorStatus(err, 503)) };
     }
-  }
-
-  return { user, ip, location };
+  
 }

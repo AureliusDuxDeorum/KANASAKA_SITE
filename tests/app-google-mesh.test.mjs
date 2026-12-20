@@ -147,3 +147,51 @@ test("Mesh's begin is limited per address on its own, so KS_D's allowance is not
   assert.equal((await post(appBegin, env, "/api/app/google/begin", { code_challenge: await challenge(), client: "ks-mesh" })).status, 429);
   assert.equal((await post(appBegin, env, "/api/app/google/begin", { code_challenge: await challenge() })).status, 200, "KS_D from the same address is not limited by Mesh's use");
 });
+
+test("Google for the Mesh console with forceSecondStep: no session after Google, a code is emailed, and the code finishes it", async () => {
+  const { onRequestPost: appTwoFactor } = await import("../functions/api/app/two-factor.js");
+  const env = googleEnv({ RESEND_API_KEY: "re_test" });
+  await userWithGoogle(env);
+  const mails = [];
+  const realFetch = globalThis.fetch;
+  await withGoogle(async () => {
+    const withGoogleFetch = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      if (String(url).startsWith("https://api.resend.com")) {
+        mails.push(String(init?.body ?? ""));
+        return new Response(JSON.stringify({ id: "m" }), { status: 200 });
+      }
+      return withGoogleFetch(url, init);
+    };
+    try {
+      const b = await beginAs(env, "ks-mesh");
+      await browser(env, b);
+      const done = await post(appPoll, env, "/api/app/google/poll", { request: b.request, code_verifier: VERIFIER, device: "KS_Mesh console", forceSecondStep: true });
+      const body = await json(done);
+      assert.equal(body.twoFactorRequired, true);
+      assert.equal(body.token, undefined, "Google alone gives no session to the console");
+      assert.equal((await env.DB.prepare("SELECT COUNT(*) AS c FROM app_sessions").first()).c, 0);
+      const code = /\b(\d{6})\b/.exec(mails.join(" "))?.[1];
+      assert.ok(code, "a code was mailed");
+      const wrong = await post(appTwoFactor, env, "/api/app/two-factor", { challenge: body.challenge, code: code === "000000" ? "111111" : "000000", client: "ks-mesh", device: "d" });
+      assert.equal(wrong.status, 401);
+      const ok = await post(appTwoFactor, env, "/api/app/two-factor", { challenge: body.challenge, code, client: "ks-mesh", device: "d" });
+      assert.equal(ok.status, 200);
+      assert.ok((await json(ok)).token);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+});
+
+test("Google with forceSecondStep from KS_D's request is ignored: only the console may ask for it", async () => {
+  const env = googleEnv();
+  await userWithGoogle(env);
+  await withGoogle(async () => {
+    const b = await beginAs(env);
+    await browser(env, b);
+    const body = await json(await post(appPoll, env, "/api/app/google/poll", { request: b.request, code_verifier: VERIFIER, device: "d", forceSecondStep: true }));
+    assert.equal(body.status, "approved");
+    assert.ok(body.token);
+  });
+});
