@@ -36,6 +36,11 @@
 
   function applyTheme(theme, keepChoice) {
     document.documentElement.setAttribute("data-theme", theme);
+    // On the white theme the footer is the inside of the site: black with white text, so the page is a mix of the two, not all one.
+    document.querySelectorAll(".site-footer").forEach(function (footer) {
+      if (theme === "light") footer.setAttribute("data-theme", "dark");
+      else footer.removeAttribute("data-theme");
+    });
     if (!keepChoice) {
       try {
         localStorage.setItem("kanasaka-theme", theme);

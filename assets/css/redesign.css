@@ -808,3 +808,17 @@ h1 {
   color: var(--color-text-subtle);
   text-decoration: none;
 }
+
+/* On the white theme the footer is the inside of the site (main.js gives it the dark scope): black, white text, a hairline above it. */
+.site-footer[data-theme="dark"] {
+  background: var(--color-base);
+  color: var(--color-text);
+  border-top: 1px solid var(--color-border);
+}
+.site-footer[data-theme="dark"] a {
+  color: var(--color-text-muted);
+}
+.site-footer[data-theme="dark"] a:hover,
+.site-footer[data-theme="dark"] a:focus-visible {
+  color: var(--color-text);
+}
