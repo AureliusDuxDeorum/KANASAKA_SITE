@@ -82,7 +82,7 @@ async function call(env, who, id, params) {
     args.db = db.id;
   }
   if (!(await coreOnline(env, who.userId))) {
-    return toolError(id, "KS_D is not running on your computer, so there is nothing to answer. Open KS_D, or start its background service (ks-d --headless), with remote access switched on. Then try again.");
+    return toolError(id, "KS_D is not running on your computer, so there is nothing to answer. Open KS_D, or start its background service (ks-d --headless), with the Agents switch on. Then try again.");
   }
   const job = await enqueue(env, { userId: who.userId, family: who.family, tool: name, args, grants: who.grants });
   const answer = await waitForJob(env, job, WAIT_MS);
