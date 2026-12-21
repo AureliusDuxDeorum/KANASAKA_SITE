@@ -37,15 +37,29 @@ export function isKsMeshRequest(raw) {
   return String(raw || "").startsWith(KSMESH_REQUEST_PREFIX);
 }
 
+// KS_C1 and KS_AIM begin the same way, with their own prefixes: the prefix says which client the session is for.
+export const KSC1_REQUEST_PREFIX = "kc_";
+export const KSAIM_REQUEST_PREFIX = "ka_";
+
+export function isKsC1Request(raw) {
+  return String(raw || "").startsWith(KSC1_REQUEST_PREFIX);
+}
+
+export function isKsAimRequest(raw) {
+  return String(raw || "").startsWith(KSAIM_REQUEST_PREFIX);
+}
+
 // Where the browser is sent once the Google sign-in for an app request is done.
 export function appConnectedPath(raw) {
   if (isKsdRequest(raw)) return "/products/ks-d/connected/";
   if (isKsMeshRequest(raw)) return "/products/ks-mesh/connected/";
+  if (isKsC1Request(raw)) return "/products/ks-c1/connected/";
+  if (isKsAimRequest(raw)) return "/products/ks-aim/connected/";
   return isStocksRequest(raw) ? "/stocks/connected/" : "/link/connected/";
 }
 
-export async function createAppRequest(env, codeChallenge, { stocks = false, ksd = false, ksmesh = false } = {}) {
-  const raw = (stocks ? STOCKS_REQUEST_PREFIX : ksd ? KSD_REQUEST_PREFIX : ksmesh ? KSMESH_REQUEST_PREFIX : "") + generateRawToken(32);
+export async function createAppRequest(env, codeChallenge, { stocks = false, ksd = false, ksmesh = false, ksc1 = false, ksaim = false } = {}) {
+  const raw = (stocks ? STOCKS_REQUEST_PREFIX : ksd ? KSD_REQUEST_PREFIX : ksmesh ? KSMESH_REQUEST_PREFIX : ksc1 ? KSC1_REQUEST_PREFIX : ksaim ? KSAIM_REQUEST_PREFIX : "") + generateRawToken(32);
   const hash = await hashSecret("appgoogle:" + raw, env);
   const expiresAt = new Date(Date.now() + APP_REQUEST_MINUTES * 60 * 1000).toISOString();
   await env.DB.prepare("INSERT INTO app_google_requests (id_hash, code_challenge, expires_at) VALUES (?, ?, ?)")

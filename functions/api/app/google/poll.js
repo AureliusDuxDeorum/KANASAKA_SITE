@@ -9,7 +9,7 @@
 import { errorResponse, jsonResponse, readJson } from "../../../lib/auth.js";
 import { appSessionsTableExists } from "../../../lib/schema.js";
 import { appPlan, appProfile, cleanDeviceLabel, createAppSession, loadProfileUser } from "../../../lib/app-sessions.js";
-import { collectAppRequest, isKsMeshRequest, isKsdRequest } from "../../../lib/ks-link-google.js";
+import { collectAppRequest, isKsAimRequest, isKsC1Request, isKsMeshRequest, isKsdRequest } from "../../../lib/ks-link-google.js";
 import { approxLocation, clientIp, logAuthEvent, notifyLogin, requireSameOrigin } from "../../../lib/security.js";
 
 export async function onRequestPost({ request, env }) {
@@ -23,9 +23,11 @@ export async function onRequestPost({ request, env }) {
   // A request begun by another app is collected at that app's own poll, never here.
   // The request's prefix says which app began it, and so which client the session is for: it cannot be asked for from the other end.
   const mesh = isKsMeshRequest(body.request);
-  if (!mesh && !isKsdRequest(body.request)) return jsonResponse({ status: "expired" });
-  const client = mesh ? "ks-mesh" : "ks-d";
-  const appName = mesh ? "KS_Mesh" : "the KS_D app";
+  const c1 = isKsC1Request(body.request);
+  const aim = isKsAimRequest(body.request);
+  if (!mesh && !c1 && !aim && !isKsdRequest(body.request)) return jsonResponse({ status: "expired" });
+  const client = mesh ? "ks-mesh" : c1 ? "ks-c1" : aim ? "ks-aim" : "ks-d";
+  const appName = mesh ? "KS_Mesh" : c1 ? "KS_C1" : aim ? "KS_AIM" : "the KS_D app";
 
   if (!(await appSessionsTableExists(env))) return errorResponse("App sign-in is not available yet. Try again later.", 503);
 

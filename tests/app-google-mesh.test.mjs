@@ -123,7 +123,9 @@ test("begin without a client is KS_D's, with ks-mesh is Mesh's, and any other cl
   const mesh = await beginAs(env, "ks-mesh");
   assert.match(mesh.request, /^km_/);
   assert.match(mesh.url, /^https:\/\/kanasaka\.com\/api\/auth\/google\/start\?app=km_/);
-  for (const bad of ["ks-c1", "ks-link", "KS-MESH", "", "x".repeat(40), 7, null]) {
+  assert.match((await beginAs(env, "ks-c1")).request, /^kc_/, "KS_C1 has its own prefix");
+  assert.match((await beginAs(env, "ks-aim")).request, /^ka_/, "and so does KS_AIM");
+  for (const bad of ["ks-c1-mobile", "ks-link", "KS-MESH", "", "x".repeat(40), 7, null]) {
     const res = await post(appBegin, env, "/api/app/google/begin", { code_challenge: await challenge(), client: bad });
     if (bad === null || bad === "") assert.match((await json(res)).request, /^kd_/, `${JSON.stringify(bad)} is treated as no client`);
     else assert.equal(res.status, 400, `${JSON.stringify(bad)} is refused`);
