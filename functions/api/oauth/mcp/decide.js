@@ -26,9 +26,9 @@ export async function onRequestPost({ request, env }) {
 
   if (body.decision !== "allow") return jsonResponse({ redirect: back(body.redirect_uri, { error: "access_denied", state }) });
 
-  // Only databases the person's own KS_D has published can be granted, and only at a tier it understands.
+  // A database can be named only if the person's own KS_D has published it; "all databases" needs no list, so access can be given before KS_D has ever run.
   const mine = new Set((await listDatabases(env, user.id)).map((d) => d.id));
-  const grants = Object.fromEntries(Object.entries(cleanGrants(body.grants)).filter(([id]) => mine.has(id)));
+  const grants = Object.fromEntries(Object.entries(cleanGrants(body.grants)).filter(([id]) => id === "*" || mine.has(id)));
   if (Object.keys(grants).length === 0) return errorResponse("Choose at least one database.", 400);
 
   const code = await issueCode(env, { clientId: client.id, userId: user.id, redirectUri: body.redirect_uri, codeChallenge: body.code_challenge, grants });

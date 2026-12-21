@@ -53,29 +53,27 @@
       document.getElementById("ksd-who").textContent = "Signed in as " + info.account.email + ". KS_D has to be signed in as the same account.";
       document.getElementById("ksd-offline").hidden = info.online;
       var box = document.getElementById("ksd-dbs");
-      info.databases.forEach(function (db) {
-        var row = document.createElement("label");
-        row.className = "ksd-db";
-        var name = document.createElement("span");
-        name.textContent = db.name;
-        var select = document.createElement("select");
-        select.dataset.db = db.id;
-        select.setAttribute("aria-label", "Access to " + db.name);
-        TIERS.forEach(function (t) {
-          var o = document.createElement("option");
-          o.value = t[0];
-          o.textContent = t[1];
-          select.appendChild(o);
-        });
-        row.appendChild(name);
-        row.appendChild(select);
-        box.appendChild(row);
+      // One choice, for all of them: the Private part of every database, and any database put off limits in KS_D, are never reachable whatever is chosen here.
+      var row = document.createElement("label");
+      row.className = "ksd-db";
+      var name = document.createElement("span");
+      name.textContent = "All my databases";
+      var select = document.createElement("select");
+      select.dataset.db = "*";
+      select.setAttribute("aria-label", "Access to all your databases");
+      TIERS.forEach(function (t) {
+        var o = document.createElement("option");
+        o.value = t[0];
+        o.textContent = t[1];
+        select.appendChild(o);
       });
+      row.appendChild(name);
+      row.appendChild(select);
+      box.appendChild(row);
       if (info.databases.length === 0) {
-        document.getElementById("ksd-allow").disabled = true;
         document.getElementById("ksd-offline").textContent = info.online
-          ? "KS_D is running, but it has no databases for " + info.account.email + ". If KS_D is signed in as another account, use a different account here."
-          : "KS_D is not running for " + info.account.email + ". Open KS_D, signed in as this account, with Agents on, then reload. Or use a different account.";
+          ? "KS_D is running, but it has no databases for " + info.account.email + " yet. You can still allow access now. If KS_D is signed in as another account, use a different account here."
+          : "KS_D has not listed any databases for " + info.account.email + " yet. You can still allow access now: it takes effect when KS_D runs signed in as this account, with Agents on.";
         document.getElementById("ksd-offline").hidden = false;
       }
       form.hidden = false;
@@ -92,7 +90,7 @@
     });
     errorBox.hidden = true;
     if (decision === "allow" && Object.keys(grants).length === 0) {
-      show(errorBox, "Choose some access for at least one database, or deny.");
+      show(errorBox, "Choose a level of access, or deny.");
       return;
     }
     post("/api/oauth/mcp/decide", Object.assign({ decision: decision, grants: grants }, request))

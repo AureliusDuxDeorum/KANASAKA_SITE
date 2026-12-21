@@ -2,7 +2,7 @@
 //
 // The files are not here. Each call is checked against what the person allowed (database by database, read, write or run commands), put in a short queue,
 // and answered by the person's own KS_D core, which checks it again on its side. A core that is not up gives an answer that says so.
-import { resolveBearer, resourceUrl } from "../../lib/oauth-mcp.js";
+import { resolveBearer, resourceUrl, tierFor } from "../../lib/oauth-mcp.js";
 import { KSD_TIERS, KSD_TOOLS, TIER_RANK } from "../../lib/ksd-tools.js";
 import { coreOnline, enqueue, listDatabases, waitForJob } from "../../lib/ksd-core.js";
 import { requireSameOrigin } from "../../lib/security.js";
@@ -80,8 +80,9 @@ async function call(env, who, id, params) {
     const mine = await listDatabases(env, who.userId);
     const want = String(args.db || "");
     const db = mine.find((d) => d.id === want) || mine.find((d) => d.name.toLowerCase() === want.toLowerCase());
-    if (!db || !who.grants[db.id]) return toolError(id, "There is no such database here, or it was not shared with you.");
-    if ((TIER_RANK[who.grants[db.id]] || 0) < TIER_RANK[need]) return toolError(id, `This connection may ${who.grants[db.id] === "read" ? "read" : "read and change"} that database, not ${need === "admin" ? "run commands in" : "change"} it.`);
+    const have = db ? tierFor(who.grants, db.id) : null;
+    if (!db || !have) return toolError(id, "There is no such database here, or it was not shared with you.");
+    if ((TIER_RANK[have] || 0) < TIER_RANK[need]) return toolError(id, `This connection may ${have === "read" ? "read" : "read and change"} that database, not ${need === "admin" ? "run commands in" : "change"} it.`);
     args.db = db.id;
   }
   if (!(await coreOnline(env, who.userId))) {

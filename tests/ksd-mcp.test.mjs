@@ -240,5 +240,30 @@ test("consent page: a person signed in as the wrong account can sign out and com
   assert.match(html, /id="ksd-switch"/);
   assert.match(js, /post\("\/api\/auth\/logout"/);
   assert.match(js, /"\/login\/\?next=" \+ encodeURIComponent\(location\.pathname \+ location\.search\)/, "back to this very request, with its client, address and challenge");
-  assert.match(js, /no databases for/, "an empty list says which account it is empty for");
+  assert.match(js, /not listed any databases for|no databases for/, "an empty list says which account it is empty for");
+  assert.match(js, /All my databases/, "access can be given before KS_D has listed anything");
+  assert.ok(!/info\.databases\.forEach/.test(js), "one choice for all, not a row per database");
+});
+
+test("all databases: access can be given before KS_D has ever listed one, and covers every database that appears later; one named on its own overrides it", async () => {
+  const env = makeEnv();
+  const user = await insertUser(env, { email: "early@example.com" });
+  const cookie = await sessionCookieFor(env, user.id);
+  const w = { env, user, cookie, coreHeaders: {} };
+  const { tokens } = await connect(w, { "*": "write" });
+  // No core has checked in: the agent is told so, and nothing was refused for want of a list.
+  const none = await json(await rpc(env, tokens.access_token, "tools/list"));
+  assert.ok(none.result.tools.some((t) => t.name === "write_file") && !none.result.tools.some((t) => t.name === "exec"));
+  // Later KS_D checks in; the grant covers its databases without anyone choosing them again.
+  const core = (await createAppSession(env, { userId: user.id, client: "ks-d", device: "Laptop" })).token;
+  w.coreHeaders = { Authorization: `Bearer ${core}` };
+  await coreRegister({ request: req("/api/ksd/core/register", { method: "POST", headers: w.coreHeaders, body: { device: "laptop", databases: [{ id: "late1", name: "Later" }] } }), env });
+  const asked = rpc(env, tokens.access_token, "tools/call", { name: "list_dir", arguments: { db: "Later", segment: "Documents" } });
+  const job = await answerOne(w, { ok: true, result: [] });
+  assert.equal(job.args.db, "late1");
+  assert.deepEqual(job.grants, { "*": "write" }, "the core expands it over what it has");
+  await asked;
+  // Too little for a command, whatever database.
+  const run = await json(await rpc(env, tokens.access_token, "tools/call", { name: "exec", arguments: { db: "Later", dir: "Documents", command: ["ls"] } }));
+  assert.equal(run.result.isError, true);
 });

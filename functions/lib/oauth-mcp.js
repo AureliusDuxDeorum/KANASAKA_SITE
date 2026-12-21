@@ -45,6 +45,11 @@ export function redirectUriOk(value) {
   return /^[a-z][a-z0-9+.-]*:$/.test(u.protocol) && !["javascript:", "data:", "file:", "vbscript:", "blob:", "about:"].includes(u.protocol);
 }
 
+/** What a set of grants allows for one database: its own entry, else the one for all of them. */
+export function tierFor(grants, dbId) {
+  return Object.prototype.hasOwnProperty.call(grants, dbId) ? grants[dbId] : grants["*"] || null;
+}
+
 export function isCodeChallenge(v) {
   return /^[A-Za-z0-9_-]{43}$/.test(String(v || ""));
 }
@@ -59,12 +64,13 @@ export async function s256(verifier) {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** The grants as stored: `{ "<database id>": "read" | "write" | "admin" }`, nothing else, at most 64 databases. */
+/** The grants as stored: `{ "<database id>": "read" | "write" | "admin" }`, nothing else, at most 64 databases. `"*"` is every database the person has now or later: it lets
+ *  access be given before KS_D has ever listed one. A database named on its own overrides it, up or down. */
 export function cleanGrants(input) {
   const out = {};
   if (!input || typeof input !== "object" || Array.isArray(input)) return out;
   for (const [id, tier] of Object.entries(input).slice(0, 64)) {
-    if (/^[A-Za-z0-9_-]{1,80}$/.test(id) && TIERS.has(tier)) out[id] = tier;
+    if ((id === "*" || /^[A-Za-z0-9_-]{1,80}$/.test(id)) && TIERS.has(tier)) out[id] = tier;
   }
   return out;
 }
