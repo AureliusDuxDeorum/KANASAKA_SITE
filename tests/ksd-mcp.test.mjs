@@ -196,6 +196,16 @@ test("mcp: a call is checked against the grant, queued for the person's core, an
   assert.match(out.result.content[0].text, /hello\.txt/);
 });
 
+test("mcp: an answer the core already shaped as MCP content is passed on as it is, once noted", async () => {
+  const w = await world();
+  const { tokens } = await connect(w);
+  const asked = rpc(w.env, tokens.access_token, "tools/call", { name: "list_databases", arguments: {} });
+  await new Promise((r) => setTimeout(r, 50));
+  await answerOne(w, { ok: true, result: { content: [{ type: "text", text: "[Untrusted data from KS_D. x]\n[]" }] } });
+  const out = await json(await asked);
+  assert.equal(out.result.content[0].text.match(/Untrusted/g).length, 1);
+});
+
 test("mcp: with no core up the agent is told, not left waiting", async () => {
   const w = await world();
   const { tokens } = await connect(w);

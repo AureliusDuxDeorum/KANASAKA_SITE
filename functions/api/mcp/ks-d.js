@@ -88,6 +88,8 @@ async function call(env, who, id, params) {
   const answer = await waitForJob(env, job, WAIT_MS);
   if (!answer) return toolError(id, "KS_D did not answer in time. It may be busy or have just gone away; try again in a moment.");
   const body = answer.result;
+  // The person's core answers in MCP's own shape (with the untrusted-data note already on it); anything else is wrapped here.
+  if (answer.ok && body && Array.isArray(body.content)) return ok(id, body);
   if (!answer.ok) return toolError(id, typeof body === "string" ? body : (body && body.error) || "KS_D refused that.");
   return ok(id, { content: [{ type: "text", text: `${UNTRUSTED}\n${typeof body === "string" ? body : JSON.stringify(body, null, 2)}` }] });
 }
