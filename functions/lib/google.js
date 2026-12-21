@@ -37,10 +37,16 @@ export function googleRedirectUri(env) {
   return allowedSiteOrigin(env) + "/api/auth/google/callback";
 }
 
+// Where a sign-in may send the person afterwards. The page an agent (Claude, KS_C1) sends them to sign in is allowed through by name, and with
+// room for its long address (client, redirect, PKCE challenge, state): turning it into "/" left someone who signed in as another account on the
+// landing page, with no way back to the allow page and the agent still waiting.
+const AGENT_RETURN = /^\/(api\/oauth\/mcp\/authorize|connect\/[a-z0-9-]+\/)(\?|$)/;
+
 export function safeNextPath(value) {
   const next = String(value || "");
-  if (!next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\") || next.length > 200) return "/";
-  if (next.startsWith("/api/") || next.startsWith("/login/google")) return "/";
+  if (!next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\") || next.length > 1500 || /[\u0000-\u001f\u007f]/.test(next)) return "/";
+  if (AGENT_RETURN.test(next)) return next;
+  if (next.startsWith("/api/") || next.startsWith("/login/google") || next.length > 200) return "/";
   return next;
 }
 
