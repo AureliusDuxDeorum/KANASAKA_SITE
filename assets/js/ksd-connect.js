@@ -17,7 +17,7 @@
 
   var TIERS = [
     ["", "No access"],
-    ["read", "Read"],
+    ["read", "Read only"],
     ["write", "Read and change"],
     ["admin", "Read, change and run commands"],
   ];

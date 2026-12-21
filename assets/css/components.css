@@ -1585,3 +1585,24 @@ html:has(.site-nav.open) {
   padding: 0.5rem 0;
   border-bottom: 1px solid var(--border, rgba(128, 128, 128, 0.35));
 }
+
+/* The permission choice is the browser's own drop-down, dressed like the site's fields: it opens as a native list on every device. */
+.ksd-db select {
+  min-width: min(100%, 20rem);
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  background: var(--color-base);
+  color: var(--color-text);
+  color-scheme: light dark;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 240ms ease, box-shadow 320ms ease;
+}
+.ksd-db select:hover:not(:disabled) {
+  border-color: var(--color-border-light);
+}
+.ksd-db select:focus {
+  outline: none;
+  border-color: var(--color-border-light);
+  box-shadow: 0 0 0 3px var(--color-glow);
+}
