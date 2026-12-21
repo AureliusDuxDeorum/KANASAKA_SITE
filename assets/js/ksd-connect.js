@@ -50,7 +50,7 @@
     .then(function (info) {
       if (!info) return;
       lead.textContent = info.client.name + " wants to use your KS_D databases.";
-      document.getElementById("ksd-who").textContent = "Signed in as " + info.account.email + ".";
+      document.getElementById("ksd-who").textContent = "Signed in as " + info.account.email + ". KS_D has to be signed in as the same account.";
       document.getElementById("ksd-offline").hidden = info.online;
       var box = document.getElementById("ksd-dbs");
       info.databases.forEach(function (db) {
@@ -71,7 +71,13 @@
         row.appendChild(select);
         box.appendChild(row);
       });
-      if (info.databases.length === 0) document.getElementById("ksd-allow").disabled = true;
+      if (info.databases.length === 0) {
+        document.getElementById("ksd-allow").disabled = true;
+        document.getElementById("ksd-offline").textContent = info.online
+          ? "KS_D is running, but it has no databases for " + info.account.email + ". If KS_D is signed in as another account, use a different account here."
+          : "KS_D is not running for " + info.account.email + ". Open KS_D, signed in as this account, with Agents on, then reload. Or use a different account.";
+        document.getElementById("ksd-offline").hidden = false;
+      }
       form.hidden = false;
     })
     .catch(function (e) {
@@ -97,6 +103,15 @@
         show(errorBox, e.message);
       });
   }
+
+  // Signed in as the wrong account: end this browser's sign-in and come back to the same request, to sign in as another.
+  document.getElementById("ksd-switch").addEventListener("click", function () {
+    post("/api/auth/logout", {})
+      .catch(function () {})
+      .then(function () {
+        location.href = "/login/?next=" + encodeURIComponent(location.pathname + location.search);
+      });
+  });
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();

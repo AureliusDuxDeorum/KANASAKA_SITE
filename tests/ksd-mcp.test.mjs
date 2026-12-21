@@ -232,3 +232,13 @@ test("core: it can only be a signed-in ks-d app, and a job is taken once and ans
   assert.equal(forged.status, 404, "not that person's job");
   await asked;
 });
+
+test("consent page: a person signed in as the wrong account can sign out and come back to the same request as another", async () => {
+  const fs = await import("node:fs");
+  const html = fs.readFileSync(new URL("../connect/ks-d/index.html", import.meta.url), "utf8");
+  const js = fs.readFileSync(new URL("../assets/js/ksd-connect.js", import.meta.url), "utf8");
+  assert.match(html, /id="ksd-switch"/);
+  assert.match(js, /post\("\/api\/auth\/logout"/);
+  assert.match(js, /"\/login\/\?next=" \+ encodeURIComponent\(location\.pathname \+ location\.search\)/, "back to this very request, with its client, address and challenge");
+  assert.match(js, /no databases for/, "an empty list says which account it is empty for");
+});
