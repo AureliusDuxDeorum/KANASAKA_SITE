@@ -19,7 +19,11 @@ async function params(request) {
   return Object.fromEntries(new URLSearchParams(text));
 }
 
+import { requireSameOrigin } from "../../../lib/security.js";
+
 export async function onRequestPost({ request, env }) {
+  const sameOrigin = requireSameOrigin(request, env);
+  if (sameOrigin) return sameOrigin;
   if (!env.DB) return reply({ error: "temporarily_unavailable" }, 503);
   const p = await params(request);
   const clientId = String(p.client_id || "");

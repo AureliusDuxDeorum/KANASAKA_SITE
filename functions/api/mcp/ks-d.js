@@ -5,6 +5,7 @@
 import { resolveBearer, resourceUrl } from "../../lib/oauth-mcp.js";
 import { KSD_TIERS, KSD_TOOLS, TIER_RANK } from "../../lib/ksd-tools.js";
 import { coreOnline, enqueue, listDatabases, waitForJob } from "../../lib/ksd-core.js";
+import { requireSameOrigin } from "../../lib/security.js";
 
 const PROTOCOL = "2025-03-26";
 const WAIT_MS = 25_000;
@@ -29,6 +30,8 @@ export async function onRequestGet() {
 }
 
 export async function onRequestPost({ request, env }) {
+  const sameOrigin = requireSameOrigin(request, env);
+  if (sameOrigin) return sameOrigin;
   if (!env.DB) return json({ error: "Not available." }, 503);
   const who = await resolveBearer(request, env);
   if (!who) return unauthorized(env);

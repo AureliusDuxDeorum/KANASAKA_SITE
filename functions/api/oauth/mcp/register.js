@@ -2,10 +2,12 @@
 //   body: { client_name?, redirect_uris: [..] }   201 { client_id, client_name, redirect_uris, token_endpoint_auth_method: "none", .. }
 import { errorResponse, jsonResponse, readJson } from "../../../lib/auth.js";
 import { redirectUriOk, registerClient } from "../../../lib/oauth-mcp.js";
-import { clientIp, logAuthEvent, tooManyRecentEvents } from "../../../lib/security.js";
+import { clientIp, logAuthEvent, requireSameOrigin, tooManyRecentEvents } from "../../../lib/security.js";
 
 export async function onRequestPost({ request, env }) {
   if (!env.DB) return errorResponse("Not available.", 503);
+  const sameOrigin = requireSameOrigin(request, env);
+  if (sameOrigin) return sameOrigin;
   const ip = clientIp(request);
   if (await tooManyRecentEvents(env, "mcp_register", "ip", ip, { max: 30, windowMinutes: 60 })) {
     return jsonResponse({ error: "temporarily_unavailable", error_description: "Too many registrations. Try again later." }, 429);
