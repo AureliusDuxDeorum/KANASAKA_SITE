@@ -155,7 +155,7 @@ export const KSD_TOOLS = [
     "name": "stat"
   },
   {
-    "description": "Read a file's content, up to 8 MiB at a time. Text comes back as text; anything else as base64. Use offset and length to read the rest.",
+    "description": "Read a file's content, up to 8 MiB at a time. Text comes back as text; a picture (png, jpg, gif, webp) that fits comes back as an image you can look at; anything else as base64. Use offset and length to read the rest.",
     "inputSchema": {
       "properties": {
         "db": {
