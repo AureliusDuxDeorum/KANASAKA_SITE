@@ -64,13 +64,15 @@ export async function s256(verifier) {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** The grants as stored: `{ "<database id>": "read" | "write" | "admin" }`, nothing else, at most 64 databases. `"*"` is every database the person has now or later: it lets
+/** The grants as stored: `{ "<database id>" | "repo:<name>" | "repo:*": "read" | "write" | "admin" }`, nothing else, at most 64 entries. Repo keys are KS_D repos
+ *  (KS_D ADR 0008); the others are Vault databases. `"*"` is every database the person has now or later: it lets
  *  access be given before KS_D has ever listed one. A database named on its own overrides it, up or down. */
 export function cleanGrants(input) {
   const out = {};
   if (!input || typeof input !== "object" || Array.isArray(input)) return out;
   for (const [id, tier] of Object.entries(input).slice(0, 64)) {
-    if ((id === "*" || /^[A-Za-z0-9_-]{1,80}$/.test(id)) && TIERS.has(tier)) out[id] = tier;
+    const ok = id === "*" || /^[A-Za-z0-9_-]{1,80}$/.test(id) || id === "repo:*" || /^repo:[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(id);
+    if (ok && TIERS.has(tier)) out[id] = tier;
   }
   return out;
 }

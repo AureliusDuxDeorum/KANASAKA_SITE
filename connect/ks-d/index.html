@@ -27,7 +27,7 @@
   <script defer src="/assets/js/password-policy.js?v=798cda94"></script>
   <script defer src="/assets/js/auth.js?v=9538b56c"></script>
   <script defer src="/assets/js/shell.js?v=ff68d711"></script>
-  <script defer src="/assets/js/ksd-connect.js?v=e7766e18"></script>
+  <script defer src="/assets/js/ksd-connect.js?v=5bfea685"></script>
   <script defer src="/assets/js/main.js?v=d45f6f74"></script>
 </head>
 <body>
@@ -52,9 +52,9 @@
         <p id="ksd-who" class="muted"></p>
         <p id="ksd-where" class="muted"></p>
         <p class="muted"><button type="button" class="button secondary" id="ksd-switch">Use a different account</button></p>
-        <p id="ksd-offline" class="muted" hidden>KS_D is not running on your computer, so its databases are not listed. Open KS_D (or start its background service) with Agents on, then reload this page.</p>
+        <p id="ksd-offline" class="muted" hidden>KS_D is not running on your computer, so its Vault databases are not listed. Repos work without it.</p>
         <fieldset id="ksd-dbs" class="ksd-dbs">
-          <legend>How far the agent may go in your databases. Private areas and databases you put off limits in KS_D are never included.</legend>
+          <legend>How far the agent may go. In a repo it writes only to its own branches. Private areas and databases you put off limits in KS_D are never included.</legend>
         </fieldset>
         <p id="ksd-pw" class="auth-form" hidden><label for="ksd-password">Your password, to allow running commands</label><input id="ksd-password" type="password" autocomplete="current-password"></p>
         <p id="ksd-error" class="form-error" role="alert" hidden></p>

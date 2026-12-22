@@ -13,6 +13,7 @@ import { deleteAvatar } from "../../lib/profile.js";
 import { logAuthEvent, requireSameOrigin } from "../../lib/security.js";
 import { notifyKsLink } from "../../lib/ks-link-revoke.js";
 import { deleteAllAppSessions } from "../../lib/app-sessions.js";
+import { hubAvailable, hubCall, ownerIdentity } from "../../lib/ksd-hub.js";
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -54,6 +55,9 @@ export async function onRequestPost(context) {
   const sessionToken = cookies[SESSION_COOKIE];
 
   await deleteAvatar(env, user.id);
+  // KS_D repos are erased with the account, now, not after the trash's 14 days.
+  if (hubAvailable(env)) await hubCall(env, ownerIdentity(user, "write"), "/account", { method: "DELETE" });
+  await env.DB.prepare("DELETE FROM ksd_git_tokens WHERE user_id = ?").bind(user.id).run();
   await env.DB.prepare("DELETE FROM email_tokens WHERE user_id = ?").bind(user.id).run();
   await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id).run();
   await deleteAllAppSessions(env, user.id);

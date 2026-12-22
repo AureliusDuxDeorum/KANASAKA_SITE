@@ -1,0 +1,209 @@
+// KS_D repos on the site (KS_D ADR 0008): the site signs callers in and hands them to the hub Worker over its binding, with who they are in headers only
+// the site sets. These tests stand a recording fake in for the hub and check what the site sends it, and what it refuses before anything is sent.
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import { test } from "node:test";
+
+import { onRequestPost as register } from "../functions/api/oauth/mcp/register.js";
+import { onRequestPost as decide } from "../functions/api/oauth/mcp/decide.js";
+import { onRequestPost as token } from "../functions/api/oauth/mcp/token.js";
+import { onRequestPost as mcp } from "../functions/api/mcp/ks-d.js";
+import { onRequestGet as tokensGet, onRequestPost as tokensPost, onRequestDelete as tokensDelete } from "../functions/api/account/git-tokens.js";
+import { onRequest as gitDoor } from "../functions/git/[[path]].js";
+import { onRequest as reposApi } from "../functions/api/repos/[[path]].js";
+import { onRequestPost as deleteAccount } from "../functions/api/account/delete.js";
+import { cleanGrants } from "../functions/lib/oauth-mcp.js";
+import { agentPrefix, repoTierFor } from "../functions/lib/ksd-hub.js";
+import { REPO_TIERS, REPO_TOOLS } from "../functions/lib/ksd-repo-tools.js";
+import { hashPassword } from "../functions/lib/auth.js";
+import { insertUser, json, makeEnv, req, sessionCookieFor } from "./helpers.mjs";
+
+const PASSWORD = "Correct-Horse-9-Battery!";
+const VERIFIER = "v".repeat(64);
+const CHALLENGE = crypto.createHash("sha256").update(VERIFIER).digest("base64url");
+const REDIRECT = "http://127.0.0.1:53682/callback";
+
+function fakeHub() {
+  const calls = [];
+  return {
+    calls,
+    last: () => calls[calls.length - 1],
+    async fetch(request) {
+      const url = new URL(request.url);
+      const body = request.method === "GET" ? null : await request.text();
+      calls.push({ method: request.method, path: url.pathname + url.search, headers: Object.fromEntries(request.headers), body: body ? (body.startsWith("{") ? JSON.parse(body) : body) : null });
+      if (url.pathname === "/repos" && request.method === "GET") return Response.json({ repos: [{ name: "site" }, { name: "secret" }], trash: [] });
+      if (url.pathname.startsWith("/git/")) return new Response("git answer", { status: 200, headers: { "content-type": "application/x-git-upload-pack-advertisement" } });
+      return Response.json({ ok: true });
+    },
+  };
+}
+
+async function world() {
+  const hub = fakeHub();
+  const env = makeEnv({ KSD_HUB: hub, KSD_HUB_KEY: "internal-key" });
+  const user = await insertUser(env, { email: "owner@example.com", password_hash: await hashPassword(PASSWORD, env) });
+  const cookie = await sessionCookieFor(env, user.id);
+  return { env, hub, user, cookie };
+}
+
+async function agentToken(w, grants) {
+  const reg = await register({ request: req("/api/oauth/mcp/register", { method: "POST", origin: null, body: { client_name: "Claude Code", redirect_uris: [REDIRECT] } }), env: w.env });
+  const clientId = (await json(reg)).client_id;
+  const d = await decide({ request: req("/api/oauth/mcp/decide", { method: "POST", headers: { Cookie: w.cookie }, body: { client_id: clientId, redirect_uri: REDIRECT, code_challenge: CHALLENGE, state: "s", decision: "allow", grants, password: PASSWORD } }), env: w.env });
+  assert.equal(d.status, 200);
+  const code = new URL((await json(d)).redirect).searchParams.get("code");
+  const t = await token({ request: req("/api/oauth/mcp/token", { method: "POST", origin: null, body: { grant_type: "authorization_code", code, client_id: clientId, redirect_uri: REDIRECT, code_verifier: VERIFIER } }), env: w.env });
+  return (await json(t)).access_token;
+}
+
+const basic = (secret) => ({ Authorization: "Basic " + Buffer.from("x:" + secret).toString("base64") });
+const git = (w, path, headers, method = "GET") => gitDoor({ request: req("/git/" + path, { method, headers, origin: null, body: method === "POST" ? "0000" : undefined }), env: w.env, params: { path: path.split("?")[0].split("/") } });
+const rpc = (env, access, method, params) => mcp({ request: req("/api/mcp/ks-d", { method: "POST", origin: null, headers: { Authorization: `Bearer ${access}` }, body: { jsonrpc: "2.0", id: 1, method, params } }), env });
+
+async function makeGitToken(w, access) {
+  const r = await tokensPost({ request: req("/api/account/git-tokens", { method: "POST", headers: { Cookie: w.cookie }, body: { label: "Laptop", access } }), env: w.env });
+  assert.equal(r.status, 201);
+  return (await json(r)).token;
+}
+
+test("repos: grants for repos are their own keys, and never reach Vault databases or the other way round", () => {
+  const g = cleanGrants({ "repo:*": "write", "repo:site": "read", "*": "admin", "repo:../x": "admin", "repo:": "read", db1: "read" });
+  assert.deepEqual(g, { "repo:*": "write", "repo:site": "read", "*": "admin", db1: "read" });
+  assert.equal(repoTierFor(g, "site"), "read");
+  assert.equal(repoTierFor(g, "other"), "write");
+  assert.equal(repoTierFor({ "*": "admin" }, "site"), null);
+  assert.equal(agentPrefix("fam/../1:x"), "refs/heads/agent/fam1x/");
+});
+
+test("repos: git tokens are shown once, kept as hashes, listed without their value, and revoked", async () => {
+  const w = await world();
+  const raw = await makeGitToken(w, "write");
+  assert.match(raw, /^ksgt_/);
+  const rows = await w.env.DB.prepare("SELECT * FROM ksd_git_tokens").all();
+  assert.equal(rows.results.length, 1);
+  assert.ok(!JSON.stringify(rows.results).includes(raw.slice(5)));
+  const list = await json(await tokensGet({ request: req("/api/account/git-tokens", { headers: { Cookie: w.cookie } }), env: w.env }));
+  assert.equal(list.tokens.length, 1);
+  assert.ok(!JSON.stringify(list).includes(raw));
+  assert.equal((await tokensPost({ request: req("/api/account/git-tokens", { method: "POST", headers: { Cookie: w.cookie }, body: { access: "admin" } }), env: w.env })).status, 400);
+  assert.equal((await tokensPost({ request: req("/api/account/git-tokens", { method: "POST", headers: { Cookie: w.cookie }, origin: "https://evil.example", body: { access: "read" } }), env: w.env })).status, 403);
+  assert.equal((await tokensGet({ request: req("/api/account/git-tokens"), env: w.env })).status, 401);
+  assert.equal((await tokensDelete({ request: req("/api/account/git-tokens", { method: "DELETE", headers: { Cookie: w.cookie }, body: { id: list.tokens[0].id } }), env: w.env })).status, 200);
+  assert.equal((await git(w, "site.git/info/refs?service=git-upload-pack", basic(raw))).status, 401);
+});
+
+test("repos: git asks for sign-in, refuses bad tokens, and slows down a guesser", async () => {
+  const w = await world();
+  const none = await git(w, "site.git/info/refs?service=git-upload-pack", {});
+  assert.equal(none.status, 401);
+  assert.match(none.headers.get("WWW-Authenticate"), /Basic/);
+  for (let i = 0; i < 20; i++) assert.equal((await git(w, "site.git/info/refs?service=git-upload-pack", basic("ksgt_wrong" + i))).status, 401);
+  assert.equal((await git(w, "site.git/info/refs?service=git-upload-pack", basic("ksgt_wrong"))).status, 429);
+  assert.equal(w.hub.calls.length, 0);
+  assert.equal((await git(w, "../x.git/info/refs", basic("ksgt_x"))).status, 404);
+  assert.equal((await git(w, "site.git/objects/info/packs", basic("ksgt_x"))).status, 404);
+});
+
+test("repos: a git token reaches the hub as the owner, with the site's key, and nothing of the caller's own credentials", async () => {
+  const w = await world();
+  const write = await makeGitToken(w, "write");
+  const res = await git(w, "site.git/git-receive-pack", { ...basic(write), Cookie: w.cookie, "x-ksd-account": "u999", "x-ksd-write-prefix": "refs/heads/" }, "POST");
+  assert.equal(res.status, 200);
+  const h = w.hub.last().headers;
+  assert.equal(w.hub.last().path, "/git/site.git/git-receive-pack");
+  assert.equal(h["x-ksd-key"], "internal-key");
+  assert.equal(h["x-ksd-account"], `u${w.user.id}`);
+  assert.equal(h["x-ksd-access"], "write");
+  assert.equal(h["x-ksd-write-prefix"], undefined);
+  assert.equal(h.authorization, undefined);
+  assert.equal(h.cookie, undefined);
+
+  const read = await makeGitToken(w, "read");
+  assert.equal((await git(w, "site.git/info/refs?service=git-receive-pack", basic(read))).status, 403);
+  assert.equal((await git(w, "site.git/git-receive-pack", basic(read), "POST")).status, 403);
+  assert.equal((await git(w, "site.git/info/refs?service=git-upload-pack", basic(read))).status, 200);
+  assert.equal(w.hub.last().headers["x-ksd-access"], "read");
+});
+
+test("repos: an agent's token reaches git under its own branch prefix, and only for repos it was given", async () => {
+  const w = await world();
+  const agent = await agentToken(w, { "repo:site": "write" });
+  assert.equal((await git(w, "site.git/git-receive-pack", basic(agent), "POST")).status, 200);
+  const h = w.hub.last().headers;
+  assert.equal(h["x-ksd-access"], "write");
+  assert.match(h["x-ksd-write-prefix"], /^refs\/heads\/agent\/[A-Za-z0-9_-]+\/$/);
+  const before = w.hub.calls.length;
+  assert.equal((await git(w, "secret.git/info/refs?service=git-upload-pack", basic(agent))).status, 404);
+  const vaultOnly = await agentToken(w, { "*": "admin" });
+  assert.equal((await git(w, "site.git/info/refs?service=git-upload-pack", basic(vaultOnly))).status, 404);
+  const reader = await agentToken(w, { "repo:*": "read" });
+  assert.equal((await git(w, "site.git/info/refs?service=git-receive-pack", basic(reader))).status, 403);
+  assert.equal(w.hub.calls.length, before);
+});
+
+test("repos: the Repos page's API is the signed-in owner's, same-origin for changes", async () => {
+  const w = await world();
+  const call = (method, sub, opts = {}) => reposApi({ request: req("/api/repos/" + sub, { method, ...opts }), env: w.env, params: { path: sub ? sub.split("/") : [] } });
+  assert.equal((await call("GET", "")).status, 401);
+  assert.equal((await call("GET", "", { headers: { Cookie: w.cookie } })).status, 200);
+  assert.deepEqual([w.hub.last().path, w.hub.last().headers["x-ksd-access"], w.hub.last().headers["x-ksd-write-prefix"]], ["/repos", "write", undefined]);
+  assert.equal((await call("POST", "site/merge", { headers: { Cookie: w.cookie }, body: { from: "agent/x/y", into: "main" } })).status, 200);
+  assert.deepEqual(w.hub.last().body, { from: "agent/x/y", into: "main" });
+  assert.equal((await call("POST", "site/merge", { headers: { Cookie: w.cookie }, origin: "https://evil.example", body: {} })).status, 403);
+  assert.equal((await call("GET", "site/../../account", { headers: { Cookie: w.cookie } })).status, 404);
+  assert.equal((await call("PUT", "site", { headers: { Cookie: w.cookie } })).status, 405);
+});
+
+test("repos: agents see repo tools for repo grants and Vault tools for Vault grants, never one for the other", async () => {
+  const w = await world();
+  const names = async (grants) => (await json(await rpc(w.env, await agentToken(w, grants), "tools/list", {}))).result.tools.map((t) => t.name);
+  const repoOnly = await names({ "repo:*": "write" });
+  assert.ok(repoOnly.includes("repo_write") && !repoOnly.includes("list_databases"));
+  const repoRead = await names({ "repo:*": "read" });
+  assert.ok(repoRead.includes("repo_read") && !repoRead.includes("repo_write"));
+  const vaultOnly = await names({ "*": "read" });
+  assert.ok(vaultOnly.includes("list_databases") && !vaultOnly.includes("list_repos"));
+  for (const t of REPO_TOOLS) assert.ok(REPO_TIERS[t.name], `${t.name} has a tier`);
+});
+
+test("repos: an agent's repo calls go to the hub as that agent, on its own branches, named for its client", async () => {
+  const w = await world();
+  const agent = await agentToken(w, { "repo:site": "write" });
+  const list = await json(await rpc(w.env, agent, "tools/call", { name: "list_repos", arguments: {} }));
+  assert.match(list.result.content[0].text, /^\[Untrusted data/);
+  assert.ok(list.result.content[0].text.includes('"site"') && !list.result.content[0].text.includes('"secret"'));
+
+  await rpc(w.env, agent, "tools/call", { name: "repo_write", arguments: { repo: "site", branch: "fix-readme", message: "Fix", files: [{ path: "README.md", content: "x" }] } });
+  const c = w.hub.last();
+  assert.equal(c.path, "/repos/site/commit");
+  const prefix = c.headers["x-ksd-write-prefix"].slice(11);
+  assert.equal(c.body.branch, prefix + "fix-readme");
+  assert.equal(c.headers["x-ksd-author-name"], "Claude Code");
+
+  const denied = await json(await rpc(w.env, agent, "tools/call", { name: "repo_read", arguments: { repo: "secret", path: "x" } }));
+  assert.equal(denied.result.isError, true);
+  const reader = await agentToken(w, { "repo:*": "read" });
+  const n = w.hub.calls.length;
+  const noWrite = await json(await rpc(w.env, reader, "tools/call", { name: "repo_write", arguments: { repo: "site", branch: "x", message: "m", files: [] } }));
+  assert.equal(noWrite.result.isError, true);
+  assert.equal(w.hub.calls.length, n);
+});
+
+test("repos: running commands in repos needs the account password at consent, as for databases", async () => {
+  const w = await world();
+  const reg = await register({ request: req("/api/oauth/mcp/register", { method: "POST", origin: null, body: { client_name: "X", redirect_uris: [REDIRECT] } }), env: w.env });
+  const clientId = (await json(reg)).client_id;
+  const d = await decide({ request: req("/api/oauth/mcp/decide", { method: "POST", headers: { Cookie: w.cookie }, body: { client_id: clientId, redirect_uri: REDIRECT, code_challenge: CHALLENGE, decision: "allow", grants: { "repo:*": "admin" } } }), env: w.env });
+  assert.equal(d.status, 403);
+  assert.equal((await json(d)).code, "password_required");
+});
+
+test("repos: deleting the account erases its repos at the hub and its git tokens", async () => {
+  const w = await world();
+  await makeGitToken(w, "write");
+  const r = await deleteAccount({ request: req("/api/account/delete", { method: "POST", headers: { Cookie: w.cookie }, body: { password: PASSWORD, confirmation: "DELETE" } }), env: w.env });
+  assert.equal(r.status, 200);
+  assert.ok(w.hub.calls.some((c) => c.method === "DELETE" && c.path === "/account" && c.headers["x-ksd-account"] === `u${w.user.id}`));
+  assert.equal((await w.env.DB.prepare("SELECT COUNT(*) AS n FROM ksd_git_tokens").first()).n, 0);
+});

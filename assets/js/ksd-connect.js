@@ -1,5 +1,5 @@
-// The page where a person decides what an agent (Claude, KS_C1) may use of their KS_D: it reads who is asking and which databases the person's KS_D has published,
-// takes one choice per database (none, read, read and change, run commands), and sends the answer back to the agent's own address.
+// The page where a person decides what an agent (Claude, KS_C1) may use of their KS_D: it reads who is asking, takes one choice for all their repos and one
+// for all their Vault databases (none, read, read and change, run commands), and sends the answer back to the agent's own address.
 (function () {
   "use strict";
   var form = document.getElementById("ksd-connect");
@@ -49,32 +49,39 @@
     })
     .then(function (info) {
       if (!info) return;
-      lead.textContent = info.client.name + " wants to use your KS_D databases.";
+      lead.textContent = info.client.name + " wants to use your KS_D repos and databases.";
       document.getElementById("ksd-who").textContent = "Signed in as " + info.account.email + ". KS_D has to be signed in as the same account.";
       var where = info.client.redirect || { host: "", loopback: false };
       document.getElementById("ksd-where").textContent = "After you answer, your browser goes to " + where.host + (where.loopback ? " (this computer)." : ". Only allow it if you just started this from an application you trust.");
       document.getElementById("ksd-offline").hidden = info.online;
       var box = document.getElementById("ksd-dbs");
-      // One choice, for all of them: the Private part of every database, and any database put off limits in KS_D, are never reachable whatever is chosen here.
-      var row = document.createElement("label");
-      row.className = "ksd-db";
-      var name = document.createElement("span");
-      name.textContent = "All my databases";
-      var select = document.createElement("select");
-      select.dataset.db = "*";
-      select.setAttribute("aria-label", "Access to all your databases");
-      TIERS.forEach(function (t) {
-        var o = document.createElement("option");
-        o.value = t[0];
-        o.textContent = t[1];
-        select.appendChild(o);
+      // One choice for every repo, one for every Vault database. An agent writes only to its own branches in a repo; the Private part of every
+      // database, and any database put off limits in KS_D, are never reachable whatever is chosen here.
+      var selects = [];
+      [["repo:*", "All my repos"], ["*", "All my Vault databases"]].forEach(function (row) {
+        var label = document.createElement("label");
+        label.className = "ksd-db";
+        var name = document.createElement("span");
+        name.textContent = row[1];
+        var select = document.createElement("select");
+        select.dataset.db = row[0];
+        select.setAttribute("aria-label", "Access to " + row[1].toLowerCase());
+        TIERS.forEach(function (t) {
+          var o = document.createElement("option");
+          o.value = t[0];
+          o.textContent = t[1];
+          select.appendChild(o);
+        });
+        select.addEventListener("change", function () {
+          document.getElementById("ksd-pw").hidden = !selects.some(function (s) {
+            return s.value === "admin";
+          });
+        });
+        selects.push(select);
+        label.appendChild(name);
+        label.appendChild(select);
+        box.appendChild(label);
       });
-      select.addEventListener("change", function () {
-        document.getElementById("ksd-pw").hidden = select.value !== "admin";
-      });
-      row.appendChild(name);
-      row.appendChild(select);
-      box.appendChild(row);
       if (info.databases.length === 0) {
         document.getElementById("ksd-offline").textContent = info.online
           ? "KS_D is running, but it has no databases for " + info.account.email + " yet. You can still allow access now. If KS_D is signed in as another account, use a different account here."

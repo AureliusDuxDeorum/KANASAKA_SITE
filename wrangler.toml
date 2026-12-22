@@ -36,6 +36,12 @@ bucket_name = "kanasaka-installers"
 binding = "KSD_CLOUD"
 bucket_name = "kanasaka-ksd-cloud"
 
+# KS_D repos (KS_D ADR 0008): the hub Worker (KS_D/hub, deployed on its own), reached only through this binding. Pages secret KSD_HUB_KEY must
+# equal the hub's HUB_INTERNAL_KEY. Migration 030_ksd_git_tokens.sql holds the git tokens.
+[[services]]
+binding = "KSD_HUB"
+service = "ks-d-hub"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "kanasaka-auth"

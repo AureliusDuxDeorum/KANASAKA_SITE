@@ -245,7 +245,8 @@ test("consent page: a person signed in as the wrong account can sign out and com
   assert.match(js, /post\("\/api\/auth\/logout"/);
   assert.match(js, /"\/login\/\?next=" \+ encodeURIComponent\(location\.pathname \+ location\.search\)/, "back to this very request, with its client, address and challenge");
   assert.match(js, /not listed any databases for|no databases for/, "an empty list says which account it is empty for");
-  assert.match(js, /All my databases/, "access can be given before KS_D has listed anything");
+  assert.match(js, /All my Vault databases/, "access can be given before KS_D has listed anything");
+  assert.match(js, /\["repo:\*", "All my repos"\]/, "one choice for every repo, too");
   assert.ok(!/info\.databases\.forEach/.test(js), "one choice for all, not a row per database");
 });
 

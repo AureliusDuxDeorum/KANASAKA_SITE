@@ -1,5 +1,5 @@
 // POST /api/oauth/mcp/decide -- the person's answer. Allowed: a one-time code for the agent, bound to what was chosen. Refused: the agent is told so.
-//   body: { client_id, redirect_uri, code_challenge, state?, decision: "allow" | "deny", grants: { "<db id>": "read" | "write" | "admin" } }
+//   body: { client_id, redirect_uri, code_challenge, state?, decision: "allow" | "deny", grants: { "<db id>" | "*" | "repo:<name>" | "repo:*": "read" | "write" | "admin" } }
 //   200 { redirect }  -- the address to send the browser to
 import { errorResponse, getSessionUser, jsonResponse, readJson, verifyPassword } from "../../../lib/auth.js";
 import { cleanGrants, isCodeChallenge, issueCode, loadClient, redirectMatches } from "../../../lib/oauth-mcp.js";
@@ -27,9 +27,10 @@ export async function onRequestPost({ request, env }) {
   if (body.decision !== "allow") return jsonResponse({ redirect: back(body.redirect_uri, { error: "access_denied", state }) });
 
   // A database can be named only if the person's own KS_D has published it; "all databases" needs no list, so access can be given before KS_D has ever run.
+  // Repos (KS_D ADR 0008) are online: "repo:*" or "repo:<name>", whether or not that repo exists yet.
   const mine = new Set((await listDatabases(env, user.id)).map((d) => d.id));
-  const grants = Object.fromEntries(Object.entries(cleanGrants(body.grants)).filter(([id]) => id === "*" || mine.has(id)));
-  if (Object.keys(grants).length === 0) return errorResponse("Choose at least one database.", 400);
+  const grants = Object.fromEntries(Object.entries(cleanGrants(body.grants)).filter(([id]) => id === "*" || id.startsWith("repo:") || mine.has(id)));
+  if (Object.keys(grants).length === 0) return errorResponse("Choose at least one repo or database.", 400);
 
   // Running commands on the person's computer is the one grant that is asked for again: a page that was opened by someone else, or a session left open, is not enough.
   if (Object.values(grants).includes("admin")) {
