@@ -85,3 +85,23 @@ test("admin sees how full the bucket is and who holds it", async () => {
   const denied = await adminUsage({ request: req("/api/admin/ksd-cloud", { headers: { Cookie: await sessionCookieFor(w.env, w.user.id) } }), env: w.env });
   assert.equal(denied.status, 403);
 });
+
+test("a person sees their own usage with the share and the monthly cost", async () => {
+  const w = await world();
+  await put(w, "db=db1&name=a", "x".repeat(2000));
+  const { onRequestGet: mine } = await import("../functions/api/account/ksd-cloud.js");
+  const res = await mine({ request: req("/api/account/ksd-cloud", { headers: { Cookie: await sessionCookieFor(w.env, w.user.id) } }), env: w.env });
+  const u = await json(res);
+  assert.equal(u.used, 2000);
+  assert.equal(typeof u.percent, "number");
+  assert.equal(u.monthly, 0);
+  assert.equal(u.databases[0].name, "Work");
+  assert.equal((await mine({ request: req("/api/account/ksd-cloud"), env: w.env })).status, 401);
+});
+
+test("cost is $0.015 per GB-month, with the bucket's first 10 GB free", async () => {
+  const { monthlyCost, FREE_BYTES } = await import("../functions/lib/ksd-cloud.js");
+  assert.equal(monthlyCost(110e9, FREE_BYTES), 1.5);
+  assert.equal(monthlyCost(5e9, FREE_BYTES), 0);
+  assert.equal(monthlyCost(100e9), 1.5);
+});

@@ -90,6 +90,66 @@
     });
   }
 
+  // Storage figures: decimal units, as R2 bills them.
+  function storageSize(n) {
+    const u = ["B", "KB", "MB", "GB", "TB"];
+    let i = 0;
+    while (n >= 1000 && i < u.length - 1) { n /= 1000; i += 1; }
+    return (i ? n.toFixed(n < 10 ? 2 : 1) : String(n)) + " " + u[i];
+  }
+  function storageCost(v) {
+    return v > 0 && v < 0.01 ? "< $0.01" : "$" + v.toFixed(2);
+  }
+
+  /** A usage row in the style of the usage panels: label and detail on the left, a bar, the percentage on the right. */
+  function usageRow(label, detail, percent) {
+    const row = document.createElement("div");
+    row.className = "usage-row";
+    const text = document.createElement("div");
+    text.className = "usage-text";
+    const name = document.createElement("span");
+    name.className = "usage-label";
+    name.textContent = label;
+    const sub = document.createElement("span");
+    sub.className = "usage-detail";
+    sub.textContent = detail;
+    text.appendChild(name);
+    text.appendChild(sub);
+    const track = document.createElement("div");
+    track.className = "usage-track";
+    const fill = document.createElement("div");
+    fill.className = "usage-fill";
+    fill.style.width = Math.max(0, Math.min(100, percent)) + "%";
+    track.appendChild(fill);
+    const pct = document.createElement("span");
+    pct.className = "usage-pct";
+    pct.textContent = percent + "%";
+    row.appendChild(text);
+    row.appendChild(track);
+    row.appendChild(pct);
+    return row;
+  }
+
+  async function initCloudUsage() {
+    const box = document.getElementById("settings-cloud");
+    if (!box) return;
+    try {
+      const { response, data } = await apiRequest("/api/account/ksd-cloud", { method: "GET" });
+      if (!response.ok) throw new Error((data && data.error) || "Could not load your cloud storage.");
+      box.textContent = "";
+      box.appendChild(usageRow("Storage", storageSize(data.used) + " of " + storageSize(data.quota), data.percent));
+      (data.databases || []).forEach(function (d) {
+        box.appendChild(usageRow(d.name, storageSize(d.bytes) + ", " + d.parts + (d.parts === 1 ? " part" : " parts"), data.used ? Math.round((d.bytes / data.used) * 1000) / 10 : 0));
+      });
+      const cost = document.createElement("p");
+      cost.className = "usage-cost";
+      cost.textContent = "Estimated cost " + storageCost(data.monthly) + " / month";
+      box.appendChild(cost);
+    } catch (error) {
+      box.textContent = error.message || "Could not load your cloud storage.";
+    }
+  }
+
   function initSecurityPhraseSettings() {
     const form = document.getElementById("settings-security-phrase-form");
     if (!form) return;
@@ -504,7 +564,7 @@
         if (!response.ok) throw new Error((data && data.error) || "Could not load KS_D cloud usage.");
         cloudBox.textContent = "";
         const status = !data.bound ? "warn" : data.percent >= 90 ? "fail" : data.percent >= 75 ? "warn" : "ok";
-        cloudBox.appendChild(row(status, "Bucket", size(data.used) + " of " + size(data.cap) + " (" + data.percent + "%)", data.accounts + " accounts, " + data.parts + " parts"));
+        cloudBox.appendChild(row(status, "Bucket", size(data.used) + " of " + size(data.cap) + " (" + data.percent + "%)", data.accounts + " accounts, " + data.parts + " parts, about " + storageCost(data.monthly) + " / month after the first " + size(data.free) + " free"));
         (data.top || []).forEach(function (a) {
           cloudBox.appendChild(row("info", a.email, a.databases + " databases, " + a.parts + " parts", size(a.bytes) + " of " + size(data.quota)));
         });
@@ -1407,6 +1467,7 @@
 
     initTwoFactorSettings(profile);
     initSecurityPhraseSettings();
+    initCloudUsage();
     initDeveloperSettings(profile);
 
     deleteForm.addEventListener("submit", async function (event) {

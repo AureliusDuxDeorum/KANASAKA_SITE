@@ -3458,3 +3458,15 @@ button,
   visibility: hidden;
 }
 
+
+/* Usage panel: label and detail, a bar, the percentage. */
+.usage-panel { margin-top: 12px; border: 1px solid var(--color-border); }
+.usage-row { display: grid; grid-template-columns: minmax(8rem, 14rem) 1fr 3.5rem; align-items: center; gap: 16px; padding: 12px 14px; border-bottom: 1px solid var(--color-border); }
+.usage-text { display: grid; gap: 2px; min-width: 0; }
+.usage-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usage-detail { font-size: var(--text-xs); color: var(--color-text-muted); }
+.usage-track { height: 8px; border: 1px solid var(--color-border-light); }
+.usage-fill { height: 100%; background: var(--color-text); }
+.usage-pct { text-align: right; color: var(--color-text-muted); }
+.usage-cost { margin: 0; padding: 12px 14px; font-size: var(--text-xs); color: var(--color-text-muted); }
+@media (max-width: 560px) { .usage-row { grid-template-columns: 1fr 3.5rem; } .usage-track { grid-column: 1 / -1; order: 3; } }

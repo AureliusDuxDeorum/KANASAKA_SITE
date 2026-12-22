@@ -2,6 +2,10 @@
 // counts them against the account's quota, and reports how full the bucket is.
 export const DEFAULT_QUOTA_BYTES = 5 * 1024 ** 3;
 export const DEFAULT_CAP_BYTES = 1024 ** 4;
+// Cloudflare R2 standard storage: $0.015 per GB-month (GB = 10^9 bytes); the first 10 GB of the whole bucket each month are free.
+export const USD_PER_GB_MONTH = 0.015;
+export const FREE_BYTES = 10 * 1e9;
+export const monthlyCost = (bytes, free = 0) => Math.round(Math.max(0, bytes - free) / 1e9 * USD_PER_GB_MONTH * 10000) / 10000;
 export const MAX_PART_BYTES = 95 * 1024 * 1024;
 
 const DB_ID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -29,7 +33,8 @@ export async function usage(env, userId) {
     "SELECT o.db_id AS id, COALESCE(d.name, o.db_id) AS name, SUM(o.size) AS bytes, COUNT(*) AS parts, MAX(o.updated_at) AS updated FROM ksd_cloud_objects o LEFT JOIN ksd_databases d ON d.user_id = o.user_id AND d.db_id = o.db_id WHERE o.user_id = ? GROUP BY o.db_id ORDER BY bytes DESC"
   ).bind(userId).all();
   const databases = results.map((r) => ({ id: r.id, name: r.name, bytes: Number(r.bytes), parts: Number(r.parts), updated: r.updated }));
-  return { used: databases.reduce((a, d) => a + d.bytes, 0), quota: quotaBytes(env), databases };
+  const used = databases.reduce((a, d) => a + d.bytes, 0);
+  return { used, quota: quotaBytes(env), percent: Math.round((used / quotaBytes(env)) * 1000) / 10, monthly: monthlyCost(used), databases };
 }
 
 export async function listParts(env, userId, dbId) {
@@ -71,6 +76,8 @@ export async function adminSummary(env) {
     cap,
     quota: quotaBytes(env),
     percent: cap ? Math.round((used / cap) * 1000) / 10 : 0,
+    monthly: monthlyCost(used, FREE_BYTES),
+    free: FREE_BYTES,
     parts: Number((total && total.parts) || 0),
     accounts: Number((total && total.accounts) || 0),
     top: results.map((r) => ({ userId: r.userId, email: r.email, bytes: Number(r.bytes), databases: Number(r.databases), parts: Number(r.parts) })),
