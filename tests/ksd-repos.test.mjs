@@ -17,6 +17,7 @@ import { cleanGrants } from "../functions/lib/oauth-mcp.js";
 import { agentPrefix, repoTierFor } from "../functions/lib/ksd-hub.js";
 import { REPO_TIERS, REPO_TOOLS } from "../functions/lib/ksd-repo-tools.js";
 import { hashPassword } from "../functions/lib/auth.js";
+import { createAppSession } from "../functions/lib/app-sessions.js";
 import { insertUser, json, makeEnv, req, sessionCookieFor } from "./helpers.mjs";
 
 const PASSWORD = "Correct-Horse-9-Battery!";
@@ -254,4 +255,20 @@ test("repos: the page's job routes are the owner's, and stopping one is same-ori
   const art = await call("GET", `${JOB_SITE}/artifacts/shot.png`, { headers: { Cookie: w.cookie } });
   assert.equal(art.headers.get("Content-Disposition"), 'attachment; filename="shot.png"');
   assert.equal((await call("GET", "nope/../x", { headers: { Cookie: w.cookie } })).status, 404);
+});
+
+test("repos: the KS_D app reaches the repos as their owner with its own session, by API and by git; other apps do not", async () => {
+  const w = await world();
+  const ksd = (await createAppSession(w.env, { userId: w.user.id, client: "ks-d", device: "Laptop" })).token;
+  const mesh = (await createAppSession(w.env, { userId: w.user.id, client: "ks-mesh", device: "Laptop" })).token;
+  const call = (token, sub = "") => reposApi({ request: req("/api/repos/" + sub, { headers: { Authorization: `Bearer ${token}` } }), env: w.env, params: { path: sub ? sub.split("/") : [] } });
+  assert.equal((await call(ksd)).status, 200);
+  assert.deepEqual([w.hub.last().headers["x-ksd-account"], w.hub.last().headers["x-ksd-access"]], [`u${w.user.id}`, "admin"]);
+  assert.equal((await call(mesh)).status, 401);
+  const jobs = await jobsApi({ request: req("/api/jobs/", { headers: { Authorization: `Bearer ${ksd}` } }), env: w.env, params: { path: [] } });
+  assert.equal(jobs.status, 200);
+
+  assert.equal((await git(w, "site.git/git-receive-pack", basic(ksd), "POST")).status, 200);
+  assert.deepEqual([w.hub.last().headers["x-ksd-access"], w.hub.last().headers["x-ksd-write-prefix"]], ["write", undefined]);
+  assert.equal((await git(w, "site.git/info/refs?service=git-upload-pack", basic(mesh))).status, 401);
 });

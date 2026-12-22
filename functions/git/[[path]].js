@@ -1,9 +1,10 @@
 // /git/<repo>.git/... -- KS_D repos over git's smart HTTP, for the person's own git and for agents.
 //
-// git sends Basic auth; the password is the credential (the user name is ignored): a git token from the Repos page (ksgt_...), or an agent's OAuth
+// git sends Basic auth; the password is the credential (the user name is ignored): a git token from the Repos page (ksgt_...), the KS_D app's
+// own session (its git credential helper hands it over for kanasaka.com only), or an agent's OAuth
 // access token (ksat_...) with a grant for repos, which may push only to its own agent/<id>/ branches. The repo is the caller's account's own.
 import { resolveBearer } from "../lib/oauth-mcp.js";
-import { agentIdentity, hubAvailable, hubGit, ownerIdentity, repoTierFor, resolveGitToken, validRepoName } from "../lib/ksd-hub.js";
+import { agentIdentity, hubAvailable, hubGit, ownerIdentity, repoTierFor, resolveAppGitPassword, resolveGitToken, validRepoName } from "../lib/ksd-hub.js";
 import { logEvent, tooManyRecentEvents } from "../lib/throttle.js";
 import { clientIp } from "../lib/security.js";
 
@@ -41,7 +42,9 @@ export async function onRequest({ request, env, params }) {
 
   let id = null;
   const person = await resolveGitToken(env, raw);
-  if (person) {
+  const app = person ? null : await resolveAppGitPassword(env, raw);
+  if (app) id = ownerIdentity(app, "write");
+  else if (person) {
     if (pushing && person.access !== "write") return plain("This git token may only read. Make a token that may write on the Repos page.", 403);
     id = ownerIdentity(person.user, person.access);
   } else {

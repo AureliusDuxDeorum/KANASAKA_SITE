@@ -1,6 +1,6 @@
 // /api/jobs/... -- the signed-in person's runner jobs (KS_D ADR 0008, step 3): the list, one job, its whole log, its artifacts, and stopping it.
-import { errorResponse, jsonResponse, resolveSession } from "../../lib/auth.js";
-import { hubAvailable, hubCall, hubRaw, ownerIdentity } from "../../lib/ksd-hub.js";
+import { errorResponse, jsonResponse } from "../../lib/auth.js";
+import { hubAvailable, hubCall, hubRaw, ownerFrom, ownerIdentity } from "../../lib/ksd-hub.js";
 import { requireSameOrigin } from "../../lib/security.js";
 
 const ALLOWED = /^(|[a-f0-9]{32}(\/(log|kill|artifacts\/[A-Za-z0-9._-]{1,100}))?)$/;
@@ -12,7 +12,7 @@ export async function onRequest({ request, env, params }) {
     const bad = requireSameOrigin(request, env);
     if (bad) return bad;
   }
-  const { user } = await resolveSession(request, env);
+  const { user } = await ownerFrom(request, env);
   if (!user) return errorResponse("Log in to see your jobs.", 401);
   const sub = [].concat(params.path || []).join("/");
   if (!ALLOWED.test(sub)) return errorResponse("Not found.", 404);
