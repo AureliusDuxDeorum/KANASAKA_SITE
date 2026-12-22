@@ -546,23 +546,158 @@ export const KSD_TOOLS = [
   },
   {
     "description": "Where a database stands against its copy in KS_D cloud: its cloud mode (on, live or paused), whether it is in sync, ahead (changed here, not pushed), behind (changed in the cloud, not pulled) or diverged (both).",
-    "inputSchema": { "properties": { "db": { "description": "The database: its id or its name.", "type": "string" } }, "required": ["db"], "type": "object" },
+    "inputSchema": {
+      "properties": {
+        "db": {
+          "description": "The database: its id or its name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "db"
+      ],
+      "type": "object"
+    },
     "name": "cloud_status"
   },
   {
     "description": "The commit history of a database in KS_D cloud, newest first: id, when, which device, message, size.",
-    "inputSchema": { "properties": { "db": { "description": "The database: its id or its name.", "type": "string" }, "limit": { "description": "How many commits (default 20).", "type": "integer" } }, "required": ["db"], "type": "object" },
+    "inputSchema": {
+      "properties": {
+        "db": {
+          "description": "The database: its id or its name.",
+          "type": "string"
+        },
+        "limit": {
+          "description": "How many commits (default 20).",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "db"
+      ],
+      "type": "object"
+    },
     "name": "cloud_log"
   },
   {
     "description": "Commit the database as it is now and push it to KS_D cloud. Refused when the cloud has newer changes (pull first) or when the database is cloud-only. Only Live and Paused databases can be pushed.",
-    "inputSchema": { "properties": { "db": { "description": "The database: its id or its name.", "type": "string" }, "message": { "description": "What changed, in a few words.", "type": "string" } }, "required": ["db"], "type": "object" },
+    "inputSchema": {
+      "properties": {
+        "db": {
+          "description": "The database: its id or its name.",
+          "type": "string"
+        },
+        "message": {
+          "description": "What changed, in a few words.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "db"
+      ],
+      "type": "object"
+    },
     "name": "cloud_push"
   },
   {
     "description": "Bring the latest commit from KS_D cloud into the database here, replacing the local copy. Refused when the database has local changes that were not pushed, when it is open, or when it is cloud-only.",
-    "inputSchema": { "properties": { "db": { "description": "The database: its id or its name.", "type": "string" } }, "required": ["db"], "type": "object" },
+    "inputSchema": {
+      "properties": {
+        "db": {
+          "description": "The database: its id or its name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "db"
+      ],
+      "type": "object"
+    },
     "name": "cloud_pull"
+  },
+  {
+    "description": "Change a text file by replacing exact text in it, as a new version (the old one is kept). `old` must occur once, unless replace_all is set. Reads and writes the whole file, so it is for files up to a few MiB.",
+    "inputSchema": {
+      "properties": {
+        "db": {
+          "description": "The database: its id or its name.",
+          "type": "string"
+        },
+        "new": {
+          "description": "What to put in its place (may be empty).",
+          "type": "string"
+        },
+        "node": {
+          "description": "The id of a file or folder, as listed.",
+          "type": "string"
+        },
+        "old": {
+          "description": "The exact text to replace.",
+          "type": "string"
+        },
+        "replace_all": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "db",
+        "node",
+        "old",
+        "new"
+      ],
+      "type": "object"
+    },
+    "name": "edit_file"
+  },
+  {
+    "description": "Find the text files in a segment (all of it, or one folder and what is below) that contain some text, with the line numbers and lines. Up to 50 matches, files up to 1 MiB. Private segments are never searched.",
+    "inputSchema": {
+      "properties": {
+        "db": {
+          "description": "The database: its id or its name.",
+          "type": "string"
+        },
+        "max": {
+          "type": "integer"
+        },
+        "parent": {
+          "description": "The id of the folder to work in; leave out for the top of the segment.",
+          "type": "string"
+        },
+        "query": {
+          "description": "Text to look for (not case sensitive).",
+          "type": "string"
+        },
+        "segment": {
+          "description": "The segment: its id or its name (for example Documents).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "db",
+        "segment",
+        "query"
+      ],
+      "type": "object"
+    },
+    "name": "search_text"
+  },
+  {
+    "description": "The commands of this database that are running or were run lately, with how each is going. Use exec_status for one's output.",
+    "inputSchema": {
+      "properties": {
+        "db": {
+          "description": "The database: its id or its name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "db"
+      ],
+      "type": "object"
+    },
+    "name": "exec_list"
   }
 ];
 
@@ -590,6 +725,9 @@ export const KSD_TIERS = {
   "exec": "admin",
   "exec_status": "read",
   "exec_kill": "admin",
+  "exec_list": "read",
+  "edit_file": "write",
+  "search_text": "read",
   "cloud_status": "read",
   "cloud_log": "read",
   "cloud_push": "write",
