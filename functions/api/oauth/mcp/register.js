@@ -12,6 +12,10 @@ export async function onRequestPost({ request, env }) {
   if (await tooManyRecentEvents(env, "mcp_register", "ip", ip, { max: 30, windowMinutes: 60 })) {
     return jsonResponse({ error: "temporarily_unavailable", error_description: "Too many registrations. Try again later." }, 429);
   }
+  // Clients nobody has used for a month are dropped, and the table is bounded: registration is open to anything that asks.
+  await env.DB.prepare("DELETE FROM oauth_mcp_clients WHERE created_at < datetime('now', '-30 days') AND client_id NOT IN (SELECT client_id FROM oauth_mcp_tokens) AND client_id NOT IN (SELECT client_id FROM oauth_mcp_codes)").run();
+  const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM oauth_mcp_clients").first();
+  if (count && Number(count.n) >= 20000) return jsonResponse({ error: "temporarily_unavailable", error_description: "Too many registered applications. Try again later." }, 503);
   const body = await readJson(request);
   const uris = Array.isArray(body && body.redirect_uris) ? body.redirect_uris.slice(0, 10).map(String) : [];
   if (uris.length === 0 || !uris.every(redirectUriOk)) {

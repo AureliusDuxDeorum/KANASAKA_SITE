@@ -7,6 +7,9 @@ export const USD_PER_GB_MONTH = 0.015;
 export const FREE_BYTES = 10 * 1e9;
 export const monthlyCost = (bytes, free = 0) => Math.round(Math.max(0, bytes - free) / 1e9 * USD_PER_GB_MONTH * 10000) / 10000;
 export const MAX_PART_BYTES = 95 * 1024 * 1024;
+/** How many objects one account may have in the bucket (parts in the trash included), and how many parts it may send in ten minutes. */
+export const MAX_OBJECTS = 100_000;
+export const MAX_PARTS_PER_TEN_MINUTES = 8000;
 /** How long a deleted part, and a deleted database, stay in the trash before they are erased. */
 export const PART_TRASH_DAYS = 2;
 export const DATABASE_TRASH_DAYS = 14;
@@ -53,15 +56,49 @@ export async function listParts(env, userId, dbId) {
   return results.map((r) => ({ name: r.name, size: Number(r.size), updated: r.updated_at }));
 }
 
-/** Stores one part. Refuses a part that would take the account past its quota (a replaced part only counts its growth). */
+/** Whether this account is sending parts faster than a push ever does: a runaway client, or a stolen session used to fill the bucket. */
+export async function sendingTooFast(env, userId) {
+  const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM ksd_cloud_objects WHERE user_id = ? AND updated_at > datetime('now', '-10 minutes')").bind(userId).first();
+  return Number((row && row.n) || 0) >= MAX_PARTS_PER_TEN_MINUTES;
+}
+
+/**
+ * Stores one part. The room is taken first, in one statement that writes the row only if the account stays within its quota and its object count with it, so parallel uploads cannot
+ * all pass a check made before any of them was counted. Then the bytes are stored; if that fails the row goes back to what it was, and if what was stored is not the length that was
+ * said, the row is corrected and a part that does not fit is removed.
+ */
 export async function putPart(env, userId, dbId, name, body, length) {
   await sweepTrash(env, userId);
+  const quota = await quotaFor(env, userId);
   const prev = await env.DB.prepare("SELECT size, purge_at FROM ksd_cloud_objects WHERE user_id = ? AND db_id = ? AND name = ?").bind(userId, dbId, name).first();
-  const growth = length - (prev && !prev.purge_at ? Number(prev.size) : 0);
-  if (growth > 0 && (await usedBytes(env, userId)) + growth > (await quotaFor(env, userId))) return { ok: false, reason: "quota" };
-  await env.KSD_CLOUD.put(objectKey(userId, dbId, name), body);
-  await env.DB.prepare("INSERT INTO ksd_cloud_objects (user_id, db_id, name, size) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, db_id, name) DO UPDATE SET size = excluded.size, purge_at = NULL, updated_at = datetime('now')")
-    .bind(userId, dbId, name, length).run();
+  const reserved = await env.DB.prepare(
+    `INSERT INTO ksd_cloud_objects (user_id, db_id, name, size)
+     SELECT ?1, ?2, ?3, ?4
+     WHERE (SELECT COALESCE(SUM(size), 0) FROM ksd_cloud_objects WHERE user_id = ?1 AND purge_at IS NULL AND NOT (db_id = ?2 AND name = ?3)) + ?4 <= ?5
+       AND ((SELECT COUNT(*) FROM ksd_cloud_objects WHERE user_id = ?1) < ?6 OR EXISTS (SELECT 1 FROM ksd_cloud_objects WHERE user_id = ?1 AND db_id = ?2 AND name = ?3))
+     ON CONFLICT(user_id, db_id, name) DO UPDATE SET size = excluded.size, purge_at = NULL, updated_at = datetime('now')`
+  ).bind(userId, dbId, name, length, quota, MAX_OBJECTS).run();
+  if (!(reserved.meta && reserved.meta.changes === 1)) return { ok: false, reason: "quota" };
+  const undo = async () => {
+    if (prev) await env.DB.prepare("UPDATE ksd_cloud_objects SET size = ?, purge_at = ? WHERE user_id = ? AND db_id = ? AND name = ?").bind(Number(prev.size), prev.purge_at, userId, dbId, name).run();
+    else await env.DB.prepare("DELETE FROM ksd_cloud_objects WHERE user_id = ? AND db_id = ? AND name = ?").bind(userId, dbId, name).run();
+  };
+  try {
+    await env.KSD_CLOUD.put(objectKey(userId, dbId, name), body);
+  } catch (e) {
+    await undo();
+    throw e;
+  }
+  const stored = typeof env.KSD_CLOUD.head === "function" ? await env.KSD_CLOUD.head(objectKey(userId, dbId, name)) : null;
+  if (stored && Number(stored.size) !== length) {
+    const real = Number(stored.size);
+    await env.DB.prepare("UPDATE ksd_cloud_objects SET size = ? WHERE user_id = ? AND db_id = ? AND name = ?").bind(real, userId, dbId, name).run();
+    if ((await usedBytes(env, userId)) > quota) {
+      await env.KSD_CLOUD.delete(objectKey(userId, dbId, name));
+      await undo();
+      return { ok: false, reason: "quota" };
+    }
+  }
   return { ok: true };
 }
 

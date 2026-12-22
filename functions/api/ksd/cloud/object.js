@@ -2,7 +2,7 @@
 //   GET -> the bytes   PUT (body = the bytes, Content-Length required) -> { ok: true }   DELETE -> { ok: true, removed } (omit name to drop the whole database)
 import { errorResponse, jsonResponse } from "../../../lib/auth.js";
 import { resolveAppSession } from "../../../lib/app-sessions.js";
-import { MAX_PART_BYTES, deleteParts, objectKey, putPart, validDb, validPart } from "../../../lib/ksd-cloud.js";
+import { MAX_PART_BYTES, deleteParts, objectKey, putPart, sendingTooFast, validDb, validPart } from "../../../lib/ksd-cloud.js";
 import { requireSameOrigin } from "../../../lib/security.js";
 
 async function who({ request, env }) {
@@ -34,6 +34,7 @@ export async function onRequestPut(ctx) {
   const length = Number(ctx.request.headers.get("Content-Length"));
   if (!Number.isFinite(length) || length <= 0) return errorResponse("Send the part's length.", 411);
   if (length > MAX_PART_BYTES) return errorResponse("The part is too large. Send parts of at most 95 MB.", 413);
+  if (await sendingTooFast(ctx.env, w.user.id)) return jsonResponse({ error: "Too many parts in a short time. Wait a few minutes." }, 429);
   const r = await putPart(ctx.env, w.user.id, w.db, w.name, ctx.request.body, length);
   if (!r.ok) return jsonResponse({ error: "KS_D cloud is full for this account." }, 413);
   return jsonResponse({ ok: true });

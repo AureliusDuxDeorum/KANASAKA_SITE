@@ -158,3 +158,34 @@ test("an admin account is limited only by the bucket's cap, others by the quota"
   assert.equal((await put(w, "db=db1&name=a", "x".repeat(50))).status, 200);
   assert.equal((await usage(w)).quota, 1000);
 });
+
+test("parallel uploads cannot pass the quota together: the room is taken before the bytes are stored", async () => {
+  const w = await world({ KSD_CLOUD_QUOTA_BYTES: "100" });
+  const results = await Promise.all(["a", "b", "c", "d"].map((n) => put(w, `db=db1&name=o-${n}`, Buffer.alloc(40))));
+  const accepted = results.filter((r) => r.status === 200).length;
+  assert.equal(accepted, 2, "two of 40 bytes fit in 100, the others were refused");
+  assert.equal((await usage(w)).used, 80);
+  assert.equal(w.env.KSD_CLOUD.m.size, 2, "and only what was accepted is in the bucket");
+});
+
+test("a part whose bytes are not the length that was said is corrected, and removed if it does not fit", async () => {
+  const w = await world({ KSD_CLOUD_QUOTA_BYTES: "100" });
+  // The bucket stores more than the request said (a client that lied about its length).
+  const real = w.env.KSD_CLOUD;
+  const put0 = real.put.bind(real);
+  real.put = async (k, v) => put0(k, Buffer.alloc(150));
+  real.head = async (k) => (real.m.has(k) ? { size: 150 } : null);
+  const res = await put(w, "db=db1&name=o-x", Buffer.alloc(10));
+  assert.equal(res.status, 413);
+  assert.equal(real.m.size, 0, "what did not fit is not kept");
+  assert.equal((await usage(w)).used, 0);
+});
+
+test("a runaway client is slowed down: too many parts in ten minutes", async () => {
+  const { MAX_PARTS_PER_TEN_MINUTES } = await import("../functions/lib/ksd-cloud.js");
+  const w = await world();
+  const row = w.env.DB.raw.prepare("SELECT id FROM users LIMIT 1").get();
+  const stmt = w.env.DB.raw.prepare("INSERT INTO ksd_cloud_objects (user_id, db_id, name, size) VALUES (?, 'db9', ?, 1)");
+  for (let i = 0; i < MAX_PARTS_PER_TEN_MINUTES; i++) stmt.run(row.id, `o-${i}`);
+  assert.equal((await put(w, "db=db1&name=late", "x")).status, 429);
+});
