@@ -41,6 +41,28 @@ export const REPO_TOOLS = [
       required: ["repo", "branch", "files", "message"],
     },
   },
+  {
+    name: "repo_exec",
+    description:
+      "Run a shell command in a fresh cloud container with the repo checked out at a branch (Node 22, Python 3, git, build tools; packages download from the usual registries, nothing else is reachable). Returns a job id at once; follow it with repo_exec_status. With push, whatever the command changed is committed back to the branch, which must be one of this connection's own. Files written to .ksd-artifacts/ (screenshots, reports) are kept for 30 days.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repo,
+        command: { type: "string", description: "Run with bash -lc in the repo's top folder." },
+        branch: { type: "string", description: "The branch to check out. Default: main, or with push a branch of this connection's own named run. With push it is kept under this connection's own prefix." },
+        from: { type: "string", description: "If the branch is new, start it from this branch (default: the main branch)." },
+        push: { type: "boolean", description: "Commit and push changes the command made. Default false." },
+        message: { type: "string", description: "The commit message when pushing." },
+        timeout: { type: "integer", description: "Seconds before it is stopped (default 600; at most the account's limit)." },
+      },
+      required: ["repo", "command"],
+    },
+  },
+  { name: "repo_exec_status", description: "A job's status, exit code, pushed commit, artifacts, and the end of its output.", inputSchema: { type: "object", properties: { job: { type: "string" } }, required: ["job"] } },
+  { name: "repo_exec_list", description: "This account's recent jobs and its runner time used this month.", inputSchema: { type: "object", properties: {}, required: [] } },
+  { name: "repo_exec_kill", description: "Stop a running job.", inputSchema: { type: "object", properties: { job: { type: "string" } }, required: ["job"] } },
+  { name: "repo_exec_artifact", description: "Read a file a job left in .ksd-artifacts/. Images come back as images.", inputSchema: { type: "object", properties: { job: { type: "string" }, name: { type: "string" } }, required: ["job", "name"] } },
   { name: "repo_delete_branch", description: "Delete one of this connection's own branches.", inputSchema: { type: "object", properties: { repo, branch: { type: "string" } }, required: ["repo", "branch"] } },
 ];
 
@@ -52,4 +74,9 @@ export const REPO_TIERS = {
   repo_log: "read",
   repo_write: "write",
   repo_delete_branch: "write",
+  repo_exec: "admin",
+  repo_exec_status: "read",
+  repo_exec_list: "read",
+  repo_exec_kill: "admin",
+  repo_exec_artifact: "read",
 };

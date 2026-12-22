@@ -159,6 +159,7 @@
       renderBranches(info);
       openPath(state.path);
       loadLog();
+      loadJobs();
     }, fail);
   }
 
@@ -259,6 +260,58 @@
       });
     }, fail);
   }
+
+  // ---- Runs: a command in a fresh container on the chosen branch; the list refreshes while any is running.
+
+  var poll = null;
+  function loadJobs() {
+    call("GET", "/api/jobs?limit=20").then(function (d) {
+      var list = $("kr-jobs");
+      list.textContent = "";
+      var live = false;
+      d.jobs
+        .filter(function (j) {
+          return j.repo === repo;
+        })
+        .forEach(function (j) {
+          if (j.status === "queued" || j.status === "running") live = true;
+          var row = el("li", {}, [
+            el("code", { text: j.command }),
+            el("span", { class: "muted", text: j.status + " · " + j.branch + " · " + (j.seconds ? j.seconds + " s · " : "") + when(j.created_at) }),
+            el("a", { href: "/api/jobs/" + j.id + "/log", target: "_blank", rel: "noopener", text: "Log" }),
+          ]);
+          if (j.status === "queued" || j.status === "running")
+            row.appendChild(
+              el("button", {
+                type: "button",
+                class: "button secondary",
+                text: "Stop",
+                onclick: function () {
+                  call("POST", "/api/jobs/" + j.id + "/kill", {}).then(loadJobs, fail);
+                },
+              })
+            );
+          else
+            call("GET", "/api/jobs/" + j.id).then(function (full) {
+              if (full.error) row.appendChild(el("span", { class: "form-error", text: full.error }));
+              (full.artifacts || []).forEach(function (a) {
+                row.appendChild(el("a", { href: "/api/jobs/" + j.id + "/artifacts/" + encodeURIComponent(a.name), text: a.name }));
+              });
+            }, function () {});
+          list.appendChild(row);
+        });
+      clearTimeout(poll);
+      if (live) poll = setTimeout(loadJobs, 3000);
+    }, fail);
+  }
+
+  $("kr-run").addEventListener("submit", function (e) {
+    e.preventDefault();
+    call("POST", api("/exec"), { command: $("kr-command").value, branch: state.branch, push: $("kr-push").checked }).then(function () {
+      $("kr-command").value = "";
+      loadJobs();
+    }, fail);
+  });
 
   $("kr-branch").addEventListener("change", function () {
     state.branch = this.value;

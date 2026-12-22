@@ -4,7 +4,7 @@ import { errorResponse, jsonResponse, resolveSession } from "../../lib/auth.js";
 import { hubAvailable, hubCall, ownerIdentity } from "../../lib/ksd-hub.js";
 import { requireSameOrigin } from "../../lib/security.js";
 
-const ALLOWED = /^(|[A-Za-z0-9][A-Za-z0-9._-]{0,99}(\/(restore|tree|blob|log|commit|merge|branches))?)$/;
+const ALLOWED = /^(|[A-Za-z0-9][A-Za-z0-9._-]{0,99}(\/(restore|tree|blob|log|commit|merge|branches|exec))?)$/;
 const METHODS = new Set(["GET", "POST", "DELETE"]);
 
 export async function onRequest({ request, env, params }) {
@@ -29,6 +29,6 @@ export async function onRequest({ request, env, params }) {
     }
   }
   const url = new URL(request.url);
-  const r = await hubCall(env, ownerIdentity(user, "write"), `/repos${sub ? "/" + sub : ""}${url.search}`, { method: request.method, body });
+  const r = await hubCall(env, ownerIdentity(user, "admin"), `/repos${sub ? "/" + sub : ""}${url.search}`, { method: request.method, body });
   return jsonResponse(r.body ?? { error: "The repo service did not answer." }, r.body ? r.status : 502);
 }

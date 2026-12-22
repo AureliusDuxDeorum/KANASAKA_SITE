@@ -6,7 +6,7 @@
 import { loadClient, resolveBearer, resourceUrl, tierFor } from "../../lib/oauth-mcp.js";
 import { KSD_TIERS, KSD_TOOLS, TIER_RANK } from "../../lib/ksd-tools.js";
 import { REPO_TIERS, REPO_TOOLS } from "../../lib/ksd-repo-tools.js";
-import { agentIdentity, agentPrefix, hubAvailable, hubCall, repoTierFor } from "../../lib/ksd-hub.js";
+import { agentIdentity, agentPrefix, hubAvailable, hubCall, hubRaw, repoTierFor } from "../../lib/ksd-hub.js";
 import { coreOnline, enqueue, listDatabases, waitForJob } from "../../lib/ksd-core.js";
 import { requireSameOrigin } from "../../lib/security.js";
 import { logEvent, tooManyRecentEvents } from "../../lib/throttle.js";
@@ -127,6 +127,46 @@ async function repoCall(env, who, id, name, args) {
     const repos = r.body.repos.map((x) => ({ name: x.name, access: repoTierFor(who.grants, x.name) })).filter((x) => x.access);
     return data(id, { repos, your_branches: prefix.slice(11) + "<name>" });
   }
+  // Jobs: the account's, seen by any connection with some repo grant; stopping one needs run-commands somewhere in repos.
+  if (name.startsWith("repo_exec_")) {
+    const top = Object.entries(who.grants).filter(([k]) => k.startsWith("repo:")).reduce((m, [, t]) => Math.max(m, TIER_RANK[t] || 0), 0);
+    if (top < TIER_RANK[need]) return toolError(id, "This connection may not do that with jobs.");
+    const tier = top >= TIER_RANK.admin ? "admin" : "read";
+    if (name === "repo_exec_list") {
+      const r = await hubCall(env, as(tier), "/jobs");
+      if (r.status !== 200) return toolError(id, r.body?.error || "The repo service did not answer.");
+      return data(id, { ...r.body, jobs: r.body.jobs.filter((j) => repoTierFor(who.grants, j.repo)) });
+    }
+    const job = String(args.job || "");
+    if (!/^[a-f0-9]{32}$/.test(job)) return toolError(id, "That is not a job id.");
+    // A job is seen only by a connection with a grant for its repo.
+    const seen = await hubCall(env, as(tier), `/jobs/${job}`);
+    if (seen.status !== 200 || !repoTierFor(who.grants, seen.body.repo)) return toolError(id, "There is no such job.");
+    if (name === "repo_exec_kill" && repoTierFor(who.grants, seen.body.repo) !== "admin") return toolError(id, "This connection may not stop jobs in that repo.");
+    if (name === "repo_exec_artifact") {
+      const file = String(args.name || "");
+      if (!/^[A-Za-z0-9._-]{1,100}$/.test(file)) return toolError(id, "That is not an artifact name.");
+      const res = await hubRaw(env, as(tier), `/jobs/${job}/artifacts/${file}`);
+      if (!res.ok) return toolError(id, "There is no such artifact.");
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      const kind = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" }[file.split(".").pop().toLowerCase()];
+      let b64 = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) b64 += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      b64 = btoa(b64);
+      if (kind) return ok(id, { content: [{ type: "image", data: b64, mimeType: kind }] });
+      let text = null;
+      try {
+        text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } catch {}
+      return data(id, text !== null ? { name: file, text } : { name: file, base64: b64 });
+    }
+    if (name === "repo_exec_status") return data(id, seen.body);
+    if (name === "repo_exec_kill") {
+      const r = await hubCall(env, as(tier), `/jobs/${job}/kill`, { method: "POST", body: {} });
+      return r.status === 200 ? data(id, r.body) : toolError(id, r.body?.error || "That job could not be stopped.");
+    }
+  }
+
   const repo = String(args.repo || "");
   const have = repoTierFor(who.grants, repo);
   if (!have || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(repo)) return toolError(id, "There is no such repo, or it was not shared with you.");
@@ -145,6 +185,11 @@ async function repoCall(env, who, id, name, args) {
   else if (name === "repo_write") {
     const client = await loadClient(env, who.clientId);
     r = await hubCall(env, agentIdentity(who, have, client?.name), `${base}/commit`, { method: "POST", body: { branch: own(args.branch), files: args.files, message: args.message, expect: args.expect } });
+  } else if (name === "repo_exec") {
+    if (await tooManyRecentEvents(env, "ksd_admin_call", "userId", who.userId, { max: 60, windowMinutes: 10 })) return toolError(id, "Too many commands in a short time. Wait a few minutes and try again.");
+    await logEvent(env, "ksd_admin_call", { userId: who.userId, tool: name });
+    const client = await loadClient(env, who.clientId);
+    r = await hubCall(env, agentIdentity(who, have, client?.name), `${base}/exec`, { method: "POST", body: { command: args.command, branch: args.branch === undefined ? undefined : args.push ? own(args.branch) : String(args.branch), from: args.from, push: Boolean(args.push), message: args.message, timeout: args.timeout } });
   } else if (name === "repo_delete_branch") r = await hubCall(env, as(have), `${base}/branches${q({ branch: own(args.branch) })}`, { method: "DELETE" });
   if (!r || r.status >= 400) return toolError(id, (r?.body?.error || "The repo service refused that.") + (r?.body?.conflicts ? ` Conflicting files: ${r.body.conflicts.join(", ")}` : ""));
   return data(id, r.body);

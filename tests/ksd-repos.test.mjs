@@ -11,6 +11,7 @@ import { onRequestPost as mcp } from "../functions/api/mcp/ks-d.js";
 import { onRequestGet as tokensGet, onRequestPost as tokensPost, onRequestDelete as tokensDelete } from "../functions/api/account/git-tokens.js";
 import { onRequest as gitDoor } from "../functions/git/[[path]].js";
 import { onRequest as reposApi } from "../functions/api/repos/[[path]].js";
+import { onRequest as jobsApi } from "../functions/api/jobs/[[path]].js";
 import { onRequestPost as deleteAccount } from "../functions/api/account/delete.js";
 import { cleanGrants } from "../functions/lib/oauth-mcp.js";
 import { agentPrefix, repoTierFor } from "../functions/lib/ksd-hub.js";
@@ -19,6 +20,8 @@ import { hashPassword } from "../functions/lib/auth.js";
 import { insertUser, json, makeEnv, req, sessionCookieFor } from "./helpers.mjs";
 
 const PASSWORD = "Correct-Horse-9-Battery!";
+const JOB_SITE = "a".repeat(32);
+const JOB_SECRET = "b".repeat(32);
 const VERIFIER = "v".repeat(64);
 const CHALLENGE = crypto.createHash("sha256").update(VERIFIER).digest("base64url");
 const REDIRECT = "http://127.0.0.1:53682/callback";
@@ -34,6 +37,10 @@ function fakeHub() {
       calls.push({ method: request.method, path: url.pathname + url.search, headers: Object.fromEntries(request.headers), body: body ? (body.startsWith("{") ? JSON.parse(body) : body) : null });
       if (url.pathname === "/repos" && request.method === "GET") return Response.json({ repos: [{ name: "site" }, { name: "secret" }], trash: [] });
       if (url.pathname.startsWith("/git/")) return new Response("git answer", { status: 200, headers: { "content-type": "application/x-git-upload-pack-advertisement" } });
+      if (url.pathname === "/jobs") return Response.json({ jobs: [{ id: JOB_SITE, repo: "site" }, { id: JOB_SECRET, repo: "secret" }], usage: { seconds: 0, running: 0, limit: 36000 } });
+      const jm = url.pathname.match(/^\/jobs\/([a-f0-9]{32})(\/.*)?$/);
+      if (jm && jm[2] === "/artifacts/shot.png") return new Response(new Uint8Array([137, 80, 78, 71]));
+      if (jm) return Response.json({ id: jm[1], repo: jm[1] === JOB_SECRET ? "secret" : "site", status: "running", tail: "building" });
       return Response.json({ ok: true });
     },
   };
@@ -147,7 +154,7 @@ test("repos: the Repos page's API is the signed-in owner's, same-origin for chan
   const call = (method, sub, opts = {}) => reposApi({ request: req("/api/repos/" + sub, { method, ...opts }), env: w.env, params: { path: sub ? sub.split("/") : [] } });
   assert.equal((await call("GET", "")).status, 401);
   assert.equal((await call("GET", "", { headers: { Cookie: w.cookie } })).status, 200);
-  assert.deepEqual([w.hub.last().path, w.hub.last().headers["x-ksd-access"], w.hub.last().headers["x-ksd-write-prefix"]], ["/repos", "write", undefined]);
+  assert.deepEqual([w.hub.last().path, w.hub.last().headers["x-ksd-access"], w.hub.last().headers["x-ksd-write-prefix"]], ["/repos", "admin", undefined]);
   assert.equal((await call("POST", "site/merge", { headers: { Cookie: w.cookie }, body: { from: "agent/x/y", into: "main" } })).status, 200);
   assert.deepEqual(w.hub.last().body, { from: "agent/x/y", into: "main" });
   assert.equal((await call("POST", "site/merge", { headers: { Cookie: w.cookie }, origin: "https://evil.example", body: {} })).status, 403);
@@ -206,4 +213,45 @@ test("repos: deleting the account erases its repos at the hub and its git tokens
   assert.equal(r.status, 200);
   assert.ok(w.hub.calls.some((c) => c.method === "DELETE" && c.path === "/account" && c.headers["x-ksd-account"] === `u${w.user.id}`));
   assert.equal((await w.env.DB.prepare("SELECT COUNT(*) AS n FROM ksd_git_tokens").first()).n, 0);
+});
+
+test("repos: running commands needs the run-commands grant; a push goes to the agent's own branch, a plain run does not move", async () => {
+  const w = await world();
+  const writer = await agentToken(w, { "repo:site": "write" });
+  const n = w.hub.calls.length;
+  assert.equal((await json(await rpc(w.env, writer, "tools/call", { name: "repo_exec", arguments: { repo: "site", command: "npm test" } }))).result.isError, true);
+  assert.equal(w.hub.calls.length, n);
+
+  const runner = await agentToken(w, { "repo:site": "admin" });
+  await rpc(w.env, runner, "tools/call", { name: "repo_exec", arguments: { repo: "site", command: "npm test", branch: "main" } });
+  assert.deepEqual([w.hub.last().path, w.hub.last().body.branch, w.hub.last().body.push, w.hub.last().headers["x-ksd-access"]], ["/repos/site/exec", "main", false, "admin"]);
+  await rpc(w.env, runner, "tools/call", { name: "repo_exec", arguments: { repo: "site", command: "npm run build", branch: "build", push: true } });
+  assert.equal(w.hub.last().body.branch, w.hub.last().headers["x-ksd-write-prefix"].slice(11) + "build");
+});
+
+test("repos: an agent sees and stops only jobs of repos it was given, and gets image artifacts as images", async () => {
+  const w = await world();
+  const agent = await agentToken(w, { "repo:site": "admin" });
+  const list = await json(await rpc(w.env, agent, "tools/call", { name: "repo_exec_list", arguments: {} }));
+  assert.ok(list.result.content[0].text.includes(JOB_SITE) && !list.result.content[0].text.includes(JOB_SECRET));
+  assert.equal((await json(await rpc(w.env, agent, "tools/call", { name: "repo_exec_status", arguments: { job: JOB_SECRET } }))).result.isError, true);
+  assert.equal((await json(await rpc(w.env, agent, "tools/call", { name: "repo_exec_kill", arguments: { job: JOB_SECRET } }))).result.isError, true);
+  assert.ok(!w.hub.calls.some((c) => c.path === `/jobs/${JOB_SECRET}/kill`));
+  assert.match((await json(await rpc(w.env, agent, "tools/call", { name: "repo_exec_status", arguments: { job: JOB_SITE } }))).result.content[0].text, /building/);
+  const img = await json(await rpc(w.env, agent, "tools/call", { name: "repo_exec_artifact", arguments: { job: JOB_SITE, name: "shot.png" } }));
+  assert.deepEqual([img.result.content[0].type, img.result.content[0].mimeType], ["image", "image/png"]);
+  assert.equal((await json(await rpc(w.env, agent, "tools/call", { name: "repo_exec_artifact", arguments: { job: JOB_SITE, name: "../x" } }))).result.isError, true);
+});
+
+test("repos: the page's job routes are the owner's, and stopping one is same-origin", async () => {
+  const w = await world();
+  const call = (method, sub, opts = {}) => jobsApi({ request: req("/api/jobs/" + sub, { method, ...opts }), env: w.env, params: { path: sub ? sub.split("/") : [] } });
+  assert.equal((await call("GET", "")).status, 401);
+  assert.equal((await call("GET", "", { headers: { Cookie: w.cookie } })).status, 200);
+  assert.equal(w.hub.last().headers["x-ksd-access"], "admin");
+  assert.equal((await call("POST", `${JOB_SITE}/kill`, { headers: { Cookie: w.cookie }, origin: "https://evil.example", body: {} })).status, 403);
+  assert.equal((await call("POST", `${JOB_SITE}/kill`, { headers: { Cookie: w.cookie }, body: {} })).status, 200);
+  const art = await call("GET", `${JOB_SITE}/artifacts/shot.png`, { headers: { Cookie: w.cookie } });
+  assert.equal(art.headers.get("Content-Disposition"), 'attachment; filename="shot.png"');
+  assert.equal((await call("GET", "nope/../x", { headers: { Cookie: w.cookie } })).status, 404);
 });

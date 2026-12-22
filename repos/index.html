@@ -23,12 +23,12 @@
   <link rel="stylesheet" href="/assets/css/components.css?v=0b1937a9">
   <link rel="stylesheet" href="/assets/css/motion.css?v=bc14b915">
   <link rel="stylesheet" href="/assets/css/console.css?v=84f8057e">
-  <link rel="stylesheet" href="/assets/css/ksd-repos.css?v=9929afe6">
+  <link rel="stylesheet" href="/assets/css/ksd-repos.css?v=672da4cd">
   <script src="/assets/js/motion-boot.js?v=f8e0d7cb"></script>
   <script defer src="/assets/js/password-policy.js?v=798cda94"></script>
   <script defer src="/assets/js/auth.js?v=9538b56c"></script>
   <script defer src="/assets/js/shell.js?v=ff68d711"></script>
-  <script defer src="/assets/js/ksd-repos.js?v=8fd07710"></script>
+  <script defer src="/assets/js/ksd-repos.js?v=2d44566e"></script>
   <script defer src="/assets/js/main.js?v=d45f6f74"></script>
 </head>
 <body>
@@ -80,6 +80,14 @@
         <p class="kr-row"><label for="kr-branch">Branch</label><select id="kr-branch"></select><span id="kr-path" class="kr-path"></span></p>
         <ul id="kr-tree" class="kr-items"></ul>
         <div id="kr-file" hidden><p class="muted" id="kr-file-meta"></p><pre id="kr-file-text" class="kr-pre"></pre></div>
+        <h2>Runs</h2>
+        <form id="kr-run" class="kr-row">
+          <label class="visually-hidden" for="kr-command">Command to run on this branch</label>
+          <input id="kr-command" maxlength="20000" placeholder="npm test" autocomplete="off" required>
+          <label><input type="checkbox" id="kr-push"> Commit changes</label>
+          <button type="submit" class="button">Run</button>
+        </form>
+        <ul id="kr-jobs" class="kr-items"></ul>
         <h2>Branches</h2>
         <ul id="kr-branches" class="kr-items"></ul>
         <h2>History</h2>

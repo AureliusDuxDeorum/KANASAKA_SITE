@@ -56,6 +56,11 @@ export async function hubCall(env, id, path, { method = "GET", body } = {}) {
   return { status: res.status, body: await res.json().catch(() => null) };
 }
 
+/** A call to the hub whose answer is passed on as it is (a job's log or artifact). */
+export function hubRaw(env, id, path) {
+  return env.KSD_HUB.fetch(new Request(`https://ks-d-hub${path}`, { headers: hubHeaders(env, id) }));
+}
+
 /** Passes a git request through to the hub as `id`, body and all, streaming. */
 export function hubGit(env, id, request, repoPath) {
   const url = new URL(request.url);
