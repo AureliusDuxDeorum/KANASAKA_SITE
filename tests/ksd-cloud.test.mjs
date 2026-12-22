@@ -122,3 +122,11 @@ test("the head moves only from where the pusher last saw it", async () => {
   await delObject({ request: req("/api/ksd/cloud/object?db=db1", { method: "DELETE", headers: w.headers }), env: w.env });
   assert.equal((await json(await getHead({ request: req("/api/ksd/cloud/head?db=db1", { headers: w.headers }), env: w.env }))).head, null);
 });
+
+test("an admin account is limited only by the bucket's cap, others by the quota", async () => {
+  const w = await world({ KSD_CLOUD_QUOTA_BYTES: "10", KSD_CLOUD_CAP_BYTES: "1000" });
+  assert.equal((await put(w, "db=db1&name=a", "x".repeat(50))).status, 413);
+  await w.env.DB.prepare("UPDATE users SET role = 'admin' WHERE id = ?").bind(w.user.id).run();
+  assert.equal((await put(w, "db=db1&name=a", "x".repeat(50))).status, 200);
+  assert.equal((await usage(w)).quota, 1000);
+});

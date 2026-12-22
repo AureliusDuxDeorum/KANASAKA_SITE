@@ -22,6 +22,12 @@ const bytes = (env, name, fallback) => {
 export const quotaBytes = (env) => bytes(env, "KSD_CLOUD_QUOTA_BYTES", DEFAULT_QUOTA_BYTES);
 export const capBytes = (env) => bytes(env, "KSD_CLOUD_CAP_BYTES", DEFAULT_CAP_BYTES);
 
+/** What one account may store: the default quota, or for an admin account only the bucket's own cap. */
+export async function quotaFor(env, userId) {
+  const row = await env.DB.prepare("SELECT role FROM users WHERE id = ?").bind(userId).first();
+  return row && row.role === "admin" ? capBytes(env) : quotaBytes(env);
+}
+
 export async function usedBytes(env, userId) {
   const row = await env.DB.prepare("SELECT COALESCE(SUM(size), 0) AS n FROM ksd_cloud_objects WHERE user_id = ?").bind(userId).first();
   return Number((row && row.n) || 0);
@@ -34,7 +40,8 @@ export async function usage(env, userId) {
   ).bind(userId).all();
   const databases = results.map((r) => ({ id: r.id, name: r.name, bytes: Number(r.bytes), parts: Number(r.parts), updated: r.updated }));
   const used = databases.reduce((a, d) => a + d.bytes, 0);
-  return { used, quota: quotaBytes(env), percent: Math.round((used / quotaBytes(env)) * 1000) / 10, monthly: monthlyCost(used), databases };
+  const quota = await quotaFor(env, userId);
+  return { used, quota, percent: Math.round((used / quota) * 1000) / 10, monthly: monthlyCost(used), databases };
 }
 
 export async function listParts(env, userId, dbId) {
@@ -46,7 +53,7 @@ export async function listParts(env, userId, dbId) {
 export async function putPart(env, userId, dbId, name, body, length) {
   const prev = await env.DB.prepare("SELECT size FROM ksd_cloud_objects WHERE user_id = ? AND db_id = ? AND name = ?").bind(userId, dbId, name).first();
   const growth = length - Number((prev && prev.size) || 0);
-  if (growth > 0 && (await usedBytes(env, userId)) + growth > quotaBytes(env)) return { ok: false, reason: "quota" };
+  if (growth > 0 && (await usedBytes(env, userId)) + growth > (await quotaFor(env, userId))) return { ok: false, reason: "quota" };
   await env.KSD_CLOUD.put(objectKey(userId, dbId, name), body);
   await env.DB.prepare("INSERT INTO ksd_cloud_objects (user_id, db_id, name, size) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, db_id, name) DO UPDATE SET size = excluded.size, updated_at = datetime('now')")
     .bind(userId, dbId, name, length).run();
