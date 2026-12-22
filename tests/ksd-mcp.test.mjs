@@ -267,3 +267,12 @@ test("all databases: access can be given before KS_D has ever listed one, and co
   const run = await json(await rpc(env, tokens.access_token, "tools/call", { name: "exec", arguments: { db: "Later", dir: "Documents", command: ["ls"] } }));
   assert.equal(run.result.isError, true);
 });
+
+test("mcp: running commands is limited per account in a short time", async () => {
+  const w = await world();
+  const { tokens } = await connect(w, { db1: "admin" });
+  for (let i = 0; i < 60; i++) await w.env.DB.prepare("INSERT INTO auth_events (event_type, meta) VALUES (?, ?)").bind("ksd_admin_call", JSON.stringify({ userId: w.user.id, tool: "exec" })).run();
+  const res = await json(await rpc(w.env, tokens.access_token, "tools/call", { name: "exec", arguments: { db: "Work", dir: "Documents", command: ["ls"] } }));
+  assert.equal(res.result.isError, true);
+  assert.match(res.result.content[0].text, /Too many commands/);
+});

@@ -6,6 +6,7 @@ import { resolveBearer, resourceUrl, tierFor } from "../../lib/oauth-mcp.js";
 import { KSD_TIERS, KSD_TOOLS, TIER_RANK } from "../../lib/ksd-tools.js";
 import { coreOnline, enqueue, listDatabases, waitForJob } from "../../lib/ksd-core.js";
 import { requireSameOrigin } from "../../lib/security.js";
+import { logEvent, tooManyRecentEvents } from "../../lib/throttle.js";
 
 const PROTOCOL = "2025-03-26";
 const WAIT_MS = 25_000;
@@ -84,6 +85,13 @@ async function call(env, who, id, params) {
     if (!db || !have) return toolError(id, "There is no such database here, or it was not shared with you.");
     if ((TIER_RANK[have] || 0) < TIER_RANK[need]) return toolError(id, `This connection may ${have === "read" ? "read" : "read and change"} that database, not ${need === "admin" ? "run commands in" : "change"} it.`);
     args.db = db.id;
+  }
+  // What runs commands or replaces a whole database is limited per account, so a runaway agent cannot loop on it.
+  if (need === "admin") {
+    if (await tooManyRecentEvents(env, "ksd_admin_call", "userId", who.userId, { max: 60, windowMinutes: 10 })) {
+      return toolError(id, "Too many commands in a short time. Wait a few minutes and try again.");
+    }
+    await logEvent(env, "ksd_admin_call", { userId: who.userId, tool: name });
   }
   if (!(await coreOnline(env, who.userId))) {
     return toolError(id, "KS_D is not running on your computer, so there is nothing to answer. Open KS_D, or start its background service (ks-d --headless), with the Agents switch on. Then try again.");
