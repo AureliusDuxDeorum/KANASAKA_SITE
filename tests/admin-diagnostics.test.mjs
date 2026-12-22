@@ -54,7 +54,7 @@ test("status: an admin with 2FA gets a report that never contains a secret value
   for (const id of ["SESSION_SECRET", "RESEND_API_KEY", "db-reach", "db-tables", "waf"]) assert.ok(ids.includes(id), id);
   assert.equal(report.summary.fail, 0);
   const warned = report.groups.flatMap((g) => g.checks).filter((c) => c.status === "warn").map((c) => c.id).sort();
-  assert.deepEqual(warned, ["ARGON2", "INSTALLERS"], "fixture has no R2 bucket and uses cheap Argon2 settings");
+  assert.deepEqual(warned, ["ARGON2", "INSTALLERS", "KSD_CLOUD"], "fixture has no R2 bucket and uses cheap Argon2 settings");
 });
 
 test("status: missing configuration is reported as FAIL, not hidden", async () => {

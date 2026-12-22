@@ -28,7 +28,7 @@
   <script defer src="/assets/js/qrcode.js?v=34689bb5"></script>
   <script defer src="/assets/js/auth.js?v=9538b56c"></script>
   <script defer src="/assets/js/account-id.js?v=6fc83661"></script>
-  <script defer src="/assets/js/auth-settings.js?v=0d7d6323"></script>
+  <script defer src="/assets/js/auth-settings.js?v=ca8007c5"></script>
   <script defer src="/assets/js/shell.js?v=ff68d711"></script>
   <script defer src="/assets/js/main.js?v=d45f6f74"></script>
 </head>
@@ -480,6 +480,13 @@
               <button id="settings-dev-status-refresh" class="button secondary" type="button">Refresh</button>
               <p id="settings-dev-status-meta" class="diag-meta" aria-live="polite"></p>
               <div id="settings-dev-status" class="diag-report"></div>
+            </details>
+
+            <details class="settings-section settings-collapsible" id="settings-dev-cloud-section">
+              <summary><h3 class="settings-subsection-title">KS_D Cloud Storage</h3></summary>
+              <button id="settings-dev-cloud-refresh" class="button secondary" type="button">Refresh</button>
+              <p id="settings-dev-cloud-meta" class="diag-meta" aria-live="polite"></p>
+              <div id="settings-dev-cloud" class="diag-report"></div>
             </details>
 
             <details class="settings-section settings-collapsible" id="settings-dev-selftest-section">

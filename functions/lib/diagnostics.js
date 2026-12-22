@@ -79,6 +79,12 @@ export function configurationChecks(env) {
       env.INSTALLERS ? "ok" : "warn",
       env.INSTALLERS ? "Bound." : "Not bound -- installer downloads and the KS_Link updater are offline."
     ),
+    check(
+      "KSD_CLOUD",
+      "R2 KS_D cloud binding",
+      env.KSD_CLOUD ? "ok" : "warn",
+      env.KSD_CLOUD ? "Bound." : "Not bound -- KS_D cloud copies are offline."
+    ),
   ];
 
   let siteUrl = "";

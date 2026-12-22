@@ -30,6 +30,12 @@ pages_build_output_dir = "."
 binding = "INSTALLERS"
 bucket_name = "kanasaka-installers"
 
+# KS_D cloud: the encrypted copies of people's databases (create it once: npx wrangler r2 bucket create kanasaka-ksd-cloud).
+# Optional Pages variables: KSD_CLOUD_QUOTA_BYTES (per account, default 5 GiB), KSD_CLOUD_CAP_BYTES (what "full" means in the admin view, default 1 TiB).
+[[r2_buckets]]
+binding = "KSD_CLOUD"
+bucket_name = "kanasaka-ksd-cloud"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "kanasaka-auth"

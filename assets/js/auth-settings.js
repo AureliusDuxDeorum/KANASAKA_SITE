@@ -483,6 +483,45 @@
       }
     }
 
+    const cloudSection = document.getElementById("settings-dev-cloud-section");
+    const cloudBox = document.getElementById("settings-dev-cloud");
+    const cloudMeta = document.getElementById("settings-dev-cloud-meta");
+    const cloudRefresh = document.getElementById("settings-dev-cloud-refresh");
+    let cloudLoaded = false;
+
+    function size(n) {
+      const u = ["B", "KB", "MB", "GB", "TB"];
+      let i = 0;
+      while (n >= 1000 && i < u.length - 1) { n /= 1000; i += 1; }
+      return (i ? n.toFixed(n < 10 ? 2 : 1) : String(n)) + " " + u[i];
+    }
+
+    async function loadCloud() {
+      if (!cloudBox) return;
+      cloudBox.textContent = "Loading...";
+      try {
+        const { response, data } = await apiRequest("/api/admin/ksd-cloud", { method: "GET" });
+        if (!response.ok) throw new Error((data && data.error) || "Could not load KS_D cloud usage.");
+        cloudBox.textContent = "";
+        const status = !data.bound ? "warn" : data.percent >= 90 ? "fail" : data.percent >= 75 ? "warn" : "ok";
+        cloudBox.appendChild(row(status, "Bucket", size(data.used) + " of " + size(data.cap) + " (" + data.percent + "%)", data.accounts + " accounts, " + data.parts + " parts"));
+        (data.top || []).forEach(function (a) {
+          cloudBox.appendChild(row("info", a.email, a.databases + " databases, " + a.parts + " parts", size(a.bytes) + " of " + size(data.quota)));
+        });
+        cloudLoaded = true;
+        if (cloudMeta) cloudMeta.textContent = "checked " + new Date().toLocaleTimeString();
+      } catch (error) {
+        cloudBox.textContent = error.message || "Could not load KS_D cloud usage.";
+      }
+    }
+
+    if (cloudSection) {
+      cloudSection.addEventListener("toggle", function () {
+        if (cloudSection.open && !cloudLoaded) loadCloud();
+      });
+    }
+    if (cloudRefresh) cloudRefresh.addEventListener("click", loadCloud);
+
     async function runTests() {
       if (!testBox || !testRun) return;
       testRun.disabled = true;

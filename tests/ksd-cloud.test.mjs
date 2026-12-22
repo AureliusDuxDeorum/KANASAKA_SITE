@@ -1,0 +1,87 @@
+// KS_D cloud: encrypted parts in R2 for the person's own KS_D session, the quota, and the usage views.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { createAppSession } from "../functions/lib/app-sessions.js";
+import { onRequestPost as coreRegister } from "../functions/api/ksd/core/register.js";
+import { onRequestGet as getObject, onRequestPut as putObject, onRequestDelete as delObject } from "../functions/api/ksd/cloud/object.js";
+import { onRequestGet as getUsage } from "../functions/api/ksd/cloud/usage.js";
+import { onRequestGet as adminUsage } from "../functions/api/admin/ksd-cloud.js";
+import { insertUser, json, makeEnv, req, sessionCookieFor } from "./helpers.mjs";
+
+function bucket() {
+  const m = new Map();
+  return {
+    m,
+    put: async (k, body) => { m.set(k, Buffer.from(await new Response(body).arrayBuffer())); },
+    get: async (k) => (m.has(k) ? { body: m.get(k) } : null),
+    delete: async (k) => { m.delete(k); },
+  };
+}
+
+async function world(extra = {}) {
+  const env = makeEnv({ KSD_CLOUD: bucket(), ...extra });
+  const user = await insertUser(env, { email: "owner@example.com" });
+  const token = (await createAppSession(env, { userId: user.id, client: "ks-d", device: "Laptop" })).token;
+  const headers = { Authorization: `Bearer ${token}` };
+  await coreRegister({ request: req("/api/ksd/core/register", { method: "POST", headers, body: { device: "l", databases: [{ id: "db1", name: "Work" }] } }), env });
+  return { env, user, headers };
+}
+
+// The helper encodes a body as JSON, so parts are strings here; Content-Length is what the endpoint trusts.
+const put = (w, q, bytes) => putObject({ request: req(`/api/ksd/cloud/object?${q}`, { method: "PUT", headers: { ...w.headers, "Content-Length": String(bytes.length) }, body: Buffer.from(bytes).toString("latin1") }), env: w.env });
+const usage = async (w) => json(await getUsage({ request: req("/api/ksd/cloud/usage", { headers: w.headers }), env: w.env }));
+
+test("a part round-trips and counts against the account, per database", async () => {
+  const w = await world();
+  const res = await put(w, "db=db1&name=part-0001", "ciphertext");
+  assert.equal(res.status, 200);
+  const got = await getObject({ request: req("/api/ksd/cloud/object?db=db1&name=part-0001", { headers: w.headers }), env: w.env });
+  assert.equal(Buffer.from(await got.arrayBuffer()).toString(), "ciphertext");
+  const u = await usage(w);
+  assert.equal(u.used, 10);
+  assert.deepEqual(u.databases.map((d) => [d.name, d.bytes, d.parts]), [["Work", 10, 1]]);
+});
+
+test("replacing a part does not double count, and the quota is enforced", async () => {
+  const w = await world({ KSD_CLOUD_QUOTA_BYTES: "20" });
+  assert.equal((await put(w, "db=db1&name=a", Buffer.alloc(15))).status, 200);
+  assert.equal((await put(w, "db=db1&name=a", Buffer.alloc(18))).status, 200);
+  assert.equal((await usage(w)).used, 18);
+  assert.equal((await put(w, "db=db1&name=b", Buffer.alloc(5))).status, 413);
+});
+
+test("deleting a database frees its parts; another account cannot read them", async () => {
+  const w = await world();
+  await put(w, "db=db1&name=a", "x");
+  const second = await insertUser(w.env, { email: "second@example.com" });
+  const otherToken = (await createAppSession(w.env, { userId: second.id, client: "ks-d", device: "Phone" })).token;
+  const peek = await getObject({ request: req("/api/ksd/cloud/object?db=db1&name=a", { headers: { Authorization: `Bearer ${otherToken}` } }), env: w.env });
+  assert.equal(peek.status, 404);
+  const del = await delObject({ request: req("/api/ksd/cloud/object?db=db1", { method: "DELETE", headers: w.headers }), env: w.env });
+  assert.equal((await json(del)).removed, 1);
+  assert.equal((await usage(w)).used, 0);
+  assert.equal(w.env.KSD_CLOUD.m.size, 0);
+});
+
+test("only a signed-in KS_D session may use it, and names are checked", async () => {
+  const w = await world();
+  const anon = await getUsage({ request: req("/api/ksd/cloud/usage"), env: w.env });
+  assert.equal(anon.status, 401);
+  assert.equal((await put(w, "db=../x&name=a", "x")).status, 400);
+});
+
+test("admin sees how full the bucket is and who holds it", async () => {
+  const w = await world();
+  await put(w, "db=db1&name=a", Buffer.alloc(40));
+  const admin = await insertUser(w.env, { email: "admin@example.com", role: "admin", totp_enabled: 1 });
+  const cookie = await sessionCookieFor(w.env, admin.id);
+  const res = await adminUsage({ request: req("/api/admin/ksd-cloud", { headers: { Cookie: cookie } }), env: w.env });
+  const s = await json(res);
+  assert.equal(res.status, 200);
+  assert.equal(s.used, 40);
+  assert.equal(s.accounts, 1);
+  assert.equal(s.top[0].email, "owner@example.com");
+  const denied = await adminUsage({ request: req("/api/admin/ksd-cloud", { headers: { Cookie: await sessionCookieFor(w.env, w.user.id) } }), env: w.env });
+  assert.equal(denied.status, 403);
+});
