@@ -58,8 +58,28 @@ export async function deleteParts(env, userId, dbId, name) {
   const parts = name ? [{ name }] : await listParts(env, userId, dbId);
   for (const p of parts) await env.KSD_CLOUD.delete(objectKey(userId, dbId, p.name));
   if (name) await env.DB.prepare("DELETE FROM ksd_cloud_objects WHERE user_id = ? AND db_id = ? AND name = ?").bind(userId, dbId, name).run();
-  else await env.DB.prepare("DELETE FROM ksd_cloud_objects WHERE user_id = ? AND db_id = ?").bind(userId, dbId).run();
+  else {
+    await env.DB.prepare("DELETE FROM ksd_cloud_objects WHERE user_id = ? AND db_id = ?").bind(userId, dbId).run();
+    await env.DB.prepare("DELETE FROM ksd_cloud_heads WHERE user_id = ? AND db_id = ?").bind(userId, dbId).run();
+  }
   return parts.length;
+}
+
+export const validCommit = (s) => /^[0-9a-f]{8,64}$/.test(String(s || ""));
+
+export async function getHead(env, userId, dbId) {
+  const row = await env.DB.prepare("SELECT head, updated_at FROM ksd_cloud_heads WHERE user_id = ? AND db_id = ?").bind(userId, dbId).first();
+  return row ? { head: row.head, updated: row.updated_at } : { head: null, updated: null };
+}
+
+/** Moves the head to `next` only if it is still `expect` (null: there is none yet). Returns whether it moved. */
+export async function swapHead(env, userId, dbId, expect, next) {
+  if (expect === null) {
+    const r = await env.DB.prepare("INSERT INTO ksd_cloud_heads (user_id, db_id, head) VALUES (?, ?, ?) ON CONFLICT(user_id, db_id) DO NOTHING").bind(userId, dbId, next).run();
+    return Boolean(r.meta && r.meta.changes === 1);
+  }
+  const r = await env.DB.prepare("UPDATE ksd_cloud_heads SET head = ?, updated_at = datetime('now') WHERE user_id = ? AND db_id = ? AND head = ?").bind(next, userId, dbId, expect).run();
+  return Boolean(r.meta && r.meta.changes === 1);
 }
 
 /** The whole bucket for the admin: how full against the cap, and who holds it. */

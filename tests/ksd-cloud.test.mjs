@@ -105,3 +105,20 @@ test("cost is $0.015 per GB-month, with the bucket's first 10 GB free", async ()
   assert.equal(monthlyCost(5e9, FREE_BYTES), 0);
   assert.equal(monthlyCost(100e9), 1.5);
 });
+
+test("the head moves only from where the pusher last saw it", async () => {
+  const { onRequestGet: getHead, onRequestPost: postHead } = await import("../functions/api/ksd/cloud/head.js");
+  const w = await world();
+  const move = (expect, set) => postHead({ request: req("/api/ksd/cloud/head?db=db1", { method: "POST", headers: w.headers, body: { expect, set } }), env: w.env });
+  assert.equal((await move(null, "aaaaaaaa")).status, 200);
+  assert.equal((await move(null, "bbbbbbbb")).status, 409, "a first push cannot overwrite a head");
+  assert.equal((await move("aaaaaaaa", "bbbbbbbb")).status, 200);
+  const stale = await move("aaaaaaaa", "cccccccc");
+  assert.equal(stale.status, 409);
+  assert.equal((await json(stale)).head, "bbbbbbbb");
+  assert.equal((await move("bbbbbbbb", "../x")).status, 400);
+  const got = await json(await getHead({ request: req("/api/ksd/cloud/head?db=db1", { headers: w.headers }), env: w.env }));
+  assert.equal(got.head, "bbbbbbbb");
+  await delObject({ request: req("/api/ksd/cloud/object?db=db1", { method: "DELETE", headers: w.headers }), env: w.env });
+  assert.equal((await json(await getHead({ request: req("/api/ksd/cloud/head?db=db1", { headers: w.headers }), env: w.env }))).head, null);
+});

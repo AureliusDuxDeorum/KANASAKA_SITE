@@ -543,6 +543,26 @@ export const KSD_TOOLS = [
       "type": "object"
     },
     "name": "exec_kill"
+  },
+  {
+    "description": "Where a database stands against its copy in KS_D cloud: its cloud mode (on, live or paused), whether it is in sync, ahead (changed here, not pushed), behind (changed in the cloud, not pulled) or diverged (both).",
+    "inputSchema": { "properties": { "db": { "description": "The database: its id or its name.", "type": "string" } }, "required": ["db"], "type": "object" },
+    "name": "cloud_status"
+  },
+  {
+    "description": "The commit history of a database in KS_D cloud, newest first: id, when, which device, message, size.",
+    "inputSchema": { "properties": { "db": { "description": "The database: its id or its name.", "type": "string" }, "limit": { "description": "How many commits (default 20).", "type": "integer" } }, "required": ["db"], "type": "object" },
+    "name": "cloud_log"
+  },
+  {
+    "description": "Commit the database as it is now and push it to KS_D cloud. Refused when the cloud has newer changes (pull first) or when the database is cloud-only. Only Live and Paused databases can be pushed.",
+    "inputSchema": { "properties": { "db": { "description": "The database: its id or its name.", "type": "string" }, "message": { "description": "What changed, in a few words.", "type": "string" } }, "required": ["db"], "type": "object" },
+    "name": "cloud_push"
+  },
+  {
+    "description": "Bring the latest commit from KS_D cloud into the database here, replacing the local copy. Refused when the database has local changes that were not pushed, when it is open, or when it is cloud-only.",
+    "inputSchema": { "properties": { "db": { "description": "The database: its id or its name.", "type": "string" } }, "required": ["db"], "type": "object" },
+    "name": "cloud_pull"
   }
 ];
 
@@ -569,7 +589,11 @@ export const KSD_TIERS = {
   "search_names": "read",
   "exec": "admin",
   "exec_status": "read",
-  "exec_kill": "admin"
+  "exec_kill": "admin",
+  "cloud_status": "read",
+  "cloud_log": "read",
+  "cloud_push": "write",
+  "cloud_pull": "admin"
 };
 
 export const TIER_RANK = { read: 1, write: 2, admin: 3 };
