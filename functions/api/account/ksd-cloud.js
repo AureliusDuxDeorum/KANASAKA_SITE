@@ -1,4 +1,4 @@
-// GET /api/account/ksd-cloud -- what the signed-in person holds in KS_D cloud: used against quota, the share, the estimated cost per month, and per database.
+// GET /api/account/ksd-cloud -- what the signed-in person holds in KS_D cloud: used against quota, the share, the estimated monthly cost, and per database.
 import { errorResponse, jsonResponse, resolveSession } from "../../lib/auth.js";
 import { usage } from "../../lib/ksd-cloud.js";
 
