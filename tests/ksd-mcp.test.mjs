@@ -18,7 +18,10 @@ import { onRequestPost as mcp } from "../functions/api/mcp/ks-d.js";
 import { onRequestPost as coreRegister } from "../functions/api/ksd/core/register.js";
 import { onRequestPost as coreNext } from "../functions/api/ksd/core/next.js";
 import { onRequestPost as coreResult } from "../functions/api/ksd/core/result.js";
+import { hashPassword } from "../functions/lib/auth.js";
 import { insertUser, json, makeEnv, req, sessionCookieFor } from "./helpers.mjs";
+
+const PASSWORD = "Correct-Horse-9-Battery!";
 
 const VERIFIER = "v".repeat(64);
 const CHALLENGE = crypto.createHash("sha256").update(VERIFIER).digest("base64url");
@@ -26,7 +29,7 @@ const REDIRECT = "http://127.0.0.1:53682/callback";
 
 async function world() {
   const env = makeEnv();
-  const user = await insertUser(env, { email: "owner@example.com" });
+  const user = await insertUser(env, { email: "owner@example.com", password_hash: await hashPassword(PASSWORD, env) });
   const cookie = await sessionCookieFor(env, user.id);
   const core = (await createAppSession(env, { userId: user.id, client: "ks-d", device: "Laptop" })).token;
   const coreHeaders = { Authorization: `Bearer ${core}` };
@@ -43,7 +46,7 @@ async function clientFor(env) {
 /** The whole dance: register, consent as the person, trade the code. */
 async function connect(w, grants = { db1: "admin" }) {
   const clientId = await clientFor(w.env);
-  const decision = await decide({ request: req("/api/oauth/mcp/decide", { method: "POST", headers: { Cookie: w.cookie }, body: { client_id: clientId, redirect_uri: REDIRECT, code_challenge: CHALLENGE, state: "s1", decision: "allow", grants } }), env: w.env });
+  const decision = await decide({ request: req("/api/oauth/mcp/decide", { method: "POST", headers: { Cookie: w.cookie }, body: { client_id: clientId, redirect_uri: REDIRECT, code_challenge: CHALLENGE, state: "s1", decision: "allow", grants, password: PASSWORD } }), env: w.env });
   assert.equal(decision.status, 200);
   const url = new URL((await json(decision)).redirect);
   assert.equal(url.searchParams.get("state"), "s1");
@@ -149,11 +152,12 @@ test("refresh: a new pair each time, and the old refresh token is dead; revoking
   const ref = (rt) => token({ request: req("/api/oauth/mcp/token", { method: "POST", origin: null, body: { grant_type: "refresh_token", refresh_token: rt, client_id: clientId } }), env: w.env });
   const second = await json(await ref(tokens.refresh_token));
   assert.notEqual(second.access_token, tokens.access_token);
-  assert.equal((await ref(tokens.refresh_token)).status, 400, "a refresh token is used once");
   assert.equal((await rpc(w.env, second.access_token, "tools/list")).status, 200);
-  await revoke({ request: req("/api/oauth/mcp/revoke", { method: "POST", origin: null, body: { token: second.access_token } }), env: w.env });
-  assert.equal((await rpc(w.env, second.access_token, "tools/list")).status, 401, "the grant is over");
-  assert.equal((await ref(second.refresh_token)).status, 400);
+  const third = await json(await ref(second.refresh_token));
+  assert.notEqual(third.refresh_token, second.refresh_token, "a new pair each time");
+  await revoke({ request: req("/api/oauth/mcp/revoke", { method: "POST", origin: null, body: { token: third.access_token } }), env: w.env });
+  assert.equal((await rpc(w.env, third.access_token, "tools/list")).status, 401, "the grant is over");
+  assert.equal((await ref(third.refresh_token)).status, 400);
 });
 
 test("mcp: no token is a 401 that says where to sign in", async () => {
@@ -275,4 +279,54 @@ test("mcp: running commands is limited per account in a short time", async () =>
   const res = await json(await rpc(w.env, tokens.access_token, "tools/call", { name: "exec", arguments: { db: "Work", dir: "Documents", command: ["ls"] } }));
   assert.equal(res.result.isError, true);
   assert.match(res.result.content[0].text, /Too many commands/);
+});
+
+test("consent: the page is told where the browser will go, so the person can check it, not only the name the client gave itself", async () => {
+  const w = await world();
+  const clientId = await clientFor(w.env);
+  const res = await json(await info({ request: req(`/api/oauth/mcp/info?client_id=${clientId}&redirect_uri=${encodeURIComponent(REDIRECT)}`, { headers: { Cookie: w.cookie } }), env: w.env }));
+  assert.equal(res.client.redirect.host, "127.0.0.1:53682");
+  assert.equal(res.client.redirect.loopback, true);
+});
+
+test("consent: running commands is the one grant that asks for the account password again, and wrong ones are limited", async () => {
+  const w = await world();
+  const clientId = await clientFor(w.env);
+  const ask = (body) => decide({ request: req("/api/oauth/mcp/decide", { method: "POST", headers: { Cookie: w.cookie }, body: { client_id: clientId, redirect_uri: REDIRECT, code_challenge: CHALLENGE, state: "s1", decision: "allow", ...body } }), env: w.env });
+  // Reading and changing need nothing more.
+  assert.equal((await ask({ grants: { db1: "write" } })).status, 200);
+  // Running commands needs the password: without it, with a wrong one, and then only with the right one.
+  const none = await ask({ grants: { db1: "admin" } });
+  assert.equal(none.status, 403);
+  assert.equal((await json(none)).code, "password_required");
+  const wrong = await ask({ grants: { "*": "admin" }, password: "not the password" });
+  assert.equal(wrong.status, 403);
+  assert.equal((await json(wrong)).code, "password_wrong");
+  assert.equal((await ask({ grants: { db1: "admin" }, password: PASSWORD })).status, 200);
+  // Guessing is limited.
+  for (let i = 0; i < 5; i++) await ask({ grants: { db1: "admin" }, password: "guess " + i });
+  assert.equal((await ask({ grants: { db1: "admin" }, password: PASSWORD })).status, 429);
+});
+
+test("tokens: a refresh token used twice ends the whole family, including what the second use would have been given", async () => {
+  const w = await world();
+  const { clientId, tokens } = await connect(w, { db1: "read" });
+  const refresh = (rt) => token({ request: req("/api/oauth/mcp/token", { method: "POST", origin: null, body: { grant_type: "refresh_token", refresh_token: rt, client_id: clientId } }), env: w.env });
+  const first = await json(await refresh(tokens.refresh_token));
+  assert.ok(first.access_token, "the first use works");
+  assert.equal((await rpc(w.env, first.access_token, "tools/list")).status, 200);
+  // The old one comes back (a copy): refused, and what the first use gave is ended with it.
+  assert.equal((await refresh(tokens.refresh_token)).status, 400);
+  assert.equal((await rpc(w.env, first.access_token, "tools/list")).status, 401, "the family is over");
+  assert.equal((await refresh(first.refresh_token)).status, 400);
+});
+
+test("queue: a person's core only has so many requests waiting, and what expired is erased without any core checking in", async () => {
+  const { enqueue, MAX_QUEUED } = await import("../functions/lib/ksd-core.js");
+  const w = await world();
+  for (let i = 0; i < MAX_QUEUED; i++) assert.ok(await enqueue(w.env, { userId: w.user.id, family: "f", tool: "list_dir", args: { n: i }, grants: {} }));
+  assert.equal(await enqueue(w.env, { userId: w.user.id, family: "f", tool: "list_dir", args: {}, grants: {} }), null, "the next one is refused");
+  w.env.DB.raw.exec("UPDATE ksd_jobs SET expires_at = datetime('now', '-10 minutes')");
+  assert.ok(await enqueue(w.env, { userId: w.user.id, family: "f", tool: "write_file", args: { text: "file content" }, grants: {} }), "expired ones no longer count");
+  assert.equal(w.env.DB.raw.prepare("SELECT COUNT(*) AS n FROM ksd_jobs").get().n, 1, "and are gone: their arguments were file content");
 });

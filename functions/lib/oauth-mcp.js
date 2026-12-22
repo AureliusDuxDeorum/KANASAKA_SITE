@@ -147,11 +147,17 @@ export async function refresh(env, { refreshToken, clientId }) {
   const hash = await hashSecret("mcptoken:" + String(refreshToken || ""), env);
   const row = await env.DB.prepare("SELECT * FROM oauth_mcp_tokens WHERE token_hash = ? AND kind = 'refresh'").bind(hash).first();
   if (!row) {
+    // A refresh token that was already used is either a retry that lost its answer or a copy: the same token coming back means someone else holds it, so the family is ended and the
+    // person has to allow it again. (A used token is remembered by its hash, in the family's retired list, for as long as a refresh token lives.)
+    const used = await env.DB.prepare("SELECT family FROM oauth_mcp_retired WHERE token_hash = ?").bind(hash).first();
+    if (used) await env.DB.prepare("DELETE FROM oauth_mcp_tokens WHERE family = ?").bind(used.family).run();
     return { error: "invalid_grant" };
   }
   const live = Date.parse(row.expires_at.replace(" ", "T") + (row.expires_at.endsWith("Z") ? "" : "Z")) > Date.now();
   if (row.client_id !== clientId || !live) return { error: "invalid_grant" };
   await env.DB.prepare("DELETE FROM oauth_mcp_tokens WHERE family = ?").bind(row.family).run();
+  await env.DB.prepare("INSERT OR REPLACE INTO oauth_mcp_retired (token_hash, family, retired_at) VALUES (?, ?, datetime('now'))").bind(hash, row.family).run();
+  await env.DB.prepare("DELETE FROM oauth_mcp_retired WHERE retired_at < datetime('now', ?)").bind(`-${REFRESH_DAYS} days`).run();
   return { tokens: await mintPair(env, { family: row.family, clientId, userId: row.user_id, grants: JSON.parse(row.grants) }) };
 }
 

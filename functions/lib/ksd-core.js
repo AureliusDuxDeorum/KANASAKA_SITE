@@ -29,7 +29,19 @@ export async function checkIn(env, userId, device, databases) {
   await env.DB.prepare("DELETE FROM ksd_jobs WHERE datetime(expires_at) < datetime('now', '-5 minutes')").run();
 }
 
+/** How many requests of one person may wait for their core at once. */
+export const MAX_QUEUED = 20;
+
+/** What an agent asked, and what the core answered, is file content in transit: it is erased as soon as it is answered or has expired, whether or not any core ever checks in. */
+export async function purgeJobs(env, userId) {
+  await env.DB.prepare("DELETE FROM ksd_jobs WHERE user_id = ? AND datetime(expires_at) < datetime('now', '-1 minutes')").bind(userId).run();
+}
+
+/** Puts a request in the queue; null when this person already has too many waiting. */
 export async function enqueue(env, { userId, family, tool, args, grants }) {
+  await purgeJobs(env, userId);
+  const waiting = await env.DB.prepare("SELECT COUNT(*) AS n FROM ksd_jobs WHERE user_id = ? AND status IN ('queued', 'taken')").bind(userId).first();
+  if (waiting && Number(waiting.n) >= MAX_QUEUED) return null;
   const id = crypto.randomUUID();
   await env.DB.prepare("INSERT INTO ksd_jobs (id, user_id, family, tool, args, grants, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
     .bind(id, userId, family, tool, JSON.stringify(args), JSON.stringify(grants), new Date(Date.now() + JOB_SECONDS * 1000).toISOString())
@@ -39,6 +51,7 @@ export async function enqueue(env, { userId, family, tool, args, grants }) {
 
 /** The oldest job waiting for this person's core, taken so no other poll gets it. */
 export async function takeJob(env, userId) {
+  await purgeJobs(env, userId);
   const row = await env.DB.prepare("SELECT id, tool, args, grants, family FROM ksd_jobs WHERE user_id = ? AND status = 'queued' AND datetime(expires_at) > datetime('now') ORDER BY created_at LIMIT 1").bind(userId).first();
   if (!row) return null;
   const r = await env.DB.prepare("UPDATE ksd_jobs SET status = 'taken' WHERE id = ? AND status = 'queued'").bind(row.id).run();

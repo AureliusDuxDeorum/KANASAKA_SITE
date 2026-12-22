@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { createAppSession } from "../functions/lib/app-sessions.js";
 import { onRequestPost as coreRegister } from "../functions/api/ksd/core/register.js";
 import { onRequestGet as getObject, onRequestPut as putObject, onRequestDelete as delObject } from "../functions/api/ksd/cloud/object.js";
+import { onRequestPost as restore } from "../functions/api/ksd/cloud/restore.js";
 import { onRequestGet as getUsage } from "../functions/api/ksd/cloud/usage.js";
 import { onRequestGet as adminUsage } from "../functions/api/admin/ksd-cloud.js";
 import { insertUser, json, makeEnv, req, sessionCookieFor } from "./helpers.mjs";
@@ -60,8 +61,35 @@ test("deleting a database frees its parts; another account cannot read them", as
   assert.equal(peek.status, 404);
   const del = await delObject({ request: req("/api/ksd/cloud/object?db=db1", { method: "DELETE", headers: w.headers }), env: w.env });
   assert.equal((await json(del)).removed, 1);
+  assert.equal((await usage(w)).used, 0, "it no longer counts or shows");
+  assert.equal(w.env.KSD_CLOUD.m.size, 1, "but it is not erased yet: it is in the trash");
+});
+
+test("a deleted database can be restored until its time in the trash is up; then the next use erases it", async () => {
+  const w = await world();
+  await put(w, "db=db1&name=a", "hello");
+  await delObject({ request: req("/api/ksd/cloud/object?db=db1", { method: "DELETE", headers: w.headers }), env: w.env });
   assert.equal((await usage(w)).used, 0);
-  assert.equal(w.env.KSD_CLOUD.m.size, 0);
+  assert.equal((await usage(w)).trash[0].bytes, 5, "the trash is reported");
+  const back = await json(await restore({ request: req("/api/ksd/cloud/restore?db=db1", { method: "POST", headers: w.headers }), env: w.env }));
+  assert.equal(back.restored, 1);
+  assert.equal((await usage(w)).used, 5, "it is back");
+  // Deleted again, and its time runs out: the next thing the person does with the cloud erases it.
+  await delObject({ request: req("/api/ksd/cloud/object?db=db1", { method: "DELETE", headers: w.headers }), env: w.env });
+  w.env.DB.raw.exec("UPDATE ksd_cloud_objects SET purge_at = datetime('now', '-1 minute')");
+  assert.equal((await json(await restore({ request: req("/api/ksd/cloud/restore?db=db1", { method: "POST", headers: w.headers }), env: w.env }))).restored, 0, "too late");
+  await put(w, "db=db2&name=b", "x");
+  assert.equal(w.env.KSD_CLOUD.m.size, 1, "only the new part is left in the bucket");
+});
+
+test("a part that the next push replaced is kept for two days, and does not count against the quota", async () => {
+  const w = await world();
+  await put(w, "db=db1&name=o-1", "aaaa");
+  await delObject({ request: req("/api/ksd/cloud/object?db=db1&name=o-1", { method: "DELETE", headers: w.headers }), env: w.env });
+  assert.equal((await usage(w)).used, 0);
+  assert.equal(w.env.KSD_CLOUD.m.size, 1);
+  const row = w.env.DB.raw.prepare("SELECT purge_at > datetime('now', '+1 day') AS later, purge_at < datetime('now', '+3 days') AS sooner FROM ksd_cloud_objects").get();
+  assert.deepEqual([row.later, row.sooner], [1, 1]);
 });
 
 test("only a signed-in KS_D session may use it, and names are checked", async () => {

@@ -1,10 +1,10 @@
 // POST /api/oauth/mcp/decide -- the person's answer. Allowed: a one-time code for the agent, bound to what was chosen. Refused: the agent is told so.
 //   body: { client_id, redirect_uri, code_challenge, state?, decision: "allow" | "deny", grants: { "<db id>": "read" | "write" | "admin" } }
 //   200 { redirect }  -- the address to send the browser to
-import { errorResponse, getSessionUser, jsonResponse, readJson } from "../../../lib/auth.js";
+import { errorResponse, getSessionUser, jsonResponse, readJson, verifyPassword } from "../../../lib/auth.js";
 import { cleanGrants, isCodeChallenge, issueCode, loadClient, redirectMatches } from "../../../lib/oauth-mcp.js";
 import { listDatabases } from "../../../lib/ksd-core.js";
-import { logAuthEvent, requireSameOrigin } from "../../../lib/security.js";
+import { logAuthEvent, requireSameOrigin, tooManyRecentEvents } from "../../../lib/security.js";
 
 function back(redirect, params) {
   const u = new URL(redirect);
@@ -30,6 +30,20 @@ export async function onRequestPost({ request, env }) {
   const mine = new Set((await listDatabases(env, user.id)).map((d) => d.id));
   const grants = Object.fromEntries(Object.entries(cleanGrants(body.grants)).filter(([id]) => id === "*" || mine.has(id)));
   if (Object.keys(grants).length === 0) return errorResponse("Choose at least one database.", 400);
+
+  // Running commands on the person's computer is the one grant that is asked for again: a page that was opened by someone else, or a session left open, is not enough.
+  if (Object.values(grants).includes("admin")) {
+    if (await tooManyRecentEvents(env, "mcp_stepup_failed", "userId", user.id, { max: 5, windowMinutes: 15 })) {
+      return errorResponse("Too many wrong passwords. Try again in a few minutes.", 429);
+    }
+    const password = typeof body.password === "string" ? body.password : "";
+    if (!password) return jsonResponse({ error: "Enter your account password to allow running commands.", code: "password_required" }, 403);
+    const row = await env.DB.prepare("SELECT password_hash FROM users WHERE id = ?").bind(user.id).first();
+    if (!row || !(await verifyPassword(password, row.password_hash, env))) {
+      await logAuthEvent(env, "mcp_stepup_failed", { userId: user.id });
+      return jsonResponse({ error: "That password is not right. If you sign in with Google, set a password first (Forgot password) to allow running commands.", code: "password_wrong" }, 403);
+    }
+  }
 
   const code = await issueCode(env, { clientId: client.id, userId: user.id, redirectUri: body.redirect_uri, codeChallenge: body.code_challenge, grants });
   await logAuthEvent(env, "mcp_grant", { userId: user.id });

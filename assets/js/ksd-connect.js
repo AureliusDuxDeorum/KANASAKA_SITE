@@ -51,6 +51,8 @@
       if (!info) return;
       lead.textContent = info.client.name + " wants to use your KS_D databases.";
       document.getElementById("ksd-who").textContent = "Signed in as " + info.account.email + ". KS_D has to be signed in as the same account.";
+      var where = info.client.redirect || { host: "", loopback: false };
+      document.getElementById("ksd-where").textContent = "After you answer, your browser goes to " + where.host + (where.loopback ? " (this computer)." : ". Only allow it if you just started this from an application you trust.");
       document.getElementById("ksd-offline").hidden = info.online;
       var box = document.getElementById("ksd-dbs");
       // One choice, for all of them: the Private part of every database, and any database put off limits in KS_D, are never reachable whatever is chosen here.
@@ -66,6 +68,9 @@
         o.value = t[0];
         o.textContent = t[1];
         select.appendChild(o);
+      });
+      select.addEventListener("change", function () {
+        document.getElementById("ksd-pw").hidden = select.value !== "admin";
       });
       row.appendChild(name);
       row.appendChild(select);
@@ -93,7 +98,8 @@
       show(errorBox, "Choose a level of access, or deny.");
       return;
     }
-    post("/api/oauth/mcp/decide", Object.assign({ decision: decision, grants: grants }, request))
+    var password = document.getElementById("ksd-password").value;
+    post("/api/oauth/mcp/decide", Object.assign({ decision: decision, grants: grants, password: password }, request))
       .then(function (r) {
         location.href = r.redirect;
       })

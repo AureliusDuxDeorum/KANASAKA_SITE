@@ -97,6 +97,7 @@ async function call(env, who, id, params) {
     return toolError(id, "KS_D is not running on your computer, so there is nothing to answer. Open KS_D, or start its background service (ks-d --headless), with the Agents switch on. Then try again.");
   }
   const job = await enqueue(env, { userId: who.userId, family: who.family, tool: name, args, grants: who.grants });
+  if (!job) return toolError(id, "Too many requests are waiting for KS_D. Wait for them to finish, then try again.");
   const answer = await waitForJob(env, job, WAIT_MS);
   if (!answer) return toolError(id, "KS_D did not answer in time. It may be busy or have just gone away; try again in a moment.");
   const body = answer.result;
