@@ -306,7 +306,7 @@
   function loadConsole() {
     if (window.KanasakaConsole || window.__ksConsoleLoading) return;
     window.__ksConsoleLoading = true;
-    loadScript("/assets/js/console.js?v=d929e090");
+    loadScript("/assets/js/console.js?v=1a285f2f");
   }
 
   function loadLogoAnimation() {

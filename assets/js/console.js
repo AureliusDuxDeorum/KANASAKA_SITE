@@ -567,6 +567,28 @@
     ["exit", "Close the terminal"],
   ];
 
+  // Other parts of the site may add their own results (the Code app adds repos): providers return
+  // [{ label, hint, key, go }] from what they already have, and opening with a scope lists theirs first.
+  var providers = {};
+  var scope = null;
+
+  function providedItems(only) {
+    var out = [];
+    Object.keys(providers).forEach(function (name) {
+      if (only && name !== only) return;
+      var list = [];
+      try {
+        list = providers[name]() || [];
+      } catch (e) {
+        list = [];
+      }
+      list.forEach(function (it) {
+        out.push({ kind: "provided", label: it.label, hint: it.hint || "", key: (it.key || it.label).toLowerCase(), fill: it.label, go: it.go, complete: true });
+      });
+    });
+    return out;
+  }
+
   var suggestions = [];
   var selected = -1;
   var suggestTitle = "";
@@ -683,6 +705,10 @@
     var text = raw.trim().toLowerCase();
 
     if (!text) {
+      if (scope && providers[scope]) {
+        suggestTitle = scope.charAt(0).toUpperCase() + scope.slice(1);
+        return providedItems(scope).slice(0, 8);
+      }
       suggestTitle = "Recommended";
       return recommend(tree);
     }
@@ -726,7 +752,7 @@
       query = startMatch[2].toLowerCase();
       pool = pageItems(tree);
     } else {
-      pool = pageItems(tree).concat(commandItems());
+      pool = scope ? providedItems(scope).concat(pageItems(tree), commandItems()) : pageItems(tree).concat(commandItems(), providedItems());
     }
 
     var current = here();
@@ -744,7 +770,7 @@
     ranked.sort(function (a, b) {
       return a.score - b.score;
     });
-    return ranked.slice(0, 6).map(function (r) {
+    return ranked.slice(0, scope ? 8 : 6).map(function (r) {
       return r.item;
     });
   }
@@ -795,6 +821,11 @@
 
   // run = true: execute the suggestion; false: only put it in the prompt
   function accept(item, run) {
+    if (run && item.go) {
+      close();
+      item.go();
+      return;
+    }
     if (run && item.complete) {
       submit(item.fill);
       return;
@@ -975,8 +1006,9 @@
     });
   }
 
-  function open() {
-    if (isOpen) return;
+  function open(opts) {
+    scope = opts && opts.scope ? String(opts.scope) : null;
+    if (isOpen) return renderSuggestions();
     if (!overlay) build();
     isOpen = true;
     restoreFocus = document.activeElement;
@@ -1065,5 +1097,11 @@
     if (shortcut(event)) event.preventDefault();
   });
 
-  window.KanasakaConsole = { open: open, close: close };
+  window.KanasakaConsole = {
+    open: open,
+    close: close,
+    provide: function (name, fn) {
+      providers[name] = fn;
+    },
+  };
 })();

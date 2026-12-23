@@ -2,7 +2,7 @@
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { account } from "./lib.js";
-import { installLinkHandler, match, useLocation } from "./router.js";
+import { installLinkHandler, match, navigate, useLocation } from "./router.js";
 import { CodeBar } from "./components/frame.jsx";
 import { ErrorState, Loading, NotFound, Toasts } from "./components/ui.jsx";
 import { GlobalPage } from "./components/frame.jsx";
@@ -13,18 +13,10 @@ import { NewOrg, OrgSettings } from "./pages/orgs.jsx";
 import { Repo } from "./pages/repo.jsx";
 import { CodeSettings } from "./pages/settings.jsx";
 import { Design } from "./pages/design.jsx";
-import { Empty } from "./components/ui.jsx";
 import { InboxPage, useCounts } from "./pages/inbox.jsx";
+import { Search, offerReposToConsole } from "./pages/search.jsx";
 
 const TITLES = { home: "Code", inbox: "Inbox", issues: "Issues", pulls: "Pull requests", repos: "Repos", new: "New repo", search: "Search", settings: "Code settings", design: "Design", "org-new": "New organization", "org-settings": "Organization settings" };
-
-function Later({ title, phase }) {
-  return (
-    <GlobalPage title={title}>
-      <Empty title="Not built yet">{`Phase ${phase}`}</Empty>
-    </GlobalPage>
-  );
-}
 
 function App() {
   const loc = useLocation();
@@ -32,7 +24,7 @@ function App() {
   const [me, setMe] = useState(null);
   const [error, setError] = useState(null);
   useEffect(() => {
-    account().then(setMe, setError);
+    account().then((m) => (setMe(m), offerReposToConsole(navigate)), setError);
   }, []);
   const refreshMe = () => account(true).then(setMe, () => undefined);
   const counts = useCounts(loc);
@@ -57,7 +49,7 @@ function App() {
   else if (route.name === "inbox") page = <InboxPage me={me} />;
   else if (route.name === "issues") page = <InboxPage me={me} kind="issue" key="issues" />;
   else if (route.name === "pulls") page = <InboxPage me={me} kind="pull" key="pulls" />;
-  else if (route.name === "search") page = <Later title="Search" phase={5} />;
+  else if (route.name === "search") page = <Search />;
   else page = <GlobalPage title="Not found"><NotFound /></GlobalPage>;
 
   return (

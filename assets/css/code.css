@@ -1464,3 +1464,52 @@ a.code-row:hover .code-status {
 .code-inbox-row.is-unread .code-row-title {
   font-weight: 600;
 }
+
+/* The Code bar's repo indicator: owner / repo, the switcher and the branch. */
+.code-bar-repo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.code-bar-repo > a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.code-bar-switch {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.code-bar-ref {
+  margin-left: var(--space-2);
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 12rem;
+}
+.code-switcher,
+.code-menu-anchor > .code-switcher {
+  position: fixed;
+  top: calc(var(--code-top, 0px) + 3rem);
+  left: var(--space-4);
+  right: auto;
+  max-width: calc(100vw - 2 * var(--space-4));
+  min-width: 18rem;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: var(--space-2);
+}
+.code-switcher .code-input {
+  margin-bottom: var(--space-2);
+}
+@media (max-width: 560px) {
+  .code-bar-ref {
+    display: none;
+  }
+}

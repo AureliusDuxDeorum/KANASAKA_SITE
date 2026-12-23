@@ -69,3 +69,34 @@ export function rememberRepo(owner, repo) {
     localStorage.setItem(RECENT, JSON.stringify(list));
   } catch {}
 }
+
+// Every repo this person can open, across their own account and their organizations: for search, the console and the repo switcher.
+// Loaded once per page load (and again on demand); recently opened repos come first.
+let directory = null;
+export function allRepos(force = false) {
+  if (!directory || force)
+    directory = account(force).then(async (me) => {
+      const lists = await Promise.all(
+        (me.owners || []).map((o) =>
+          api(`/api/code/repos?owner=${enc(o.name)}`).then(
+            (r) => r.repos.map((x) => ({ owner: r.owner, repo: x.name, description: x.description || "", kind: r.kind })),
+            () => [],
+          ),
+        ),
+      );
+      return lists.flat();
+    });
+  return directory;
+}
+export function rankedRepos(list, query = "") {
+  const recent = recentRepos();
+  const at = (r) => recent.findIndex((x) => x.owner === r.owner && x.repo === r.repo);
+  const q = query.trim().toLowerCase();
+  return list
+    .filter((r) => !q || `${r.owner}/${r.repo} ${r.description}`.toLowerCase().includes(q))
+    .sort((a, b) => {
+      const [x, y] = [at(a), at(b)];
+      if (x !== y) return x === -1 ? 1 : y === -1 ? -1 : x - y;
+      return `${a.owner}/${a.repo}`.localeCompare(`${b.owner}/${b.repo}`);
+    });
+}
