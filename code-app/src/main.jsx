@@ -15,6 +15,7 @@ import { CodeSettings } from "./pages/settings.jsx";
 import { Design } from "./pages/design.jsx";
 import { InboxPage, useCounts } from "./pages/inbox.jsx";
 import { Search, offerReposToConsole } from "./pages/search.jsx";
+import { loadPrefs } from "./prefs.js";
 
 const TITLES = { home: "Code", inbox: "Inbox", issues: "Issues", pulls: "Pull requests", repos: "Repos", new: "New repo", search: "Search", settings: "Code settings", design: "Design", "org-new": "New organization", "org-settings": "Organization settings" };
 
@@ -24,7 +25,7 @@ function App() {
   const [me, setMe] = useState(null);
   const [error, setError] = useState(null);
   useEffect(() => {
-    account().then((m) => (setMe(m), offerReposToConsole(navigate)), setError);
+    account().then((m) => (setMe(m), offerReposToConsole(navigate), loadPrefs()), setError);
   }, []);
   const refreshMe = () => account(true).then(setMe, () => undefined);
   const counts = useCounts(loc);

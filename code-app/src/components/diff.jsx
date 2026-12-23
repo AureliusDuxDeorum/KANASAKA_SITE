@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from "preact/hooks";
 import { Icon } from "./ui.jsx";
+import { usePrefs } from "../prefs.js";
 
 const wide = () => typeof matchMedia === "function" && matchMedia("(min-width: 1280px)").matches;
 
@@ -26,12 +27,15 @@ export function Diff({ diff, lines = null }) {
     m?.addEventListener("change", on);
     return () => m?.removeEventListener("change", on);
   }, []);
+  // Code settings may fix the view; "auto" is unified below 1280 px and side by side from there.
+  const view = usePrefs()?.prefs.diff || "auto";
+  const both = view === "auto" ? split : view === "split";
   if (!diff.files.length) return <p class="code-state-text">No changes.</p>;
   return (
     <div class="code-diff">
       <DiffSummary diff={diff} />
       {diff.files.map((f) => (
-        <FileDiff key={f.path} file={f} split={split} lines={lines} />
+        <FileDiff key={f.path} file={f} split={both} lines={lines} />
       ))}
     </div>
   );

@@ -45,12 +45,12 @@ const PAGES = () => [
   "/code/repos",
   "/code/new",
   "/code/organizations/new",
-  "/code/settings/tokens",
+  ...["profile", "appearance", "accessibility", "notifications", "rules", "tokens", "connections", "agent-log", "runners", "storage", "security-log", "sessions", "applications", "danger"].map((x) => `/code/settings/${x}`),
   `/code/${repo}`,
   `/code/${repo}/settings`,
   `/code/${repo}/issues`,
-  `/code/${repo.split("/")[0]}`,
-  ...(org ? [`/code/${org}`, `/code/organizations/${org}/members`, `/code/organizations/${org}/access`, `/code/organizations/${org}/audit`] : []),
+  ...["", "?tab=repositories", "?tab=projects", "?tab=organizations"].map((t) => `/code/${repo.split("/")[0]}${t}`),
+  ...(org ? [`/code/${org}`, `/code/${org}?tab=people`, `/code/organizations/${org}/members`, `/code/organizations/${org}/invitations`, `/code/organizations/${org}/access`, `/code/organizations/${org}/audit`] : []),
   "/code/design",
 ];
 let browser;

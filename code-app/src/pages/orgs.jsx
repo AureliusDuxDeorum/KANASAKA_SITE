@@ -1,6 +1,6 @@
 /**
  * Organizations: New organization, and an organization's settings for its admins in the void layout:
- * //01 General · //02 Members · //03 Repos & access · //04 Limits · //05 Agents · //06 Audit · //07 Danger zone.
+ * General · Members · Invitations · Repos & access · Limits · Agents · Audit · Danger zone.
  */
 import { useEffect, useState } from "preact/hooks";
 import { api, enc } from "../lib.js";
@@ -12,6 +12,7 @@ import { Field, NeedsAccountId, SaveRow, SectionFrame, useData } from "./common.
 export const ORG_SECTIONS = [
   ["general", "General", "settings"],
   ["members", "Members", "account"],
+  ["invitations", "Invitations", "send"],
   ["access", "Repos & access", "key"],
   ["limits", "Limits", "usage"],
   ["agents", "Agents", "plugins"],
@@ -87,6 +88,7 @@ export function OrgSettings({ me, org, section, refreshMe }) {
     <SectionFrame title={info.data.name} subtitle="organization" sections={ORG_SECTIONS} current={s} base={base}>
       {s === "general" ? <General {...props} /> : null}
       {s === "members" ? <Members {...props} /> : null}
+      {s === "invitations" ? <Invitations {...props} /> : null}
       {s === "access" ? <Access {...props} /> : null}
       {s === "limits" ? <Limits {...props} /> : null}
       {s === "agents" ? <Agents {...props} /> : null}
@@ -119,30 +121,13 @@ function General({ org, info, reload }) {
 }
 
 function Members({ org, info, reload, me }) {
-  const [invitee, setInvitee] = useState("");
-  const [role, setRole] = useState("member");
-  const invite = (e) => {
-    e.preventDefault();
-    post(org, "invites", { accountId: invitee.trim(), role }).then(
-      () => (toast(`Invited ${invitee}.`), setInvitee(""), reload()),
-      (err) => toast(err.message, "error"),
-    );
-  };
   const update = (accountId, body) => post(org, `members/${enc(accountId)}`, body).then(() => (toast("Saved."), reload()), (err) => toast(err.message, "error"));
   const remove = (accountId) => api(`/api/code/orgs/${enc(org)}/members/${enc(accountId)}`, { method: "DELETE" }).then(() => (toast(`Removed ${accountId}.`), reload()), (err) => toast(err.message, "error"));
-  const cancel = (accountId) => api(`/api/code/orgs/${enc(org)}/invites/${enc(accountId)}`, { method: "DELETE" }).then(reload, (err) => toast(err.message, "error"));
   return (
     <>
-      <form class="code-filter" onSubmit={invite} aria-label="Invite a member">
-        <input class="code-input" value={invitee} onInput={(e) => setInvitee(e.currentTarget.value)} placeholder="account id" aria-label="Account id to invite" autoComplete="off" />
-        <Select class="code-select" value={role} onChange={(e) => setRole(e.currentTarget.value)} aria-label="Role">
-          <option value="member">Member</option>
-          <option value="admin">Admin</option>
-        </Select>
-        <Button type="submit" disabled={!invitee.trim()}>
-          Invite
-        </Button>
-      </form>
+      <p>
+        <Button href={`/code/organizations/${enc(org)}/invitations`}>Invite</Button>
+      </p>
       <List label="Members">
         {info.members.map((m) => (
           <Row
@@ -169,16 +154,42 @@ function Members({ org, info, reload, me }) {
           />
         ))}
       </List>
+    </>
+  );
+}
+
+function Invitations({ org, info, reload }) {
+  const [invitee, setInvitee] = useState("");
+  const [role, setRole] = useState("member");
+  const invite = (e) => {
+    e.preventDefault();
+    post(org, "invites", { accountId: invitee.trim(), role }).then(
+      () => (toast(`Invited ${invitee}.`), setInvitee(""), reload()),
+      (err) => toast(err.message, "error"),
+    );
+  };
+  const cancel = (accountId) => api(`/api/code/orgs/${enc(org)}/invites/${enc(accountId)}`, { method: "DELETE" }).then(reload, (err) => toast(err.message, "error"));
+  return (
+    <>
+      <form class="code-filter" onSubmit={invite} aria-label="Invite a member">
+        <input class="code-input" value={invitee} onInput={(e) => setInvitee(e.currentTarget.value)} placeholder="account id" aria-label="Account id to invite" autoComplete="off" />
+        <Select class="code-select" value={role} onChange={(e) => setRole(e.currentTarget.value)} aria-label="Role">
+          <option value="member">Member</option>
+          <option value="admin">Admin</option>
+        </Select>
+        <Button type="submit" disabled={!invitee.trim()}>
+          Invite
+        </Button>
+      </form>
       {info.invites?.length ? (
-        <section class="code-section" aria-label="Invited">
-          <h2 class="code-section-title">Invited</h2>
-          <List label="Invited">
-            {info.invites.map((i) => (
-              <Row key={i.account_id} mark={<RepoMark name={i.account_id} />} title={i.account_id} meta={[i.role, "waiting"]} end={<Button variant="secondary" onClick={() => cancel(i.account_id)}>Cancel</Button>} />
-            ))}
-          </List>
-        </section>
-      ) : null}
+        <List label="Invited">
+          {info.invites.map((i) => (
+            <Row key={i.account_id} mark={<RepoMark name={i.account_id} />} title={i.account_id} meta={[i.role, "waiting"]} end={<Button variant="secondary" onClick={() => cancel(i.account_id)}>Cancel</Button>} />
+          ))}
+        </List>
+      ) : (
+        <Empty title="No one invited" />
+      )}
     </>
   );
 }

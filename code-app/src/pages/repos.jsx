@@ -1,8 +1,9 @@
-/** The repo directory (every repo you can reach, by owner) and an owner's page (a person's repos, or an organization's repos and members). */
+/** The repo directory (every repo you can reach, by owner) and an owner's page in tabs (a person's or an organization's). */
 import { useMemo, useState } from "preact/hooks";
 import { api, ago, enc, repoApi, repoPath } from "../lib.js";
-import { GlobalPage } from "../components/frame.jsx";
-import { Button, Empty, ErrorState, FilterBar, List, Loading, NotFound, RepoMark, Row, Select, StatusMark, toast } from "../components/ui.jsx";
+import { GlobalPage, session } from "../components/frame.jsx";
+import { Button, Empty, ErrorState, Facts, FilterBar, Icon, List, Loading, NotFound, RepoMark, Row, Select, StatusMark, toast } from "../components/ui.jsx";
+import { usePrefs } from "../prefs.js";
 import { NeedsAccountId, useData } from "./common.jsx";
 import { allRepos, RowEnd } from "./home.jsx";
 
@@ -51,54 +52,137 @@ export function Repos({ me }) {
   );
 }
 
-/** /code/<owner>: a person's own page (only they reach it) or an organization's page (its members reach it). */
+const PERSON_TABS = [
+  ["overview", "Overview", "overview"],
+  ["repositories", "Repositories", "repo"],
+  ["projects", "Projects", "table"],
+  ["organizations", "Organizations", "account"],
+];
+const ORG_TABS = [
+  ["overview", "Overview", "overview"],
+  ["repositories", "Repositories", "repo"],
+  ["projects", "Projects", "table"],
+  ["people", "People", "account"],
+];
+
+/** /code/<owner>[?tab=…]: a person's own page (only they reach it) or an organization's page (its members reach it), in tabs. */
 export function Owner({ me, owner }) {
   const repos = useData(() => api(`/api/code/repos?owner=${enc(owner)}`), owner);
   const isOrg = repos.data?.kind === "org";
   const org = useData(() => (isOrg ? api(`/api/code/orgs/${enc(owner)}`) : Promise.resolve(null)), `${owner}-${isOrg}`);
-  const restore = (name) => api(repoApi(owner, name, "restore"), { method: "POST", body: {} }).then(() => (toast(`${name} restored.`), repos.reload()), (e) => toast(e.message, "error"));
   if (repos.error && repos.error.status === 404) return <GlobalPage title="Not found"><NotFound /></GlobalPage>;
   const admin = repos.data?.level === "admin";
   const canCreate = me.owners.some((o) => o.name.toLowerCase() === owner.toLowerCase() && o.mayCreate);
+  const tabs = isOrg ? ORG_TABS : PERSON_TABS;
+  const asked = new URLSearchParams(location.search).get("tab") || "overview";
+  const tab = tabs.some((t) => t[0] === asked) ? asked : "overview";
+  const name = repos.data?.owner || owner;
+  const props = { me, owner: name, repos, org, admin, isOrg };
   return (
     <GlobalPage
-      title={repos.data?.owner || owner}
+      title={name}
       actions={
         <span class="code-actions">
           {isOrg && admin ? (
-            <Button variant="secondary" href={`/code/organizations/${enc(owner)}`}>
+            <Button variant="secondary" href={`/code/organizations/${enc(name)}`}>
               Settings
             </Button>
           ) : null}
-          {canCreate ? <Button href={`/code/new?owner=${enc(owner)}`}>New repo</Button> : null}
+          {canCreate ? <Button href={`/code/new?owner=${enc(name)}`}>New repo</Button> : null}
         </span>
       }
     >
-      {org.data?.description ? <p class="code-lead">{org.data.description}</p> : null}
+      <nav class="code-tabs code-ownertabs" aria-label={`${name} sections`}>
+        {tabs.map(([id, label, icon]) => (
+          <a key={id} href={`/code/${enc(name)}${id === "overview" ? "" : `?tab=${id}`}`} aria-current={id === tab ? "page" : undefined}>
+            <Icon name={icon} size={16} />
+            {label}
+            {id === "repositories" && repos.data ? <span class="code-tabs-count">{repos.data.repos.length}</span> : null}
+            {id === "people" && org.data ? <span class="code-tabs-count">{org.data.members.length}</span> : null}
+          </a>
+        ))}
+      </nav>
       {repos.error ? (
-        <ErrorState error={repos.error} onRetry={repos.reload} what="The repos" />
+        <ErrorState error={repos.error} onRetry={repos.reload} what={name} />
       ) : !repos.data ? (
-        <Loading rows={4} label="Loading repos" />
-      ) : repos.data.repos.length === 0 ? (
-        <Empty title="No repos" />
+        <Loading rows={4} label="Loading" />
+      ) : tab === "repositories" ? (
+        <OwnerRepos {...props} />
+      ) : tab === "projects" ? (
+        <OwnerProjects {...props} />
+      ) : tab === "organizations" ? (
+        <OwnerOrgs {...props} />
+      ) : tab === "people" ? (
+        <OwnerPeople {...props} />
       ) : (
-        <List label="Repos">
-          {repos.data.repos.map((r) => (
-            <Row key={r.name} href={repoPath(owner, r.name)} mark={<RepoMark name={r.name} />} title={r.name} meta={[repos.data.owner]} end={<RowEnd r={{ ...r, owner: repos.data.owner, level: repos.data.level }} onDone={repos.reload} />} />
-          ))}
-        </List>
+        <OwnerOverview {...props} />
       )}
-      {isOrg && org.data ? (
-        <section class="code-section" aria-label="Members">
-          <h2 class="code-section-title">Members</h2>
-          <List label="Members">
-            {org.data.members.map((m) => (
-              <Row key={m.accountId} mark={<RepoMark name={m.accountId} />} title={m.name} meta={[m.accountId, m.role]} />
-            ))}
-          </List>
-        </section>
-      ) : null}
-      {admin && repos.data?.trash?.length ? (
+    </GlobalPage>
+  );
+}
+
+function RepoRows({ owner, list, level, reload }) {
+  return (
+    <List label="Repos">
+      {list.map((r) => (
+        <Row key={r.name} href={repoPath(owner, r.name)} mark={<RepoMark name={r.name} />} title={r.name} meta={[owner]} end={<RowEnd r={{ ...r, owner, level }} onDone={reload} />} />
+      ))}
+    </List>
+  );
+}
+
+function OwnerOverview({ me, owner, repos, org, isOrg }) {
+  const prefs = usePrefs();
+  const s = session();
+  const list = [...repos.data.repos].sort((a, b) => (b.created_at || 0) - (a.created_at || 0)).slice(0, 6);
+  const orgs = me.owners.filter((o) => o.kind === "org");
+  return (
+    <>
+      {isOrg ? (
+        org.data?.description ? <p class="code-lead">{org.data.description}</p> : null
+      ) : (
+        <div class="code-profile">
+          <span class="code-avatar code-avatar--large" aria-hidden="true">
+            {s.hasAvatar && s.avatarUrl ? <img src={s.avatarUrl} alt="" /> : s.initials || "KS"}
+          </span>
+          <div>
+            <p class="code-profile-name">{s.displayName || owner}</p>
+            {prefs?.bio ? <p>{prefs.bio}</p> : null}
+          </div>
+          <Button variant="secondary" href="/code/settings/profile">
+            Edit profile
+          </Button>
+        </div>
+      )}
+      <Facts items={isOrg ? [["Repos", repos.data.repos.length], ["People", org.data ? org.data.members.length : "·"]] : [["Repos", repos.data.repos.length], ["Organizations", orgs.length]]} />
+      <section class="code-section" aria-label="Repos">
+        <div class="code-toolbar">
+          <h2 class="code-section-title">Newest repos</h2>
+          {repos.data.repos.length > list.length ? (
+            <a class="code-linkbtn" href={`/code/${enc(owner)}?tab=repositories`}>
+              All {repos.data.repos.length}
+            </a>
+          ) : null}
+        </div>
+        {list.length ? <RepoRows owner={owner} list={list} level={repos.data.level} reload={repos.reload} /> : <Empty title="No repos" />}
+      </section>
+    </>
+  );
+}
+
+function OwnerRepos({ owner, repos, admin }) {
+  const [q, setQ] = useState("");
+  const [sort, setSort] = useState("name");
+  const restore = (name) => api(repoApi(owner, name, "restore"), { method: "POST", body: {} }).then(() => (toast(`${name} restored.`), repos.reload()), (e) => toast(e.message, "error"));
+  const needle = q.trim().toLowerCase();
+  const shown = repos.data.repos.filter((r) => r.name.toLowerCase().includes(needle)).sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : (b.created_at || 0) - (a.created_at || 0)));
+  return (
+    <>
+      <div class="code-filter">
+        <FilterBar query={q} onQuery={setQ} placeholder="Find a repo" sort={{ value: sort, onChange: setSort, options: [["name", "Name"], ["new", "Newest"]] }} />
+      </div>
+      {repos.data.repos.length === 0 ? <Empty title="No repos" /> : shown.length === 0 ? <Empty title="No repo matches" /> : <RepoRows owner={owner} list={shown} level={repos.data.level} reload={repos.reload} />}
+      {admin && repos.data.trash?.length ? (
         <section class="code-section" aria-label="Deleted">
           <h2 class="code-section-title">Deleted</h2>
           <List label="Deleted repos">
@@ -118,6 +202,58 @@ export function Owner({ me, owner }) {
           </List>
         </section>
       ) : null}
-    </GlobalPage>
+    </>
+  );
+}
+
+/** Every project in the owner's repos (the first 30 repos), newest first. */
+function OwnerProjects({ owner, repos }) {
+  const names = repos.data.repos.slice(0, 30).map((r) => r.name);
+  const boards = useData(
+    () => Promise.all(names.map((n) => api(repoApi(owner, n, "projects")).then((d) => d.boards.map((b) => ({ ...b, repo: n })), () => []))).then((all) => all.flat().sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0))),
+    `${owner}-projects-${names.join(",")}`,
+  );
+  if (boards.error) return <ErrorState error={boards.error} onRetry={boards.reload} what="Projects" />;
+  if (!boards.data) return <Loading rows={3} />;
+  if (!boards.data.length) return <Empty title="No projects" />;
+  return (
+    <List label="Projects">
+      {boards.data.map((b) => (
+        <Row key={`${b.repo}-${b.id}`} href={`${repoPath(owner, b.repo, "projects")}/${b.id}`} mark={<Icon name="table" size={16} />} title={b.name} meta={[b.repo, `${b.cards} ${b.cards === 1 ? "card" : "cards"}`]} end={ago(b.updated_at)} />
+      ))}
+    </List>
+  );
+}
+
+function OwnerOrgs({ me }) {
+  const orgs = me.owners.filter((o) => o.kind === "org");
+  if (!orgs.length) return <Empty title="No organizations" action={{ label: "New organization", href: "/code/organizations/new" }} />;
+  return (
+    <List label="Organizations">
+      {orgs.map((o) => (
+        <Row key={o.name} href={`/code/${enc(o.name)}`} mark={<RepoMark name={o.name} />} title={o.name} meta={[o.role]} />
+      ))}
+    </List>
+  );
+}
+
+function OwnerPeople({ owner, org, admin }) {
+  if (org.error) return <ErrorState error={org.error} onRetry={org.reload} what="People" />;
+  if (!org.data) return <Loading rows={3} />;
+  return (
+    <>
+      {admin ? (
+        <p>
+          <Button variant="secondary" href={`/code/organizations/${enc(owner)}/members`}>
+            Manage members
+          </Button>
+        </p>
+      ) : null}
+      <List label="People">
+        {org.data.members.map((m) => (
+          <Row key={m.accountId} mark={<RepoMark name={m.accountId} />} title={m.name} meta={[m.accountId, m.role]} />
+        ))}
+      </List>
+    </>
   );
 }

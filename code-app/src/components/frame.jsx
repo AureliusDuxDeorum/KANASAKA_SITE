@@ -52,7 +52,7 @@ const GLOBAL = [
 ];
 
 /** The session the site knows (avatar, initials, display name), for the account block. */
-const session = () => (window.KanasakaAuth?.getSession ? window.KanasakaAuth.getSession() : {}) || {};
+export const session = () => (window.KanasakaAuth?.getSession ? window.KanasakaAuth.getSession() : {}) || {};
 
 /**
  * The application shell: the left menu and the page. `route` decides which menu entry is current; `context` ({ owner, repo }) the + New

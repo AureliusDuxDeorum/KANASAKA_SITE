@@ -21,6 +21,11 @@
 //   GET    orgs/<org>/access  POST orgs/<org>/access               (admins)
 //   GET    orgs/<org>/audit   DELETE orgs/<org>                    (admins; an organization is deleted only when it holds no repos)
 //   GET    invites  POST invites/<org>/accept | decline
+//   GET    prefs  POST prefs {bio, prefs}            Code settings (Code's own, not the site's)
+//   GET    activity[?agent=1]                        the Security log (or only what agents did)
+//   GET    connections  DELETE connections/<family>  your agents' grants and the repos they reach; revoke one
+//   GET    sessions  DELETE sessions/<id>            your signed-in apps
+//   POST   leave-orgs                                leave every organization you are not the only admin of
 import { errorResponse, jsonResponse } from "../../lib/auth.js";
 import { CURRENT_TOS_VERSION } from "../../lib/terms.js";
 import { agentPrefix, hubAvailable, hubCall, hubRaw, ownerFrom, repoTierFor } from "../../lib/ksd-hub.js";
@@ -28,6 +33,8 @@ import { AGENT_LEVELS, agentAccess, agentIdOf, agentsOf, saveAccess } from "../.
 import { requireSameOrigin } from "../../lib/security.js";
 import { LEVELS, accessFor, audit, hubIdentity, membership, orgNameFree, ownersFor, rank, redirectFor, resolveOwner } from "../../lib/code-owners.js";
 import { IGNORE_TEMPLATES, LICENSES, licenseFile, startingFiles } from "../../lib/code-templates.js";
+import { MAX_BIO, cleanPrefs, inboxAllows, logActivity, readPrefs, savePrefs } from "../../lib/code-prefs.js";
+import { deleteAppSessionById, listAppSessions } from "../../lib/app-sessions.js";
 
 const REPO = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const JOB = /^[a-f0-9]{32}$/;
@@ -139,6 +146,7 @@ export async function onRequest({ request, env, params }) {
     const allowed = ["", "tree", "blob", "log", "commit", "merge", "branches", "exec", "settings", "restore", "paths", "show", "compare", "protection"];
     if (!allowed.includes(what)) return nope();
     const r = await hubCall(env, id, `/repos/${encodeURIComponent(repo)}${what ? "/" + what : ""}${url.search}`, { method, body: method === "POST" ? body : undefined });
+    if (r.status < 300 && ((!what && method === "DELETE") || what === "restore" || what === "settings")) await logActivity(env, me.id, what ? `repo.${what}` : "repo.delete", `${owner.name}/${repo}`);
     // The repo's own page also learns what this person may do in it, so it offers only what will work.
     if (!what && method === "GET" && r.status === 200 && r.body) return jsonResponse({ ...r.body, owner: owner.name, ownerKind: owner.kind, level: acc.level });
     return fromHub(r);
@@ -171,6 +179,7 @@ export async function onRequest({ request, env, params }) {
   if (head === "inbox") return inboxRoute(env, me, method, rest, url, body);
   if (head === "orgs") return orgs(env, me, method, rest, body);
   if (head === "invites") return invites(env, me, method, rest);
+  if (["prefs", "activity", "connections", "sessions", "leave-orgs"].includes(head)) return settingsRoute(env, me, method, head, rest, url, body);
   return nope();
 }
 
@@ -196,6 +205,7 @@ async function createRepo(env, me, body) {
     await env.DB.prepare("INSERT OR REPLACE INTO code_repo_access (org_id, repo, user_id, level) VALUES (?, ?, ?, 'maintain')").bind(owner.orgId, name, me.id).run();
   }
   if (r.status === 201 && owner.kind === "org") await audit(env, owner.orgId, me.id, "repo.create", name);
+  if (r.status === 201) await logActivity(env, me.id, "repo.create", `${owner.name}/${name}`);
   return r.status === 201 ? jsonResponse({ owner: owner.name, ...r.body }, 201) : fromHub(r);
 }
 
@@ -332,6 +342,7 @@ async function inboxRoute(env, me, method, rest, url, body) {
     owners.set(key, o);
     return o;
   };
+  const { prefs } = await readPrefs(env, me.id);
   const allowed = new Map();
   const items = [];
   const gone = [];
@@ -342,6 +353,10 @@ async function inboxRoute(env, me, method, rest, url, body) {
     }
     const o = await ownerOf(i.owner);
     if (!o) continue;
+    if (!inboxAllows(prefs, { reason: i.reason, owner: o.name, repo: i.repo })) {
+      gone.push(i.key);
+      continue;
+    }
     const k = `${i.owner}/${i.repo}`;
     if (!allowed.has(k)) allowed.set(k, rank((await accessFor(env, me, o, i.repo)).level) >= rank("read"));
     if (allowed.get(k)) items.push({ ...i, owner: o.name, ownerKind: o.kind });
@@ -458,6 +473,7 @@ async function agentsRoute(env, me, owner, repo, acc, method, more, body) {
     if (!mine) return forbidden("Only the person who connected an agent may end its connection.");
     await env.DB.prepare("DELETE FROM oauth_mcp_tokens WHERE family = ? AND user_id = ?").bind(target.family, me.id).run();
     await env.DB.prepare("DELETE FROM code_agent_access WHERE family = ?").bind(target.family).run();
+    await logActivity(env, me.id, "agent.revoke", target.name || "Agent");
     return jsonResponse({ ended: true });
   }
   if (method === "POST" && !action) {
@@ -516,6 +532,7 @@ async function orgs(env, me, method, rest, body) {
     const orgId = r.meta.last_row_id;
     await env.DB.prepare("INSERT INTO code_org_members (org_id, user_id, role, may_create) VALUES (?, ?, 'admin', 1)").bind(orgId, me.id).run();
     await audit(env, orgId, me.id, "org.create", free.name);
+    await logActivity(env, me.id, "org.create", free.name);
     return jsonResponse({ name: free.name }, 201);
   }
   const [name, what, target] = rest;
@@ -671,6 +688,98 @@ async function invites(env, me, method, rest) {
   if (answer === "accept") {
     await env.DB.prepare("INSERT OR IGNORE INTO code_org_members (org_id, user_id, role) VALUES (?, ?, ?)").bind(owner.orgId, me.id, inv.role).run();
     await audit(env, owner.orgId, me.id, "invite.accept", me.account_id || "");
+    await logActivity(env, me.id, "org.join", owner.name);
   } else await audit(env, owner.orgId, me.id, "invite.decline", me.account_id || "");
   return jsonResponse({ [answer === "accept" ? "joined" : "declined"]: owner.name });
+}
+
+// ── Code settings ──
+
+async function settingsRoute(env, me, method, head, rest, url, body) {
+  if (head === "prefs" && !rest.length) {
+    if (method === "GET") return jsonResponse(await readPrefs(env, me.id));
+    if (method !== "POST") return nope();
+    const now = await readPrefs(env, me.id);
+    const bio = typeof body.bio === "string" ? body.bio.trim() : now.bio;
+    if (bio.length > MAX_BIO) return errorResponse(`A bio is at most ${MAX_BIO} characters.`, 400);
+    const prefs = body.prefs && typeof body.prefs === "object" ? cleanPrefs({ ...now.prefs, ...body.prefs }) : now.prefs;
+    await savePrefs(env, me.id, { bio, prefs });
+    return jsonResponse({ bio, prefs });
+  }
+  if (head === "activity" && !rest.length && method === "GET") {
+    const agent = url.searchParams.get("agent") === "1";
+    const { results } = await env.DB.prepare(
+      `SELECT id, actor_kind, actor_name, action, target, at FROM code_activity WHERE user_id = ?${agent ? " AND actor_kind = 'agent'" : ""} ORDER BY id DESC LIMIT 200`,
+    )
+      .bind(me.id)
+      .all();
+    return jsonResponse({ events: (results || []).map((e) => ({ id: e.id, kind: e.actor_kind, actor: e.actor_name, action: e.action, target: e.target, at: e.at })) });
+  }
+  if (head === "connections") {
+    if (method === "GET" && !rest.length) {
+      const { results } = await env.DB.prepare(
+        `SELECT t.family, MAX(t.grants) AS grants, MIN(t.created_at) AS since, MAX(t.expires_at) AS until, c.client_name FROM oauth_mcp_tokens t
+           LEFT JOIN oauth_mcp_clients c ON c.client_id = t.client_id
+         WHERE t.user_id = ? AND datetime(t.expires_at) > datetime('now') GROUP BY t.family, c.client_name ORDER BY since DESC`,
+      )
+        .bind(me.id)
+        .all();
+      const connections = [];
+      for (const r of results || []) {
+        let grants = {};
+        try {
+          grants = JSON.parse(r.grants || "{}");
+        } catch {}
+        const { results: rows } = await env.DB.prepare("SELECT owner_key, repo, level, paused FROM code_agent_access WHERE family = ? AND user_id = ? ORDER BY owner_key, repo").bind(r.family, me.id).all();
+        const repos = [];
+        for (const x of rows || []) {
+          const name = x.owner_key.startsWith("u")
+            ? (await env.DB.prepare("SELECT account_id AS n FROM users WHERE id = ?").bind(Number(x.owner_key.slice(1))).first())?.n
+            : (await env.DB.prepare("SELECT name AS n FROM code_orgs WHERE id = ?").bind(Number(x.owner_key.slice(1))).first())?.n;
+          if (name) repos.push({ owner: name, repo: x.repo, level: x.level, paused: Boolean(x.paused) });
+        }
+        connections.push({ family: r.family, name: r.client_name || "Agent", since: r.since, until: r.until, grants, repoAccess: Object.keys(grants).some((k) => k.startsWith("repo:")), repos });
+      }
+      return jsonResponse({ connections });
+    }
+    if (method === "DELETE" && rest.length === 1) {
+      const row = await env.DB.prepare("SELECT c.client_name FROM oauth_mcp_tokens t LEFT JOIN oauth_mcp_clients c ON c.client_id = t.client_id WHERE t.family = ? AND t.user_id = ? LIMIT 1").bind(rest[0], me.id).first();
+      if (!row) return nope();
+      await env.DB.prepare("DELETE FROM oauth_mcp_tokens WHERE family = ? AND user_id = ?").bind(rest[0], me.id).run();
+      await env.DB.prepare("DELETE FROM code_agent_access WHERE family = ? AND user_id = ?").bind(rest[0], me.id).run();
+      await logActivity(env, me.id, "agent.revoke", row.client_name || "Agent");
+      return jsonResponse({ revoked: rest[0] });
+    }
+    return nope();
+  }
+  if (head === "sessions") {
+    if (method === "GET" && !rest.length) return jsonResponse({ sessions: await listAppSessions(env, me.id) });
+    if (method === "DELETE" && rest.length === 1) {
+      const mine = (await listAppSessions(env, me.id)).find((d) => d.id === rest[0]);
+      if (!mine) return nope();
+      await deleteAppSessionById(env, me.id, rest[0]);
+      await logActivity(env, me.id, "session.end", `${mine.client} ${mine.label || ""}`.trim());
+      return jsonResponse({ ended: rest[0] });
+    }
+    return nope();
+  }
+  if (head === "leave-orgs" && method === "POST" && !rest.length) {
+    const { results } = await env.DB.prepare("SELECT o.id, o.name, m.role FROM code_org_members m JOIN code_orgs o ON o.id = m.org_id WHERE m.user_id = ? ORDER BY o.name").bind(me.id).all();
+    const left = [];
+    const kept = [];
+    for (const o of results || []) {
+      if (o.role === "admin" && (await adminCount(env, o.id)) <= 1) {
+        kept.push(o.name);
+        continue;
+      }
+      await env.DB.prepare("DELETE FROM code_org_members WHERE org_id = ? AND user_id = ?").bind(o.id, me.id).run();
+      await env.DB.prepare("DELETE FROM code_repo_access WHERE org_id = ? AND user_id = ?").bind(o.id, me.id).run();
+      await env.DB.prepare("DELETE FROM code_agent_access WHERE owner_key = ? AND user_id = ?").bind(`o${o.id}`, me.id).run();
+      await audit(env, o.id, me.id, "member.leave", me.account_id || "");
+      await logActivity(env, me.id, "org.leave", o.name);
+      left.push(o.name);
+    }
+    return jsonResponse({ left, kept });
+  }
+  return nope();
 }

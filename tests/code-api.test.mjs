@@ -376,3 +376,109 @@ test("code: after the Terms change, Code waits until the person has accepted the
   assert.equal((await accept({ request: req("/api/tos/accept", { method: "POST", headers: { Cookie: w.people.lena.cookie }, body: { tosVersion: CURRENT_TOS_VERSION } }), env: w.env })).status, 200);
   assert.equal((await w.lena("GET", "me")).status, 200);
 });
+
+test("code settings: preferences are Code's own, cleaned on the way in, and private to each person", async () => {
+  const w = await world();
+  const fresh = (await w.max("GET", "prefs")).body;
+  assert.deepEqual(
+    [fresh.prefs.theme, fresh.prefs.motion, fresh.prefs.diff, fresh.prefs.tabSize, fresh.prefs.density, fresh.prefs.inbox.mentioned, fresh.bio],
+    ["site", "site", "auto", 4, "comfortable", true, ""],
+  );
+  const saved = await w.max("POST", "prefs", {
+    bio: "  Builds things.  ",
+    prefs: { theme: "light", motion: "off", diff: "split", tabSize: 8, density: "compact", codeFont: "system", focus: "always", inbox: { comment: false, nonsense: false }, rules: [{ owner: "max", repo: "site", action: "mute" }, { owner: "x", repo: "../bad", action: "mute" }], extra: 1 },
+  });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  const p = (await w.max("GET", "prefs")).body;
+  assert.equal(p.bio, "Builds things.");
+  assert.deepEqual([p.prefs.theme, p.prefs.motion, p.prefs.diff, p.prefs.tabSize, p.prefs.density, p.prefs.codeFont, p.prefs.focus], ["light", "off", "split", 8, "compact", "system", "always"]);
+  assert.equal(p.prefs.inbox.comment, false);
+  assert.equal(p.prefs.inbox.nonsense, undefined);
+  assert.deepEqual(p.prefs.rules, [{ owner: "max", repo: "site", action: "mute" }]);
+  assert.equal(p.prefs.extra, undefined);
+  assert.equal((await w.max("POST", "prefs", { prefs: { theme: "purple", tabSize: 99 } })).status, 200);
+  const q = (await w.max("GET", "prefs")).body.prefs;
+  assert.deepEqual([q.theme, q.tabSize], ["site", 4], "unknown values fall back to the default");
+  assert.equal((await w.max("POST", "prefs", { bio: "x".repeat(161) })).status, 400);
+  assert.equal((await w.lena("GET", "prefs")).body.bio, "");
+});
+
+test("code settings: the inbox leaves out what Notifications and Inbox rules turn off, and marks it done", async () => {
+  const w = await world();
+  await w.lena("POST", "prefs", { prefs: { inbox: { comment: false }, rules: [{ owner: "lena", repo: "noisy", action: "mute" }] } });
+  const marked = [];
+  w.hub.fetch = async (request) => {
+    const u = new URL(request.url);
+    if (u.pathname === "/inbox")
+      return Response.json({
+        items: [
+          { key: "a", owner: `u${w.people.lena.id}`, repo: "site", kind: "issue", ref: "1", reason: "mentioned", subject: {} },
+          { key: "b", owner: `u${w.people.lena.id}`, repo: "site", kind: "issue", ref: "2", reason: "comment", subject: {} },
+          { key: "c", owner: `u${w.people.lena.id}`, repo: "noisy", kind: "pull", ref: "3", reason: "review", subject: {} },
+        ],
+        counts: { unread: 3 },
+      });
+    if (u.pathname === "/inbox/mark") return (marked.push(JSON.parse(await request.text())), Response.json({ unread: 1 }));
+    return Response.json({ ok: true });
+  };
+  const inbox = (await w.lena("GET", "inbox")).body;
+  assert.deepEqual(inbox.items.map((i) => i.key), ["a"]);
+  assert.deepEqual(marked[0], { keys: ["b", "c"], done: true });
+});
+
+test("code settings: the security log records your Code actions; the agent log only what agents did", async () => {
+  const w = await world();
+  await w.max("POST", "repos", { name: "site" });
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.env.DB.prepare("INSERT INTO code_activity (user_id, actor_kind, actor_name, action, target) VALUES (?, 'agent', 'Claude', 'agent.write', 'max/site')").bind(w.people.max.id).run();
+  const all = (await w.max("GET", "activity")).body.events;
+  assert.deepEqual(all.map((e) => e.action), ["agent.write", "org.create", "repo.create"]);
+  assert.equal(all[2].target, "max/site");
+  const agents = (await w.max("GET", "activity?agent=1")).body.events;
+  assert.deepEqual(agents.map((e) => [e.action, e.actor]), [["agent.write", "Claude"]]);
+  assert.deepEqual((await w.lena("GET", "activity")).body.events, []);
+});
+
+test("code settings: connections list your agents' grants and repos; revoking ends only your own", async () => {
+  const w = await world();
+  await w.env.DB.prepare("INSERT INTO oauth_mcp_clients (client_id, client_name, redirect_uris) VALUES ('c1', 'Claude', '[]')").run();
+  const grant = (family, userId, grants) =>
+    w.env.DB.prepare("INSERT INTO oauth_mcp_tokens (token_hash, kind, family, client_id, user_id, grants, expires_at) VALUES (?, 'access', ?, 'c1', ?, ?, datetime('now', '+1 day'))").bind(`h-${family}`, family, userId, JSON.stringify(grants)).run();
+  await grant("fam-max", w.people.max.id, { "repo:*": "write", "db:notes": "read" });
+  await grant("fam-lena", w.people.lena.id, { "repo:*": "read" });
+  await w.env.DB.prepare("INSERT INTO code_agent_access (family, owner_key, repo, user_id, level) VALUES ('fam-max', ?, 'site', ?, 'read')").bind(`u${w.people.max.id}`, w.people.max.id).run();
+  const list = (await w.max("GET", "connections")).body.connections;
+  assert.equal(list.length, 1);
+  assert.deepEqual([list[0].family, list[0].name, list[0].repoAccess], ["fam-max", "Claude", true]);
+  assert.deepEqual(list[0].repos.map((r) => [r.owner, r.repo, r.level]), [["max", "site", "read"]]);
+  assert.equal((await w.max("DELETE", "connections/fam-lena")).status, 404);
+  assert.equal((await w.max("DELETE", "connections/fam-max")).status, 200);
+  assert.equal((await w.max("GET", "connections")).body.connections.length, 0);
+  assert.equal((await w.lena("GET", "connections")).body.connections.length, 1);
+  assert.equal((await w.max("GET", "activity")).body.events[0].action, "agent.revoke");
+});
+
+test("code settings: signed-in apps are listed and signed out one by one, only your own", async () => {
+  const w = await world();
+  const add = (id, userId) => w.env.DB.prepare("INSERT INTO app_sessions (token_hash, id, user_id, client, device_label, expires_at) VALUES (?, ?, ?, 'ks-d', 'Laptop', datetime('now', '+1 day'))").bind(`t-${id}`, id, userId).run();
+  await add("s1", w.people.max.id);
+  await add("s2", w.people.lena.id);
+  assert.deepEqual((await w.max("GET", "sessions")).body.sessions.map((s) => [s.id, s.client, s.label]), [["s1", "ks-d", "Laptop"]]);
+  assert.equal((await w.max("DELETE", "sessions/s2")).status, 404);
+  assert.equal((await w.max("DELETE", "sessions/s1")).status, 200);
+  assert.equal((await w.max("GET", "sessions")).body.sessions.length, 0);
+  assert.equal((await w.lena("GET", "sessions")).body.sessions.length, 1);
+});
+
+test("code settings: leaving every organization keeps the ones you are the only admin of", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "orgs", { name: "crew" });
+  await w.max("POST", "orgs/crew/invites", { accountId: "lena" });
+  await w.lena("POST", "invites/crew/accept");
+  await w.lena("POST", "orgs", { name: "solo" });
+  const r = await w.lena("POST", "leave-orgs");
+  assert.equal(r.status, 200);
+  assert.deepEqual([r.body.left, r.body.kept], [["crew"], ["solo"]]);
+  assert.deepEqual((await w.lena("GET", "me")).body.owners.map((o) => o.name).sort(), ["lena", "solo"]);
+});

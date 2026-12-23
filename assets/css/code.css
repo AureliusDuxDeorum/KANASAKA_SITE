@@ -2084,3 +2084,94 @@ a.code-row:hover .code-row-x:hover {
 html:not([data-motion="off"]) .code-leftmenu {
   transition: transform var(--duration-base) var(--ease), visibility var(--duration-base);
 }
+
+/* Code settings: density, focus outlines, code font and tab size (set on <html> by prefs.js on Code pages only). */
+html[data-code-density="compact"] .code-row {
+  min-height: 44px;
+  padding-block: var(--space-2);
+}
+html[data-code-focus="always"] .code-shell :focus {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+:is(.code-black, .code-lines, .code-diff-table) {
+  tab-size: var(--code-tab, 4);
+}
+html[data-code-font="system"] :is(.code-black, .code-lines, .code-diff-table) {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Code settings pages: one setting per line (name, then its choices), the profile head, checkbox groups and usage meters. */
+.code-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.code-setting-label {
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.code-setting + .code-black {
+  margin-top: var(--space-6);
+}
+.code-profile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-8);
+}
+.code-profile-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+}
+.code-avatar--large {
+  flex-basis: 72px;
+  width: 72px;
+  height: 72px;
+  border-color: var(--color-border);
+  font-size: var(--text-lg);
+}
+.code-avatar--large img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.code-checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.code-meter {
+  position: relative;
+  display: block;
+  width: 120px;
+  height: 6px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+}
+.code-meter > span {
+  position: absolute;
+  inset: 0;
+  background: var(--color-text);
+  transform-origin: left center;
+}
+@media (max-width: 560px) {
+  .code-meter {
+    width: 64px;
+  }
+}
+.code-ownertabs {
+  margin-bottom: var(--space-6);
+  border-bottom: 1px solid var(--color-border);
+}

@@ -12,6 +12,7 @@ import { resolveOwner } from "../../lib/code-owners.js";
 import { coreOnline, enqueue, listDatabases, waitForJob } from "../../lib/ksd-core.js";
 import { requireSameOrigin } from "../../lib/security.js";
 import { logEvent, tooManyRecentEvents } from "../../lib/throttle.js";
+import { logActivity } from "../../lib/code-prefs.js";
 
 const PROTOCOL = "2025-03-26";
 const WAIT_MS = 25_000;
@@ -208,5 +209,8 @@ async function repoCall(env, who, id, name, args) {
     r = await hubCall(env, named(client?.name), `${base}/exec`, { method: "POST", body: { command: args.command, branch: args.branch === undefined ? undefined : args.push ? own(args.branch) : String(args.branch), from: args.from, push: Boolean(args.push), message: args.message, timeout: args.timeout } });
   } else if (name === "repo_delete_branch") r = await hubCall(env, named(null), `${base}/branches${q({ branch: own(args.branch) })}`, { method: "DELETE" });
   if (!r || r.status >= 400) return toolError(id, (r?.body?.error || "The repo service refused that.") + (r?.body?.conflicts ? ` Conflicting files: ${r.body.conflicts.join(", ")}` : ""));
+  // What an agent changed shows in its person's Agent activity log (Code settings).
+  const ACTS = { repo_write: "agent.write", repo_exec: "agent.exec", repo_delete_branch: "agent.delete-branch" };
+  if (ACTS[name]) await logActivity(env, who.userId, ACTS[name], `${owner.name || "you"}/${repo}${args.branch ? ` · ${args.branch}` : ""}`, { kind: "agent", name: (await loadClient(env, who.clientId))?.name || "Agent" });
   return data(id, r.body);
 }
