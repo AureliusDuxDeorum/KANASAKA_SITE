@@ -17,6 +17,19 @@ const RESERVED_ACCOUNT_IDS = {
   www: true,
   null: true,
   undefined: true,
+  // kanasaka.com/code's own paths: an owner (account id or organization) named like one would hide it.
+  code: true,
+  me: true,
+  inbox: true,
+  issues: true,
+  pulls: true,
+  repos: true,
+  new: true,
+  search: true,
+  settings: true,
+  design: true,
+  organizations: true,
+  git: true,
 };
 
 export function normalizeAccountId(value) {

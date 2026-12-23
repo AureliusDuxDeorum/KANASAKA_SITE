@@ -29,7 +29,10 @@ export function match(pathname) {
   const GLOBAL = { "": "home", inbox: "inbox", issues: "issues", pulls: "pulls", repos: "repos", new: "new", search: "search", settings: "settings", design: "design" };
   if (p.length === 0) return { name: "home", params: {} };
   if (p.length === 1 && GLOBAL[p[0]] && p[0] !== "") return { name: GLOBAL[p[0]], params: {} };
+  if (p.length === 2 && p[0] === "settings") return { name: "settings", params: { section: p[1] } };
   if (p.length === 2 && p[0] === "organizations" && p[1] === "new") return { name: "org-new", params: {} };
+  if (p.length === 2 && p[0] === "organizations") return { name: "org-settings", params: { org: p[1], section: "general" } };
+  if (p.length === 3 && p[0] === "organizations") return { name: "org-settings", params: { org: p[1], section: p[2] } };
   if (p.length === 1) return { name: "owner", params: { owner: p[0] } };
   const [owner, repo, section = "overview", ...rest] = p;
   const SECTIONS = ["overview", "code", "issues", "pulls", "agents", "actions", "projects", "security", "insights", "settings", "inbox"];

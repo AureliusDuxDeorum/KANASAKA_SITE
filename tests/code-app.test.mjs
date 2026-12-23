@@ -85,3 +85,18 @@ test("code: the stylesheet uses only the site's type, tracking and radius tokens
   for (const m of css.matchAll(/border-radius:\s*([^;]+);/g)) assert.match(m[1], /^var\(--radius\)$/, m[0]);
   assert.doesNotMatch(css, /box-shadow:\s*(?!none)/, "no shadows");
 });
+
+test("code: organization settings, Code settings sections, and owner pages have their own routes", () => {
+  assert.deepEqual(match("/code/organizations/studio"), { name: "org-settings", params: { org: "studio", section: "general" } });
+  assert.deepEqual(match("/code/organizations/studio/access"), { name: "org-settings", params: { org: "studio", section: "access" } });
+  assert.deepEqual(match("/code/settings/tokens"), { name: "settings", params: { section: "tokens" } });
+  assert.deepEqual(match("/code/studio"), { name: "owner", params: { owner: "studio" } });
+});
+
+test("code: Code's own paths can never be an account id or an organization name", async () => {
+  const { validateAccountId } = await import("../functions/lib/account-id.js");
+  for (const n of ["code", "me", "inbox", "issues", "pulls", "repos", "new", "search", "settings", "design", "organizations", "git"]) {
+    assert.equal(validateAccountId(n).ok, false, n);
+  }
+  assert.equal(validateAccountId("studio").ok, true);
+});

@@ -6,9 +6,24 @@ import { installLinkHandler, match, useLocation } from "./router.js";
 import { CodeBar } from "./components/frame.jsx";
 import { ErrorState, Loading, NotFound, Toasts } from "./components/ui.jsx";
 import { GlobalPage } from "./components/frame.jsx";
-import { Design, Home, Placeholder, Repo, Repos } from "./pages.jsx";
+import { Home } from "./pages/home.jsx";
+import { Owner, Repos } from "./pages/repos.jsx";
+import { NewRepo } from "./pages/new.jsx";
+import { NewOrg, OrgSettings } from "./pages/orgs.jsx";
+import { Repo } from "./pages/repo.jsx";
+import { CodeSettings } from "./pages/settings.jsx";
+import { Design } from "./pages/design.jsx";
+import { Empty } from "./components/ui.jsx";
 
-const TITLES = { home: "Code", inbox: "Inbox", issues: "Issues", pulls: "Pull requests", repos: "Repos", new: "New repo", search: "Search", settings: "Code settings", design: "Design", "org-new": "New organization" };
+const TITLES = { home: "Code", inbox: "Inbox", issues: "Issues", pulls: "Pull requests", repos: "Repos", new: "New repo", search: "Search", settings: "Code settings", design: "Design", "org-new": "New organization", "org-settings": "Organization settings" };
+
+function Later({ title, phase }) {
+  return (
+    <GlobalPage title={title}>
+      <Empty title="Not built yet">{`Phase ${phase}`}</Empty>
+    </GlobalPage>
+  );
+}
 
 function App() {
   const loc = useLocation();
@@ -18,27 +33,27 @@ function App() {
   useEffect(() => {
     account().then(setMe, setError);
   }, []);
+  const refreshMe = () => account(true).then(setMe, () => undefined);
   useEffect(() => {
-    const t = route.name === "repo" ? `${route.params.owner}/${route.params.repo}` : TITLES[route.name] || "Code";
+    const t = route.name === "repo" ? `${route.params.owner}/${route.params.repo}` : route.name === "owner" ? route.params.owner : TITLES[route.name] || "Code";
     document.title = `${t} | KANASAKA`;
   }, [loc]);
 
-  const context = route.name === "repo" ? { owner: route.params.owner, repo: route.params.repo } : { title: TITLES[route.name] || "" };
+  const context = route.name === "repo" ? { owner: route.params.owner, repo: route.params.repo } : { title: route.name === "owner" ? route.params.owner : route.name === "org-settings" ? `${route.params.org} · settings` : TITLES[route.name] || "" };
   let page;
   if (error) page = <GlobalPage title="Code"><ErrorState error={error} onRetry={() => location.reload()} what="Your account" /></GlobalPage>;
   else if (!me) page = <GlobalPage title="Code"><Loading rows={4} /></GlobalPage>;
-  else if (route.name === "home") page = <Home me={me} />;
+  else if (route.name === "home") page = <Home me={me} refreshMe={refreshMe} />;
   else if (route.name === "repos") page = <Repos me={me} />;
-  else if (route.name === "repo") page = <Repo me={me} params={route.params} />;
+  else if (route.name === "repo") page = <Repo me={me} params={route.params} refreshMe={refreshMe} />;
+  else if (route.name === "owner") page = <Owner me={me} owner={route.params.owner} />;
+  else if (route.name === "new") page = <NewRepo me={me} />;
+  else if (route.name === "org-new") page = <NewOrg me={me} refreshMe={refreshMe} />;
+  else if (route.name === "org-settings") page = <OrgSettings me={me} org={route.params.org} section={route.params.section} refreshMe={refreshMe} />;
+  else if (route.name === "settings") page = <CodeSettings me={me} section={route.params.section} refreshMe={refreshMe} />;
   else if (route.name === "design") page = <Design />;
-  else if (route.name === "inbox") page = <Placeholder title="Inbox" phase={4} />;
-  else if (route.name === "issues") page = <Placeholder title="Issues" phase={4} />;
-  else if (route.name === "pulls") page = <Placeholder title="Pull requests" phase={4} />;
-  else if (route.name === "new") page = <Placeholder title="New repo" phase={2} />;
-  else if (route.name === "org-new") page = <Placeholder title="New organization" phase={2} />;
-  else if (route.name === "search") page = <Placeholder title="Search" phase={5} />;
-  else if (route.name === "settings") page = <Placeholder title="Code settings" phase={2} />;
-  else if (route.name === "owner") page = <Placeholder title={route.params.owner} phase={2} />;
+  else if (["inbox", "issues", "pulls"].includes(route.name)) page = <Later title={TITLES[route.name]} phase={4} />;
+  else if (route.name === "search") page = <Later title="Search" phase={5} />;
   else page = <GlobalPage title="Not found"><NotFound /></GlobalPage>;
 
   return (

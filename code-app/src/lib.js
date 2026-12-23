@@ -41,12 +41,31 @@ export function bytes(n) {
 }
 
 let me = null;
-/** The signed-in account: { accountId, email, displayLabel, initials }. */
-export async function account() {
-  if (me) return me;
-  const s = await api("/api/auth/session");
-  me = { accountId: s.accountId || null, email: s.email, label: s.displayLabel || s.email, initials: s.initials || "" };
+/** The signed-in person: { accountId, email, owners: [{ name, kind, role, mayCreate }] }. */
+export async function account(force = false) {
+  if (me && !force) return me;
+  me = await api("/api/code/me");
   return me;
 }
-/** The owner part of URLs for the signed-in account until it has chosen an account id. */
-export const ownerOf = (a) => a?.accountId || "me";
+/** The owner name for the signed-in person's own repos, or null until they have chosen an account id. */
+export const ownerOf = (a) => a?.accountId || null;
+
+export const enc = encodeURIComponent;
+export const repoPath = (owner, repo, section) => `/code/${enc(owner)}/${enc(repo)}${section ? `/${section}` : ""}`;
+export const repoApi = (owner, repo, what = "") => `/api/code/r/${enc(owner)}/${enc(repo)}${what ? `/${what}` : ""}`;
+
+// Recently opened repos, for this browser only (a convenience; nothing depends on it).
+const RECENT = "kanasaka-code-recent";
+export function recentRepos() {
+  try {
+    return JSON.parse(localStorage.getItem(RECENT) || "[]").filter((r) => r && r.owner && r.repo);
+  } catch {
+    return [];
+  }
+}
+export function rememberRepo(owner, repo) {
+  try {
+    const list = [{ owner, repo, at: Date.now() }, ...recentRepos().filter((r) => !(r.owner === owner && r.repo === repo))].slice(0, 12);
+    localStorage.setItem(RECENT, JSON.stringify(list));
+  } catch {}
+}

@@ -1,10 +1,11 @@
-// /git/<repo>.git/... -- KS_D repos over git's smart HTTP, for the person's own git and for agents.
+// /git/<owner>/<repo>.git/... (and /git/<repo>.git/... for one's own) -- KS_D repos over git's smart HTTP, for people's git and for agents.
 //
 // git sends Basic auth; the password is the credential (the user name is ignored): a git token from the Repos page (ksgt_...), the KS_D app's
 // own session (its git credential helper hands it over for kanasaka.com only), or an agent's OAuth
 // access token (ksat_...) with a grant for repos, which may push only to its own agent/<id>/ branches. The repo is the caller's account's own.
 import { resolveBearer } from "../lib/oauth-mcp.js";
-import { agentIdentity, hubAvailable, hubGit, ownerIdentity, repoTierFor, resolveAppGitPassword, resolveGitToken, validRepoName } from "../lib/ksd-hub.js";
+import { agentIdentity, hubAvailable, hubGit, repoTierFor, resolveAppGitPassword, resolveGitToken, validRepoName } from "../lib/ksd-hub.js";
+import { accessFor, hubIdentity, rank, resolveOwner } from "../lib/code-owners.js";
 import { logEvent, tooManyRecentEvents } from "../lib/throttle.js";
 import { clientIp } from "../lib/security.js";
 
@@ -30,9 +31,10 @@ function password(request) {
 export async function onRequest({ request, env, params }) {
   if (!hubAvailable(env) || !env.DB) return plain("KS_D repos are not available.", 503);
   const parts = [].concat(params.path || []);
-  const m = parts.join("/").match(/^([^/]+)\.git\/(info\/refs|git-upload-pack|git-receive-pack)$/);
-  if (!m || !SERVICES.has(m[2]) || !validRepoName(m[1])) return plain("Not found.", 404);
-  const [, repo, service] = m;
+  // /git/<owner>/<repo>.git (kanasaka.com/code) or /git/<repo>.git (the caller's own repo, as before owners existed).
+  const m = parts.join("/").match(/^(?:([^/]+)\/)?([^/]+)\.git\/(info\/refs|git-upload-pack|git-receive-pack)$/);
+  if (!m || !SERVICES.has(m[3]) || !validRepoName(m[2]) || (m[1] !== undefined && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(m[1]))) return plain("Not found.", 404);
+  const [, ownerName, repo, service] = m;
   const pushing = service === "git-receive-pack" || new URL(request.url).searchParams.get("service") === "git-receive-pack";
 
   const raw = password(request);
@@ -43,13 +45,23 @@ export async function onRequest({ request, env, params }) {
   let id = null;
   const person = await resolveGitToken(env, raw);
   const app = person ? null : await resolveAppGitPassword(env, raw);
-  if (app) id = ownerIdentity(app, "write");
-  else if (person) {
-    if (pushing && person.access !== "write") return plain("This git token may only read. Make a token that may write on the Repos page.", 403);
-    id = ownerIdentity(person.user, person.access);
+  if (app || person) {
+    // A person: their own repos, or an organization's repos at the access the organization gives them.
+    const user = app || person.user;
+    if (person && pushing && person.access !== "write") return plain("This git token may only read. Make a token that may write in Code settings.", 403);
+    const owner = ownerName ? await resolveOwner(env, ownerName) : { kind: "user", userId: user.id, key: `u${user.id}`, name: "" };
+    const acc = owner ? await accessFor(env, user, owner, repo) : { level: "none" };
+    if (rank(acc.level) < rank("read")) return plain("There is no such repo, or you may not use it.", 404);
+    if (pushing && rank(acc.level) < rank("write")) return plain("You may only read this repo.", 403);
+    const full = await env.DB.prepare("SELECT id, email, account_id, display_name FROM users WHERE id = ?").bind(user.id).first();
+    // git needs no more than write: reading, and pushing branches (which the hub checks against protection and prefixes).
+    const gitLevel = person && person.access === "read" ? "read" : rank(acc.level) >= rank("write") ? "write" : "read";
+    id = hubIdentity({ ...user, ...full }, owner, { ...acc, level: gitLevel });
   } else {
     const who = await resolveBearer(new Request(request.url, { headers: { Authorization: `Bearer ${raw}` } }), env);
-    const tier = who ? repoTierFor(who.grants, repo) : null;
+    // Agents reach their person's own repos (organization repos come with the Agents section).
+    const own = !ownerName || (who && (await resolveOwner(env, ownerName))?.key === `u${who.userId}`);
+    const tier = who && own ? repoTierFor(who.grants, repo) : null;
     if (who && tier) {
       if (pushing && tier === "read") return plain("This connection may only read repos.", 403);
       id = agentIdentity(who, tier, null);

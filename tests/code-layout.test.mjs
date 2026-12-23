@@ -14,7 +14,20 @@ const on = Boolean(base && process.env.CODE_LAYOUT_EMAIL && process.env.CODE_LAY
 const repo = process.env.CODE_LAYOUT_REPO || "tester/site";
 const shots = process.env.CODE_LAYOUT_SHOTS;
 const WIDTHS = [320, 375, 430, 768, 1024, 1440, 1920];
-const PAGES = ["/code/", "/code/repos", `/code/${repo}`, `/code/${repo}/issues`, "/code/design"];
+const org = process.env.CODE_LAYOUT_ORG;
+const PAGES = [
+  "/code/",
+  "/code/repos",
+  "/code/new",
+  "/code/organizations/new",
+  "/code/settings/tokens",
+  `/code/${repo}`,
+  `/code/${repo}/settings`,
+  `/code/${repo}/issues`,
+  `/code/${repo.split("/")[0]}`,
+  ...(org ? [`/code/${org}`, `/code/organizations/${org}/members`, `/code/organizations/${org}/access`, `/code/organizations/${org}/audit`] : []),
+  "/code/design",
+];
 let browser;
 let context;
 
@@ -68,7 +81,7 @@ for (const theme of ["dark", "light"]) {
         const where = `${p} at ${width}px (${theme})`;
         assert.ok(m.overflow <= 0, `${where}: scrolls sideways by ${m.overflow}px`);
         assert.ok(m.barBelowHeader, `${where}: the Code bar is under the site header`);
-        if (m.inRepo) {
+        if (m.inRepo && !p.includes("/organizations/") && !p.includes("/settings/")) {
           if (width >= 1024) assert.ok(m.sidebar && m.sidebarWidth >= 200 && !m.bottom, `${where}: full sidebar`);
           else if (width > 560) assert.ok(m.sidebar && m.sidebarWidth < 100 && !m.bottom, `${where}: rail`);
           else assert.ok(!m.sidebar && m.bottom, `${where}: bottom bar`);
