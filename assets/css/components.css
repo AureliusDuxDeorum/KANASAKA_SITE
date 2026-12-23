@@ -1462,6 +1462,13 @@ html:has(.site-nav.open) {
   }
 }
 
+/* Code's entries are longer; below 1200px its left menu carries them. */
+@media (max-width: 1199px) {
+  .header-primary--code {
+    display: none;
+  }
+}
+
 /* ── Sign in with Google: a plain secondary button under a hairline "or" ── */
 
 .auth-divider {

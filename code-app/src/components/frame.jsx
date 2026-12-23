@@ -1,14 +1,16 @@
 /**
- * The frames every Code page sits in, under the site's own header:
- *   CodeBar     -- the platform's top navigation: //CODE, where you are (owner / repo, a switcher, the branch), and Search (the site's
- *                  console, on repos), + (repo-aware), Issues, PRs, Repos, Inbox; on phones Search, Inbox and a sheet with the rest
- *   GlobalPage  -- a global page (home, inbox, repos, new ...): a title row and the content, at the site's container width
- *   RepoFrame   -- a repo's workspace: the void sidebar (sections //01-//10), the content, an optional side column; on tablets a rail
- *                  that opens over the content, on phones a bottom bar and a slide-out menu
+ * The frames every Code page sits in, under the site's own header (which shows Code's entries on /code/ pages, shell.js):
+ *   CodeShell   -- the left menu (Code's pages, your repos, your avatar with the account menu, the Code settings gear) and the page beside it;
+ *                  below 1024 px the menu is a drawer. It also wires the header's "+ New" and "//" search to Code.
+ *   GlobalPage  -- a global page (home, inbox, repos, new ...): a title row and the content
+ *   RepoFrame   -- a repo: owner / repo with the switcher, the tab bar of its sections, the content and an optional side column; on phones a
+ *                  bottom bar for the main sections
+ * Plan: docs/plans/2026-12-23-code-redesign.md (Phase R1).
  */
 import { useEffect, useRef, useState } from "preact/hooks";
-import { allRepos, rankedRepos } from "../lib.js";
-import { Icon, IconButton, Menu, Sheet } from "./ui.jsx";
+import { createPortal } from "preact/compat";
+import { allRepos, enc, rankedRepos, recentRepos } from "../lib.js";
+import { Icon, Menu, Sheet } from "./ui.jsx";
 
 export const SECTIONS = [
   ["overview", "Overview", "overview"],
@@ -28,10 +30,10 @@ const CREATE = [
   { href: "/code/organizations/new", label: "New organization", icon: "add" },
 ];
 
-/** What + offers: inside a repo, things for that repo first. */
-function createItems(context) {
+/** What + New offers: inside a repo, things for that repo first. */
+export function createItems(context) {
   if (!context?.owner || !context?.repo) return CREATE;
-  const base = `/code/${encodeURIComponent(context.owner)}/${encodeURIComponent(context.repo)}`;
+  const base = `/code/${enc(context.owner)}/${enc(context.repo)}`;
   return [
     { href: `${base}/issues/new`, label: "New issue", icon: "issue" },
     { href: `${base}/pulls/new`, label: "New pull request", icon: "pull" },
@@ -40,76 +42,194 @@ function createItems(context) {
   ];
 }
 
-/** Search: the site's console, opened on repos (Ctrl+K and / open it anywhere). Without it, the search page. */
-function openSearch(e) {
-  if (window.KanasakaConsole?.open) {
-    e.preventDefault();
-    window.KanasakaConsole.open({ scope: "repos" });
-  }
+const GLOBAL = [
+  ["home", "/code/", "Home", "overview"],
+  ["inbox", "/code/inbox", "Inbox", "inbox"],
+  ["issues", "/code/issues", "Issues", "issue"],
+  ["pulls", "/code/pulls", "Pull requests", "pull"],
+  ["repos", "/code/repos", "Repositories", "repo"],
+  ["orgs", "/code/settings/organizations", "Organizations", "account"],
+];
+
+/** The session the site knows (avatar, initials, display name), for the account block. */
+const session = () => (window.KanasakaAuth?.getSession ? window.KanasakaAuth.getSession() : {}) || {};
+
+/**
+ * The application shell: the left menu and the page. `route` decides which menu entry is current; `context` ({ owner, repo }) the + New
+ * items. It also connects the site header's "+ New" (a menu instead of a page) and "//" search (opened on your repos), and marks the header
+ * entry of the current page.
+ */
+export function CodeShell({ me, route, context, counts = {}, children }) {
+  const [drawer, setDrawer] = useState(false);
+  const [newMenu, setNewMenu] = useState(null);
+  useEffect(() => setDrawer(false), [location.pathname]);
+  // The header (outside the app): + New opens the Create menu under it; // opens the console on repos; the current entry is marked.
+  useEffect(() => {
+    const cta = document.querySelector(".header-cta--new");
+    const onNew = (e) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey) return;
+      e.preventDefault();
+      const r = cta.getBoundingClientRect();
+      setNewMenu((m) => (m ? null : { top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) }));
+    };
+    const search = document.querySelector(".site-header .terminal-link");
+    const onSearch = (e) => {
+      if (!window.KanasakaConsole?.open) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      window.KanasakaConsole.open({ scope: "repos" });
+    };
+    cta?.addEventListener("click", onNew);
+    search?.addEventListener("click", onSearch, true);
+    return () => (cta?.removeEventListener("click", onNew), search?.removeEventListener("click", onSearch, true));
+  }, []);
+  useEffect(() => {
+    const here = location.pathname.replace(/\/+$/, "") || "/code";
+    document.querySelectorAll(".header-primary--code a").forEach((a) => {
+      const to = new URL(a.href).pathname.replace(/\/+$/, "");
+      a.toggleAttribute("aria-current", to === here || (to !== "/code" && here.startsWith(to + "/")));
+      if (a.hasAttribute("aria-current")) a.setAttribute("aria-current", "page");
+    });
+  }, [location.pathname]);
+  return (
+    <div class={`code-shell${drawer ? " is-drawer" : ""}`}>
+      <LeftMenu me={me} route={route} context={context} counts={counts} onClose={() => setDrawer(false)} />
+      {drawer ? <div class="code-scrim code-shell-scrim" onClick={() => setDrawer(false)} /> : null}
+      <div class="code-main">
+        <button type="button" class="code-iconbtn code-menu-open" aria-label="Menu" title="Menu" aria-expanded={drawer ? "true" : "false"} onClick={() => setDrawer(true)}>
+          <Icon name="menu" />
+        </button>
+        {children}
+      </div>
+      {newMenu
+        ? createPortal(
+            <div class="code-newmenu" style={{ top: `${newMenu.top}px`, right: `${newMenu.right}px` }}>
+              <Menu items={createItems(context)} onClose={() => setNewMenu(null)} />
+            </div>,
+            document.body,
+          )
+        : null}
+    </div>
+  );
 }
 
-export function CodeBar({ route, context, counts = {} }) {
-  const [open, setOpen] = useState(null);
-  const here = route.name;
-  const ref = here === "repo" && route.params.section === "code" ? new URLSearchParams(location.search).get("ref") : null;
+/** The left menu: Code's own pages, your repos, and you. */
+function LeftMenu({ me, route, context, counts, onClose }) {
+  const [repos, setRepos] = useState(null);
+  const [filter, setFilter] = useState(null);
+  const [more, setMore] = useState(false);
+  const [account, setAccount] = useState(false);
+  const field = useRef(null);
+  useEffect(() => {
+    allRepos().then(setRepos, () => setRepos([]));
+  }, []);
+  useEffect(() => {
+    if (filter !== null) field.current?.focus();
+  }, [filter !== null]);
+  const here = route.name === "home" ? "home" : route.name === "org-settings" ? "orgs" : route.name;
+  const shown = repos ? rankedRepos(repos, filter || "") : [];
+  const s = session();
+  const name = s.displayLabel || me.accountId || me.email;
+  const countOf = { inbox: counts.unread, issues: counts.issues, pulls: counts.pulls };
   return (
-    <nav class="code-bar" aria-label="Code">
-      <a class="code-bar-home" href="/code/">
-        //CODE
-      </a>
-      <div class="code-bar-context">
-        {context?.owner ? (
-          <span class="code-menu-anchor code-bar-repo">
-            <a href={`/code/${encodeURIComponent(context.owner)}`}>{context.owner}</a>
-            <span class="code-bar-sep">/</span>
-            <a href={`/code/${encodeURIComponent(context.owner)}/${encodeURIComponent(context.repo)}`}>{context.repo}</a>
-            <button type="button" class="code-bar-switch" aria-label="Switch repo" aria-haspopup="dialog" aria-expanded={open === "switch" ? "true" : "false"} onClick={() => setOpen(open === "switch" ? null : "switch")}>
-              <Icon name="down" size={16} />
-            </button>
-            {ref ? <span class="code-bar-ref code-mono">{ref}</span> : null}
-            {open === "switch" ? <RepoSwitcher onClose={() => setOpen(null)} /> : null}
-          </span>
+    <aside class="code-leftmenu" aria-label="Code">
+      <nav class="code-leftmenu-global" aria-label="Code pages">
+        {GLOBAL.map(([id, href, label, icon]) => (
+          <a key={id} href={href} aria-current={here === id ? "page" : undefined} onClick={onClose}>
+            <Icon name={icon} size={18} />
+            <span>{label}</span>
+            {countOf[id] ? <span class="code-leftmenu-count">{countOf[id]}</span> : null}
+          </a>
+        ))}
+      </nav>
+      <section class="code-leftmenu-repos" aria-label="Your repos">
+        <div class="code-leftmenu-head">
+          <h2>Your repos</h2>
+          <button type="button" class="code-iconbtn" aria-label="Find a repo" title="Find a repo" aria-pressed={filter !== null ? "true" : "false"} onClick={() => setFilter(filter === null ? "" : null)}>
+            <Icon name="search" size={16} />
+          </button>
+        </div>
+        {filter !== null ? (
+          <input ref={field} class="code-input code-leftmenu-filter" value={filter} onInput={(e) => setFilter(e.currentTarget.value)} placeholder="Find a repo" aria-label="Find a repo" onKeyDown={(e) => e.key === "Escape" && setFilter(null)} />
+        ) : null}
+        {!repos ? (
+          <p class="code-leftmenu-note">Loading</p>
+        ) : shown.length === 0 ? (
+          <p class="code-leftmenu-note">{filter ? "No repo matches" : "No repos yet"}</p>
         ) : (
-          <span>{context?.title || ""}</span>
+          <ul>
+            {shown.slice(0, more || filter ? 40 : 7).map((r) => {
+              const current = context?.owner === r.owner && context?.repo === r.repo;
+              return (
+                <li key={`${r.owner}/${r.repo}`}>
+                  <a href={`/code/${enc(r.owner)}/${enc(r.repo)}`} aria-current={current ? "page" : undefined} onClick={onClose} title={`${r.owner}/${r.repo}`}>
+                    <span class="code-leftmenu-mark" aria-hidden="true">
+                      {r.repo.slice(0, 2).toUpperCase()}
+                    </span>
+                    <span class="code-leftmenu-repo">
+                      {r.owner}/<strong>{r.repo}</strong>
+                    </span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
         )}
+        {repos && !filter && shown.length > 7 ? (
+          <button type="button" class="code-linkbtn code-leftmenu-more" onClick={() => setMore(!more)}>
+            {more ? "Show fewer" : "Show more"}
+          </button>
+        ) : null}
+      </section>
+      <div class="code-leftmenu-you">
+        <button type="button" class="code-leftmenu-account" aria-haspopup="menu" aria-expanded={account ? "true" : "false"} onClick={() => setAccount(!account)}>
+          <span class="code-avatar" aria-hidden="true">
+            {s.hasAvatar && s.avatarUrl ? <img src={s.avatarUrl} alt="" /> : s.initials || "KS"}
+          </span>
+          <span class="code-leftmenu-name">
+            <strong>{name}</strong>
+            {me.accountId ? <span>{me.accountId}</span> : null}
+          </span>
+        </button>
+        <a class="code-iconbtn" href="/code/settings" aria-label="Code settings" title="Code settings" aria-current={route.name === "settings" ? "page" : undefined} onClick={onClose}>
+          <Icon name="settings" size={18} />
+        </a>
+        {account ? <AccountMenu me={me} onClose={() => setAccount(false)} /> : null}
       </div>
-      <div class="code-bar-icons">
-        <IconButton icon="search" label="Search" href="/code/search" current={here === "search"} onClick={openSearch} />
-        <span class="code-menu-anchor code-bar-wide">
-          <IconButton icon="add" label="Create" aria-haspopup="menu" aria-expanded={open === "create" ? "true" : "false"} onClick={() => setOpen(open === "create" ? null : "create")} />
-          {open === "create" ? <Menu items={createItems(context)} onClose={() => setOpen(null)} /> : null}
-        </span>
-        <span class="code-bar-wide">
-          <IconButton icon="issue" label="Issues" href="/code/issues" count={counts.issues} current={here === "issues"} />
-        </span>
-        <span class="code-bar-wide">
-          <IconButton icon="pull" label="Pull requests" href="/code/pulls" count={counts.pulls} current={here === "pulls"} />
-        </span>
-        <span class="code-bar-wide">
-          <IconButton icon="repo" label="Repos" href="/code/repos" current={here === "repos"} />
-        </span>
-        <IconButton icon="inbox" label={counts.unread ? `Inbox, ${counts.unread} unread` : "Inbox"} href="/code/inbox" count={counts.unread} dot={counts.unread > 0} current={here === "inbox"} />
-        <span class="code-bar-more">
-          <IconButton icon="menu" label="More" aria-haspopup="menu" aria-expanded={open === "more" ? "true" : "false"} onClick={() => setOpen(open === "more" ? null : "more")} />
-          {open === "more" ? (
-            <Sheet title="Code" onClose={() => setOpen(null)}>
-              {[
-                ...createItems(context),
-                { href: "/code/issues", label: `Issues${counts.issues ? ` ${counts.issues}` : ""}`, icon: "issue" },
-                { href: "/code/pulls", label: `Pull requests${counts.pulls ? ` ${counts.pulls}` : ""}`, icon: "pull" },
-                { href: "/code/repos", label: "Repos", icon: "repo" },
-                { href: "/code/settings", label: "Code settings", icon: "settings" },
-              ].map((it) => (
-                <a href={it.href} key={it.href} onClick={() => setOpen(null)}>
-                  <Icon name={it.icon} size={18} />
-                  {it.label}
-                </a>
-              ))}
-            </Sheet>
-          ) : null}
-        </span>
+    </aside>
+  );
+}
+
+/** The account menu at the bottom of the left menu. */
+function AccountMenu({ me, onClose }) {
+  const items = [
+    ...(me.accountId ? [{ href: `/code/${enc(me.accountId)}`, label: "Your Code profile", icon: "account" }] : []),
+    { href: "/code/repos", label: "Your repositories", icon: "repo" },
+    { href: "/code/settings/organizations", label: "Your organizations", icon: "account" },
+    { href: "/code/settings", label: "Code settings", icon: "settings" },
+    { href: "/account/settings/", label: "Account Settings", icon: "external" },
+  ];
+  const signOut = () => {
+    const done = () => (location.href = "/");
+    if (window.KanasakaAuth?.logout) window.KanasakaAuth.logout().then(done, done);
+    else done();
+  };
+  return (
+    <>
+      <div class="code-scrim code-scrim--clear" onClick={onClose} />
+      <div class="code-menu code-accountmenu" role="menu" onKeyDown={(e) => e.key === "Escape" && onClose()}>
+        {items.map((it) => (
+          <a href={it.href} role="menuitem" key={it.href} onClick={onClose}>
+            <Icon name={it.icon} size={18} />
+            {it.label}
+          </a>
+        ))}
+        <button type="button" role="menuitem" onClick={signOut}>
+          <Icon name="close" size={18} />
+          Sign out
+        </button>
       </div>
-    </nav>
+    </>
   );
 }
 
@@ -133,7 +253,7 @@ function RepoSwitcher({ onClose }) {
         <p class="code-state-text">No repo matches</p>
       ) : (
         shown.map((r) => (
-          <a href={`/code/${encodeURIComponent(r.owner)}/${encodeURIComponent(r.repo)}`} key={`${r.owner}/${r.repo}`} onClick={onClose}>
+          <a href={`/code/${enc(r.owner)}/${enc(r.repo)}`} key={`${r.owner}/${r.repo}`} onClick={onClose}>
             <Icon name="repo" size={18} />
             {r.owner}/{r.repo}
           </a>
@@ -150,7 +270,7 @@ function RepoSwitcher({ onClose }) {
   return (
     <>
       <div class="code-scrim code-scrim--clear" onClick={onClose} />
-      <div class="code-menu code-switcher" role="dialog" aria-label="Switch repo" onKeyDown={(e) => e.key === "Escape" && onClose()}>
+      <div class="code-menu code-switcher" role="dialog" aria-label="Switch repo">
         {body}
       </div>
     </>
@@ -170,38 +290,48 @@ export function GlobalPage({ title, actions, children }) {
   );
 }
 
+/** A repo: owner / repo (with the switcher) and its tab bar, then the section's content. */
 export function RepoFrame({ owner, repo, section, counts = {}, side, children }) {
-  const [open, setOpen] = useState(false);
-  const base = `/code/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  const [switching, setSwitching] = useState(false);
+  const [sections, setSections] = useState(false);
+  const base = `/code/${enc(owner)}/${enc(repo)}`;
   const href = (id) => (id === "overview" ? base : `${base}/${id}`);
   const title = SECTIONS.find((s) => s[0] === section)?.[1] || "";
+  const tabs = useRef(null);
+  useEffect(() => {
+    tabs.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [section]);
   return (
-    <div class={`code-repo${open ? " is-open" : ""}`}>
-      <aside class="code-sidebar" aria-label={`${repo} sections`}>
-        <p class="code-sidebar-name">{repo}</p>
-        <p class="code-sidebar-owner">{owner}</p>
-        <ul class="code-nav">
+    <div class="code-repo">
+      <header class="code-repohead">
+        <p class="code-repohead-name">
+          <a href={`/code/${enc(owner)}`}>{owner}</a>
+          <span class="code-repohead-sep">/</span>
+          <a href={base}>
+            <strong>{repo}</strong>
+          </a>
+          <span class="code-menu-anchor">
+            <button type="button" class="code-iconbtn code-repohead-switch" aria-label="Switch repo" aria-haspopup="dialog" aria-expanded={switching ? "true" : "false"} onClick={() => setSwitching(!switching)}>
+              <Icon name="down" size={16} />
+            </button>
+            {switching ? <RepoSwitcher onClose={() => setSwitching(false)} /> : null}
+          </span>
+          <span class="badge">Private</span>
+        </p>
+        <nav class="code-tabs" aria-label={`${repo} sections`} ref={tabs}>
           {SECTIONS.map(([id, label, icon]) => (
-            <li key={id}>
-              <a href={href(id)} aria-current={id === section ? "page" : undefined} title={label} aria-label={label} onClick={() => setOpen(false)}>
-                <span class="code-nav-icon">
-                  <Icon name={icon} size={20} />
-                </span>
-                <span class="code-nav-label">{label}</span>
-                {counts[id] ? <span class="code-nav-count">{counts[id]}</span> : null}
-              </a>
-            </li>
+            <a key={id} href={href(id)} aria-current={id === section ? "page" : undefined}>
+              <Icon name={icon} size={16} />
+              <span>{label}</span>
+              {counts[id] ? <span class="code-tabs-count">{counts[id]}</span> : null}
+            </a>
           ))}
-        </ul>
-      </aside>
-      {open ? <div class="code-scrim" onClick={() => setOpen(false)} /> : null}
+        </nav>
+      </header>
       <section class={`code-workspace${side ? " code-workspace--side" : ""}`} aria-label={title}>
         <div class="code-page" key={location.pathname}>
           <header class="code-head">
             <h1>{title}</h1>
-            <button type="button" class="code-iconbtn code-rail-open" aria-label="Sections" title="Sections" onClick={() => setOpen(true)}>
-              <Icon name="list" />
-            </button>
           </header>
           {children}
         </div>
@@ -219,11 +349,21 @@ export function RepoFrame({ owner, repo, section, counts = {}, side, children })
             {label}
           </a>
         ))}
-        <button type="button" onClick={() => setOpen(true)} aria-label="All sections">
+        <button type="button" onClick={() => setSections(true)} aria-label="All sections">
           <Icon name="menu" size={20} />
           More
         </button>
       </nav>
+      {sections ? (
+        <Sheet title={repo} onClose={() => setSections(false)}>
+          {SECTIONS.map(([id, label, icon]) => (
+            <a href={href(id)} key={id} aria-current={id === section ? "page" : undefined} onClick={() => setSections(false)}>
+              <Icon name={icon} size={18} />
+              {label}
+            </a>
+          ))}
+        </Sheet>
+      ) : null}
     </div>
   );
 }

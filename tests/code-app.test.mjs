@@ -72,9 +72,20 @@ test("code: the app's source is never published, and its pages are not in the si
 test("code: the site links to it from the nav, the header bar and the menu's quick links", () => {
   const shell = fs.readFileSync(path.join(ROOT, "assets/js/shell.js"), "utf8");
   assert.match(shell, /\{ label: "Code", href: "\/code\/" \}/);
-  assert.match(shell, /class="header-primary"[^']*<a href="\/code\/">Code<\/a>/);
+  // The header: the site's entries everywhere but Code, where Code's own take their place (and + New stands for Download).
+  globalThis.window = globalThis.window || {};
+  new Function("window", shell)(globalThis.window);
+  const site = globalThis.window.KanasakaShell.renderHeader({ path: "/products/" });
+  const code = globalThis.window.KanasakaShell.renderHeader({ path: "/code/acme/site" });
+  assert.match(site, /<a class="hdr-site-2" href="\/code\/">Code<\/a>/);
+  assert.match(site, /href="\/downloads\/">Download</);
+  for (const label of ["Home", "Inbox", "Issues", "Pull requests", "Repositories"]) assert.ok(code.includes(`>${label}</a>`), label);
+  assert.match(code, /header-cta--new[^>]*href="\/code\/new"/);
+  const bar = code.slice(code.indexOf('class="header-actions"'));
+  assert.ok(!bar.includes(">Download<") && !bar.includes(">Products<"));
   const page = fs.readFileSync(path.join(ROOT, "code/index.html"), "utf8");
   assert.match(page, /<meta name="robots" content="noindex">/);
+  assert.match(page, /class="site-header site-header--code/);
   assert.match(page, /\/assets\/css\/code\.css\?v=[a-f0-9]{8}/);
   assert.match(page, /<script type="module" src="\/assets\/code\/app\.js\?v=[a-f0-9]{8}"><\/script>/);
 });
@@ -123,7 +134,7 @@ test("code: every animation and transition in code.css is gated by the motion se
     if (/@keyframes|^\s*(from|to|\d+%)/.test(selector)) continue;
     if (/(^|[;\s])animation(-name)?\s*:/.test(body) && !/animation(-name)?\s*:\s*none/.test(body)) assert.ok(/data-motion/.test(selector), "ungated animation: " + selector.trim().slice(0, 90));
   }
-  for (const part of [".button", ".code-iconbtn", ".code-linkbtn", ".code-toggle button", ".code-nav a", ".code-menu", ".code-sheet", ".code-dialog", ".code-toast", ".code-mdbox", ".code-thread-box", ".code-row", ".code-check input", ".code-card", ".code-page", ".code-scrim", ".code-input", ".code-textarea", ".code-select", ".code-bottom a", ".code-inbox-filter", ".code-subnav a", ".code-diff-numbtn"])
+  for (const part of [".button", ".code-iconbtn", ".code-linkbtn", ".code-toggle button", ".code-leftmenu a", ".code-tabs a", ".code-menu", ".code-sheet", ".code-dialog", ".code-toast", ".code-mdbox", ".code-thread-box", ".code-row", ".code-check input", ".code-card", ".code-page", ".code-scrim", ".code-input", ".code-textarea", ".code-select", ".code-bottom a", ".code-inbox-filter", ".code-subnav a", ".code-diff-numbtn"])
     assert.ok(motion.includes(part), `${part} is animated`);
 });
 

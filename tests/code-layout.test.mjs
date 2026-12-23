@@ -1,5 +1,5 @@
 // The Code app's layouts in a real browser at every width the plan names (320, 375, 430, 768, 1024, 1440, 1920), in the light and dark
-// themes with motion off: no sideways scrolling, the right navigation for each size (sidebar, rail, bottom bar), touch-sized controls on phones, and the
+// themes with motion off: no sideways scrolling, the right navigation for each size (left menu or drawer, tab bar, bottom bar), touch-sized controls on phones, and the
 // Code bar under the site header. Needs a running site with a signed-in test account, so it runs only when asked:
 //   CODE_LAYOUT_URL=http://127.0.0.1:8788 CODE_LAYOUT_EMAIL=... CODE_LAYOUT_PASSWORD=... CODE_LAYOUT_REPO=tester/site \
 //   node --test tests/code-layout.test.mjs
@@ -93,7 +93,7 @@ for (const theme of ["dark", "light"]) {
         await page.goto(`${base}${p}`, { waitUntil: "load" });
         await page.waitForLoadState("networkidle", { timeout: 4000 }).catch(() => undefined);
         assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.dataset.motion]), [theme, "off"]);
-        await page.waitForSelector(".code-bar");
+        await page.waitForSelector(".code-shell");
         await page.waitForFunction(() => !document.querySelector("[aria-busy='true']"), null, { timeout: 15_000 }).catch(() => undefined);
         const m = await page.evaluate(() => {
           const vis = (sel) => {
@@ -111,13 +111,22 @@ for (const theme of ["dark", "light"]) {
           const side = document.querySelector(".code-side");
           const main = document.querySelector(".code-workspace > div");
           const header = document.querySelector(".site-header");
-          const bar = document.querySelector(".code-bar").getBoundingClientRect();
+          const bar = document.querySelector(".code-shell").getBoundingClientRect();
           return {
             overflow: document.documentElement.scrollWidth - window.innerWidth,
-            sidebar: vis(".code-sidebar"),
-            sidebarWidth: document.querySelector(".code-sidebar")?.getBoundingClientRect().width || 0,
+            sidebar: vis(".code-leftmenu") && document.querySelector(".code-leftmenu").getBoundingClientRect().left >= 0,
+            sidebarWidth: document.querySelector(".code-leftmenu")?.getBoundingClientRect().width || 0,
+            tabs: vis(".code-tabs"),
             bottom: vis(".code-bottom"),
             inRepo: Boolean(document.querySelector(".code-repo")),
+            // A section's sub-menu: beside the content from 1024 px, above it below that.
+            submenu: (() => {
+              const n = document.querySelector(".code-submenu");
+              const w = document.querySelector(".code-sectionframe > .code-workspace");
+              if (!n || !w) return null;
+              const [a, b] = [n.getBoundingClientRect(), w.getBoundingClientRect()];
+              return a.width > 0 && a.height > 0 ? (a.right <= b.left + 1 ? "beside" : a.bottom <= b.top + 1 ? "above" : "overlap") : "hidden";
+            })(),
             small,
             barBelowHeader: header ? bar.top >= Math.round(header.getBoundingClientRect().bottom) - 1 : true,
             // Nothing sticks out of the page (tables and code scroll inside their own box instead).
@@ -155,11 +164,14 @@ for (const theme of ["dark", "light"]) {
         const where = `${p} at ${width}px (${theme})`;
         assert.ok(m.overflow <= 0, `${where}: scrolls sideways by ${m.overflow}px`);
         assert.ok(m.barBelowHeader, `${where}: the Code bar is under the site header`);
-        if (m.inRepo && !p.includes("/organizations/") && !p.includes("/settings/")) {
-          if (width >= 1024) assert.ok(m.sidebar && m.sidebarWidth >= 200 && !m.bottom, `${where}: full sidebar`);
-          else if (width > 560) assert.ok(m.sidebar && m.sidebarWidth < 100 && !m.bottom, `${where}: rail`);
-          else assert.ok(!m.sidebar && m.bottom, `${where}: bottom bar`);
+        // The left menu stands beside every page from 1024 px and is a drawer below; a repo shows its tab bar, and on phones the bottom bar.
+        if (width >= 1024) assert.ok(m.sidebar && m.sidebarWidth >= 200, `${where}: left menu`);
+        else assert.ok(!m.sidebar, `${where}: the left menu is a closed drawer`);
+        if (m.inRepo) {
+          assert.ok(m.tabs, `${where}: tab bar`);
+          assert.equal(m.bottom, width <= 560, `${where}: bottom bar only on phones`);
         }
+        if (m.submenu !== null) assert.equal(m.submenu, width >= 1024 ? "beside" : "above", `${where}: section sub-menu`);
         if (width <= 560) assert.equal(m.small, 0, `${where}: ${m.small} controls smaller than 44px`);
         assert.ok(!m.poking, `${where}: something sticks out past the right edge`);
         assert.deepEqual(m.overlaps, [], `${where}: controls overlap`);

@@ -232,6 +232,99 @@ html:not([data-motion="full"])::view-transition-new(root) {
   animation: none;
 }
 
+/* ── The header between the site and Code: its entries are swapped (shell.js renderHeader), each with its own view-transition-name. Two
+   site pages (or two Code pages) share the names, so nothing moves; going site -> Code (or back) leaves the old set unmatched, which rises
+   out in a stagger while the new set drops in after it. ── */
+
+.hdr-site-1 { view-transition-name: hdr-site-1; }
+.hdr-site-2 { view-transition-name: hdr-site-2; }
+.hdr-site-3 { view-transition-name: hdr-site-3; }
+.hdr-site-4 { view-transition-name: hdr-site-4; }
+.hdr-site-5 { view-transition-name: hdr-site-5; }
+.hdr-site-6 { view-transition-name: hdr-site-6; }
+.hdr-code-1 { view-transition-name: hdr-code-1; }
+.hdr-code-2 { view-transition-name: hdr-code-2; }
+.hdr-code-3 { view-transition-name: hdr-code-3; }
+.hdr-code-4 { view-transition-name: hdr-code-4; }
+.hdr-code-5 { view-transition-name: hdr-code-5; }
+.hdr-code-6 { view-transition-name: hdr-code-6; }
+
+html[data-motion="full"]::view-transition-old(*):only-child {
+  animation: hdr-out 220ms var(--ease) both;
+}
+html[data-motion="full"]::view-transition-new(*):only-child {
+  animation: hdr-in 320ms var(--ease) both;
+}
+html[data-motion="full"]::view-transition-old(hdr-site-2):only-child,
+html[data-motion="full"]::view-transition-old(hdr-code-2):only-child {
+  animation-delay: 30ms;
+}
+html[data-motion="full"]::view-transition-old(hdr-site-3):only-child,
+html[data-motion="full"]::view-transition-old(hdr-code-3):only-child {
+  animation-delay: 60ms;
+}
+html[data-motion="full"]::view-transition-old(hdr-site-4):only-child,
+html[data-motion="full"]::view-transition-old(hdr-code-4):only-child {
+  animation-delay: 90ms;
+}
+html[data-motion="full"]::view-transition-old(hdr-site-5):only-child,
+html[data-motion="full"]::view-transition-old(hdr-code-5):only-child {
+  animation-delay: 120ms;
+}
+html[data-motion="full"]::view-transition-old(hdr-site-6):only-child,
+html[data-motion="full"]::view-transition-old(hdr-code-6):only-child {
+  animation-delay: 150ms;
+}
+html[data-motion="full"]::view-transition-new(hdr-site-1):only-child,
+html[data-motion="full"]::view-transition-new(hdr-code-1):only-child {
+  animation-delay: 160ms;
+}
+html[data-motion="full"]::view-transition-new(hdr-site-2):only-child,
+html[data-motion="full"]::view-transition-new(hdr-code-2):only-child {
+  animation-delay: 200ms;
+}
+html[data-motion="full"]::view-transition-new(hdr-site-3):only-child,
+html[data-motion="full"]::view-transition-new(hdr-code-3):only-child {
+  animation-delay: 240ms;
+}
+html[data-motion="full"]::view-transition-new(hdr-site-4):only-child,
+html[data-motion="full"]::view-transition-new(hdr-code-4):only-child {
+  animation-delay: 280ms;
+}
+html[data-motion="full"]::view-transition-new(hdr-site-5):only-child,
+html[data-motion="full"]::view-transition-new(hdr-code-5):only-child {
+  animation-delay: 320ms;
+}
+html[data-motion="full"]::view-transition-new(hdr-site-6):only-child,
+html[data-motion="full"]::view-transition-new(hdr-code-6):only-child {
+  animation-delay: 360ms;
+}
+html[data-motion="reduced"]::view-transition-old(*):only-child,
+html[data-motion="reduced"]::view-transition-new(*):only-child {
+  animation: ks-fade 200ms var(--ease) both;
+}
+html[data-motion="reduced"]::view-transition-old(*):only-child {
+  animation-direction: reverse;
+}
+html[data-motion="off"]::view-transition-group(*),
+html[data-motion="off"]::view-transition-old(*),
+html[data-motion="off"]::view-transition-new(*) {
+  animation: none;
+}
+
+@keyframes hdr-out {
+  to {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+@keyframes hdr-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
 /* ── Touch parity: no hover on tablets and phones, so a press does the same job ── */
 
 html[data-motion="full"][data-fx="1"] .card:active::before,

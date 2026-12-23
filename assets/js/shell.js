@@ -224,11 +224,45 @@
   // The sign-in controls are the one part that depends on who is looking, so
   // the markup is the signed-out state and main.js swaps `.header-auth` once
   // the session is known (the header carries `is-auth-pending` until then).
+  // Code (kanasaka.com/code) keeps this header but with its own entries: Home, Inbox, Issues, Pull requests, Repositories and "+ New" in
+  // place of Products ... Download. Each entry carries a numbered class (hdr-site-N / hdr-code-N) that motion.css turns into a
+  // view-transition-name, so going between the site and Code animates the old set out and the new one in (and two site pages, or two
+  // Code pages, share their names and do not animate at all).
+  var SITE_ENTRIES = [
+    ["/products/", "Products"],
+    ["/code/", "Code"],
+    ["/legal/security/", "Security"],
+    ["/support/", "Support"],
+    ["/company/", "Company"],
+  ];
+  var CODE_ENTRIES = [
+    ["/code/", "Home"],
+    ["/code/inbox", "Inbox"],
+    ["/code/issues", "Issues"],
+    ["/code/pulls", "Pull requests"],
+    ["/code/repos", "Repositories"],
+  ];
+
+  function renderPrimary(code) {
+    var entries = code ? CODE_ENTRIES : SITE_ENTRIES;
+    var cls = code ? "hdr-code-" : "hdr-site-";
+    return (
+      '<nav class="header-primary' + (code ? " header-primary--code" : "") + '" aria-label="' + (code ? "Code" : "Primary") + '">' +
+      entries
+        .map(function (e, i) {
+          return '<a class="' + cls + (i + 1) + '" href="' + e[0] + '">' + esc(e[1]) + "</a>";
+        })
+        .join("") +
+      "</nav>"
+    );
+  }
+
   function renderHeader(options) {
     var opts = options || {};
     var pending = opts.authPending !== false;
+    var code = /^\/code(\/|$)/.test(opts.path || "");
     return (
-      '<header id="site-header" class="site-header' + (pending ? " is-auth-pending" : "") + '">' +
+      '<header id="site-header" class="site-header' + (code ? " site-header--code" : "") + (pending ? " is-auth-pending" : "") + '">' +
       '<div class="site-header-inner">' +
       '<a class="site-logo" href="/">' +
       '<svg class="site-logo-ks" viewBox="0 0 1523.6 761.85" aria-hidden="true" focusable="false">' +
@@ -236,10 +270,12 @@
       '<span class="site-logo-text">KANASAKA</span></a>' +
       renderNav(opts.path) +
       '<div class="header-actions">' +
-      '<nav class="header-primary" aria-label="Primary"><a href="/products/">Products</a><a href="/code/">Code</a><a href="/legal/security/">Security</a><a href="/support/">Support</a><a href="/company/">Company</a></nav>' +
+      renderPrimary(code) +
       '<button type="button" class="terminal-link" aria-label="Search the site (opens the KS_Site terminal)" title="Search (Ctrl+K)">' +
       '<span class="terminal-link-mark" aria-hidden="true">//</span><span class="terminal-link-label">Search</span></button>' +
-      '<a class="header-cta" href="/downloads/">Download</a>' +
+      (code
+        ? '<a class="header-cta header-cta--new hdr-code-6" href="/code/new" aria-haspopup="menu"><span aria-hidden="true">+</span> New</a>'
+        : '<a class="header-cta hdr-site-6" href="/downloads/">Download</a>') +
       '<div class="header-auth">' +
       '<a class="auth-link" href="/login/">Log In</a>' +
       '<a class="auth-link secondary" href="/register/">Register</a></div>' +

@@ -27,38 +27,31 @@ export function NeedsAccountId() {
 }
 
 /**
- * A workspace with the void sidebar, for an organization's settings (and anything else with numbered sections). The repo workspace is the
- * same shape (RepoFrame), with the repo's own sections.
+ * A section with its own sub-menu (Code settings, an organization's settings): the sub-menu stands beside the content from 1024 px and is a
+ * scrolling row above it below that.
  */
 export function SectionFrame({ title, subtitle, sections, current, base, side, children }) {
-  const [open, setOpen] = useState(false);
   const heading = sections.find((s) => s[0] === current)?.[1] || "";
   return (
-    <div class={`code-repo${open ? " is-open" : ""}`}>
-      <aside class="code-sidebar" aria-label={`${title} sections`}>
-        <p class="code-sidebar-name">{title}</p>
-        <p class="code-sidebar-owner">{subtitle}</p>
-        <ul class="code-nav">
+    <div class="code-sectionframe">
+      <nav class="code-submenu" aria-label={`${title} sections`}>
+        <p class="code-submenu-title">{title}</p>
+        {subtitle ? <p class="code-submenu-sub">{subtitle}</p> : null}
+        <ul>
           {sections.map(([id, label, icon]) => (
             <li key={id}>
-              <a href={`${base}/${id}`} aria-current={id === current ? "page" : undefined} title={label} aria-label={label} onClick={() => setOpen(false)}>
-                <span class="code-nav-icon">
-                  <Icon name={icon} size={20} />
-                </span>
-                <span class="code-nav-label">{label}</span>
+              <a href={`${base}/${id}`} aria-current={id === current ? "page" : undefined}>
+                <Icon name={icon} size={16} />
+                <span>{label}</span>
               </a>
             </li>
           ))}
         </ul>
-      </aside>
-      {open ? <div class="code-scrim" onClick={() => setOpen(false)} /> : null}
+      </nav>
       <section class={`code-workspace${side ? " code-workspace--side" : ""}`} aria-label={heading}>
         <div>
           <header class="code-head">
             <h1>{heading}</h1>
-            <button type="button" class="code-iconbtn code-rail-open code-rail-open--always" aria-label="Sections" title="Sections" onClick={() => setOpen(true)}>
-              <Icon name="list" />
-            </button>
           </header>
           {children}
         </div>

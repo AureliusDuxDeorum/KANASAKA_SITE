@@ -3,7 +3,7 @@ import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { account } from "./lib.js";
 import { installLinkHandler, match, navigate, useLocation } from "./router.js";
-import { CodeBar } from "./components/frame.jsx";
+import { CodeShell } from "./components/frame.jsx";
 import { ErrorState, Loading, NotFound, Toasts } from "./components/ui.jsx";
 import { GlobalPage } from "./components/frame.jsx";
 import { Home } from "./pages/home.jsx";
@@ -54,14 +54,19 @@ function App() {
 
   return (
     <>
-      <CodeBar route={route} context={context} counts={counts} />
-      {page}
+      {me ? (
+        <CodeShell me={me} route={route} context={context} counts={counts}>
+          {page}
+        </CodeShell>
+      ) : (
+        page
+      )}
       <Toasts />
     </>
   );
 }
 
-/** Where the site's sticky header ends (it slides away on phones): the Code bar and the repo sidebar stick just below it. */
+/** Where the site's sticky header ends (it slides away on phones): the left menu and the repo tabs stick just below it. */
 function followSiteHeader() {
   const header = document.querySelector(".site-header, #site-header");
   if (!header) return;
