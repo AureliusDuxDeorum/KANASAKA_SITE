@@ -214,14 +214,26 @@ const EVENTS = {
   renamed: (d) => `changed the title: ${d}`,
   closed: (d) => (d ? `closed this ${d}` : "closed this"),
   reopened: () => "reopened this",
-  merged: (d) => `merged this${d ? ` ${d}` : ""}`,
+  merged: (d, t) => `merged this${t.body && t.body !== "push" ? ` (${t.body})` : ""}${d ? ` as ${d.slice(0, 7)}` : ""}`,
+  pushed: (d) => `pushed ${d.slice(0, 7)}`,
+  base_changed: (d) => `changed the base: ${d}`,
+  ready: () => "marked this ready for review",
+  draft: () => "marked this as a draft",
 };
+const REVIEW_WORDS = { approved: "approved these changes", changes: "requested changes", comment: "reviewed" };
 
 export function Timeline({ issue, me, onEdit, onRemove }) {
   return (
     <ol class="code-timeline" aria-label="Timeline">
       {issue.timeline.map((t) =>
-        t.kind === "comment" ? (
+        t.kind === "review" ? (
+          <li key={t.id} class={`code-comment code-review code-review--${t.detail}`}>
+            <p class="code-comment-head">
+              <strong>{t.author.name}</strong> {REVIEW_WORDS[t.detail] || "reviewed"} <span class="code-mono">{ago(t.at)}</span>
+            </p>
+            {t.body.trim() ? <Markdown source={t.body} class="prose code-comment-body" /> : null}
+          </li>
+        ) : t.kind === "comment" ? (
           <li key={t.id} class="code-comment">
             <p class="code-comment-head">
               <strong>{t.author.name}</strong> <span class="code-mono">{ago(t.at)}{t.edited_at ? " · edited" : ""}</span>
@@ -240,7 +252,7 @@ export function Timeline({ issue, me, onEdit, onRemove }) {
           </li>
         ) : (
           <li key={t.id} class="code-event code-mono">
-            {t.author.name} {(EVENTS[t.kind] || ((d) => `${t.kind} ${d}`))(t.detail)} · {ago(t.at)}
+            {t.author.name} {(EVENTS[t.kind] || ((d) => `${t.kind} ${d}`))(t.detail, t)} · {ago(t.at)}
           </li>
         ),
       )}
@@ -347,7 +359,7 @@ function IssueView({ owner, repo, info, base, number, me }) {
   );
 }
 
-function IssueSide({ owner, repo, issue, manage, onChange }) {
+export function IssueSide({ owner, repo, issue, manage, onChange }) {
   const people = useData(() => api(repoApi(owner, repo, "people")), `${owner}/${repo}:people`);
   const labels = useData(() => api(repoApi(owner, repo, "labels")), `${owner}/${repo}:labels`);
   const [newLabel, setNewLabel] = useState("");

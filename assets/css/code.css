@@ -1187,3 +1187,62 @@ a.code-row:hover .code-status {
     height: 44px;
   }
 }
+
+/* Pull requests: line comments in the diff (the thread sits on the page surface, the lines stay black), the merge box, reviews. */
+.code-diff-numbtn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.code-diff-numbtn:hover,
+.code-diff-numbtn:focus-visible {
+  color: var(--code-black-text);
+  text-decoration: underline;
+}
+.code-diff-thread > td {
+  padding: var(--space-3);
+  background: var(--color-base);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  white-space: normal;
+}
+.code-thread .code-comment {
+  margin-left: 0;
+}
+.code-thread-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.code-mergebox {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: var(--space-6) 0 0;
+}
+.code-mergebox .code-state-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.code-review--approved {
+  border-left: 3px solid var(--color-ok);
+}
+.code-review--changes {
+  border-left: 3px solid var(--color-danger, var(--color-text));
+}
+.code-plain {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.code-subnav a[aria-current="page"] {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}

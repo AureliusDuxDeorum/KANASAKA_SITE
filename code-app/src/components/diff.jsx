@@ -1,6 +1,8 @@
 /**
  * Diffs (commits, compares, pull requests): one block per file with its status and +/− counts, collapsible; lines in black, unified on
  * phones and tablets, side by side from 1280 px. Binary and too-large files say so instead of showing lines.
+ * Pull requests pass `lines`: { below(path, side, line) → what to show under that line (its comment thread), onAdd(path, side, line) } and each
+ * line number becomes a button that starts a comment there.
  */
 import { useEffect, useState } from "preact/hooks";
 import { Icon } from "./ui.jsx";
@@ -16,7 +18,7 @@ export function DiffSummary({ diff }) {
   );
 }
 
-export function Diff({ diff }) {
+export function Diff({ diff, lines = null }) {
   const [split, setSplit] = useState(wide());
   useEffect(() => {
     const m = typeof matchMedia === "function" ? matchMedia("(min-width: 1280px)") : null;
@@ -29,13 +31,13 @@ export function Diff({ diff }) {
     <div class="code-diff">
       <DiffSummary diff={diff} />
       {diff.files.map((f) => (
-        <FileDiff key={f.path} file={f} split={split} />
+        <FileDiff key={f.path} file={f} split={split} lines={lines} />
       ))}
     </div>
   );
 }
 
-function FileDiff({ file, split }) {
+function FileDiff({ file, split, lines }) {
   const [open, setOpen] = useState(true);
   const word = { added: "added", deleted: "deleted", modified: "", mode: "mode changed" }[file.status] || "";
   return (
@@ -58,16 +60,37 @@ function FileDiff({ file, split }) {
         ) : !file.hunks?.length ? (
           <p class="code-diff-note">No line changes</p>
         ) : split ? (
-          <SplitLines hunks={file.hunks} />
+          <SplitLines hunks={file.hunks} path={file.path} lines={lines} />
         ) : (
-          <UnifiedLines hunks={file.hunks} />
+          <UnifiedLines hunks={file.hunks} path={file.path} lines={lines} />
         )
       ) : null}
     </section>
   );
 }
 
-function UnifiedLines({ hunks }) {
+/** A line number; in a pull request it is also the button that starts a comment on that line. */
+function Num({ value, side, path, lines }) {
+  if (!lines || value === "" || value === undefined) return <td class="code-diff-num">{value}</td>;
+  return (
+    <td class="code-diff-num">
+      <button type="button" class="code-diff-numbtn" onClick={() => lines.onAdd(path, side, value)} aria-label={`Comment on line ${value}`}>
+        {value}
+      </button>
+    </td>
+  );
+}
+
+const below = (lines, path, side, line, cols, key) => {
+  const b = lines && line !== "" ? lines.below(path, side, line) : null;
+  return b ? (
+    <tr class="code-diff-thread" key={key}>
+      <td colSpan={cols}>{b}</td>
+    </tr>
+  ) : null;
+};
+
+function UnifiedLines({ hunks, path, lines }) {
   const rows = [];
   for (const h of hunks) {
     rows.push(
@@ -80,8 +103,8 @@ function UnifiedLines({ hunks }) {
     h.lines.forEach(([op, text], i) => {
       rows.push(
         <tr class={op === "+" ? "code-diff-add" : op === "-" ? "code-diff-del" : ""} key={`${h.oldStart}-${i}`}>
-          <td class="code-diff-num">{op === "+" ? "" : o}</td>
-          <td class="code-diff-num">{op === "-" ? "" : n}</td>
+          <Num value={op === "+" ? "" : o} side="old" path={path} lines={op === "-" ? lines : null} />
+          <Num value={op === "-" ? "" : n} side="new" path={path} lines={lines} />
           <td class="code-diff-text">
             <span class="code-diff-op" aria-hidden="true">
               {op === "=" ? " " : op === "+" ? "+" : "−"}
@@ -90,6 +113,7 @@ function UnifiedLines({ hunks }) {
           </td>
         </tr>,
       );
+      rows.push(op === "-" ? below(lines, path, "old", o, 3, `t${h.oldStart}-${i}`) : below(lines, path, "new", n, 3, `t${h.oldStart}-${i}`));
       if (op !== "+") o++;
       if (op !== "-") n++;
     });
@@ -103,7 +127,7 @@ function UnifiedLines({ hunks }) {
   );
 }
 
-function SplitLines({ hunks }) {
+function SplitLines({ hunks, path, lines }) {
   const rows = [];
   for (const h of hunks) {
     rows.push(
@@ -118,12 +142,15 @@ function SplitLines({ hunks }) {
       if (h.lines[i][0] === "=") {
         rows.push(
           <tr key={`${h.oldStart}-${i}`}>
-            <td class="code-diff-num">{o++}</td>
+            <td class="code-diff-num">{o}</td>
             <td class="code-diff-text">{h.lines[i][1]}</td>
-            <td class="code-diff-num">{n++}</td>
+            <Num value={n} side="new" path={path} lines={lines} />
             <td class="code-diff-text">{h.lines[i][1]}</td>
           </tr>,
         );
+        rows.push(below(lines, path, "new", n, 4, `t${h.oldStart}-${i}`));
+        o++;
+        n++;
         i++;
         continue;
       }
@@ -132,14 +159,18 @@ function SplitLines({ hunks }) {
       while (i < h.lines.length && h.lines[i][0] === "-") del.push(h.lines[i++][1]);
       while (i < h.lines.length && h.lines[i][0] === "+") add.push(h.lines[i++][1]);
       for (let k = 0; k < Math.max(del.length, add.length); k++) {
+        const [ol, nl] = [k < del.length ? o : "", k < add.length ? n : ""];
         rows.push(
           <tr key={`${h.oldStart}-${i}-${k}`}>
-            <td class="code-diff-num">{k < del.length ? o++ : ""}</td>
+            <Num value={ol} side="old" path={path} lines={lines} />
             <td class={`code-diff-text${k < del.length ? " code-diff-del" : " code-diff-empty"}`}>{k < del.length ? del[k] : ""}</td>
-            <td class="code-diff-num">{k < add.length ? n++ : ""}</td>
+            <Num value={nl} side="new" path={path} lines={lines} />
             <td class={`code-diff-text${k < add.length ? " code-diff-add" : " code-diff-empty"}`}>{k < add.length ? add[k] : ""}</td>
           </tr>,
         );
+        rows.push(below(lines, path, "old", ol, 4, `to${h.oldStart}-${i}-${k}`), below(lines, path, "new", nl, 4, `tn${h.oldStart}-${i}-${k}`));
+        if (k < del.length) o++;
+        if (k < add.length) n++;
       }
     }
   }

@@ -233,3 +233,24 @@ test("code: issues: readers may open and comment, assignees must be people of th
   assert.equal((await w.max("POST", "r/studio/site/issues/1", { assignees: [{ id: `u${w.people.lena.id}`, name: "spoofed" }] })).status, 200);
   assert.equal(w.hub.last().body.assignees[0].name, "Lena", "the name comes from the site, not the caller");
 });
+
+test("code: pull requests: readers open, review and comment; merging needs maintain", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "repos", { owner: "studio", name: "site" });
+  await w.max("POST", "orgs/studio/invites", { accountId: "lena" });
+  await w.lena("POST", "invites/studio/accept");
+  await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "write" });
+  assert.equal((await w.lena("POST", "r/studio/site/pulls", { title: "Work", base: "main", head: "work" })).status, 200);
+  assert.deepEqual([w.hub.last().path, w.hub.last().headers["x-ksd-access"]], ["/repos/site/pulls", "write"]);
+  for (const sub of ["comments", "reviews", "lines", "lines/4"]) {
+    assert.equal((await w.lena("POST", `r/studio/site/pulls/1/${sub}`, { body: "x" })).status, 200, sub);
+    assert.equal(w.hub.last().path, `/repos/site/pulls/1/${sub}`);
+  }
+  assert.equal((await w.lena("POST", "r/studio/site/pulls/1/merge", { method: "squash" })).status, 403);
+  assert.equal((await w.lena("POST", "r/studio/site/pulls/1/other")).status, 404);
+  assert.equal((await w.lena("POST", "r/studio/site/issues/1/reviews")).status, 404, "reviews are for pulls");
+  await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "maintain" });
+  assert.equal((await w.lena("POST", "r/studio/site/pulls/1/merge", { method: "squash" })).status, 200);
+  assert.deepEqual([w.hub.last().path, w.hub.last().headers["x-ksd-access"]], ["/repos/site/pulls/1/merge", "admin"]);
+});

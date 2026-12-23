@@ -8,6 +8,7 @@ import { Markdown } from "../markdown.jsx";
 import { Field, SaveRow, useData } from "./common.jsx";
 import { CodeSection } from "./code.jsx";
 import { IssuesSection } from "./issues.jsx";
+import { PullsSection } from "./pulls.jsx";
 
 export function Repo({ me, params, refreshMe }) {
   const { owner, repo, section } = params;
@@ -27,6 +28,7 @@ export function Repo({ me, params, refreshMe }) {
   if (section === "overview") return <Overview owner={owner} repo={repo} info={info.data} />;
   if (section === "code") return <CodeSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} />;
   if (section === "issues") return <IssuesSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} me={me} />;
+  if (section === "pulls") return <PullsSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} me={me} />;
   if (section === "settings") return <Settings me={me} owner={owner} repo={repo} info={info.data} reload={info.reload} refreshMe={refreshMe} />;
   return (
     <RepoFrame owner={owner} repo={repo} section={section}>

@@ -123,7 +123,7 @@ export async function onRequest({ request, env, params }) {
     if (!owner) return nope();
     const acc = await accessFor(env, me, owner, repo);
     if (rank(acc.level) < rank("read")) return nope();
-    if (what === "issues" || what === "labels" || what === "people") return issuesRoute(env, me, owner, repo, acc, method, what, more, url, body);
+    if (what === "issues" || what === "labels" || what === "people" || what === "pulls") return issuesRoute(env, me, owner, repo, acc, method, what, more, url, body);
     if (more.length) return nope();
     const need = what === "" && method === "DELETE" ? "admin" : needed(method, what);
     if (rank(acc.level) < rank(need)) return forbidden(need === "read" ? undefined : `This needs ${need} access to ${owner.name}/${repo}.`);
@@ -250,7 +250,7 @@ async function peopleFor(env, owner, repo) {
   return people;
 }
 
-/** Issues, labels and people. Anyone who may read opens issues and comments; the hub decides what else needs write. */
+/** Issues, pull requests, labels and people. Anyone who may read opens issues and pulls and comments; merging needs maintain; the hub decides what else needs write. */
 async function issuesRoute(env, me, owner, repo, acc, method, what, more, url, body) {
   const id = hubIdentity(me, owner, acc);
   if (what === "people") return method === "GET" && !more.length ? jsonResponse({ people: await peopleFor(env, owner, repo) }) : nope();
@@ -259,8 +259,10 @@ async function issuesRoute(env, me, owner, repo, acc, method, what, more, url, b
     if (method !== "GET" && rank(acc.level) < rank("write")) return forbidden(`This needs write access to ${owner.name}/${repo}.`);
   } else {
     const [n, comments, cid, extra] = more;
-    if (extra !== undefined || (n !== undefined && !/^\d{1,9}$/.test(n)) || (comments !== undefined && comments !== "comments") || (cid !== undefined && !/^\d{1,12}$/.test(cid))) return nope();
+    const subs = what === "pulls" ? ["comments", "reviews", "lines", "merge"] : ["comments"];
+    if (extra !== undefined || (n !== undefined && !/^\d{1,9}$/.test(n)) || (comments !== undefined && !subs.includes(comments)) || (cid !== undefined && !/^\d{1,12}$/.test(cid))) return nope();
     if (method === "DELETE" && !cid) return nope();
+    if (comments === "merge" && rank(acc.level) < rank("maintain")) return forbidden(`Merging needs maintain access to ${owner.name}/${repo}.`);
     // Assignees must be people (or their agents) who may be assigned here.
     if (method === "POST" && Array.isArray(body.assignees)) {
       const people = await peopleFor(env, owner, repo);
