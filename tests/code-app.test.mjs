@@ -2,6 +2,7 @@
 // pre-rendered shell, the routes are the plan's, the source folder is never published, and the site links to it.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { execSync } from "node:child_process";
 import path from "node:path";
 import { test } from "node:test";
 
@@ -99,4 +100,16 @@ test("code: Code's own paths can never be an account id or an organization name"
     assert.equal(validateAccountId(n).ok, false, n);
   }
   assert.equal(validateAccountId("studio").ok, true);
+});
+
+test("code: website integration -- the old Repos page leads into Code, Account Settings links to Code settings, the site imports nothing of the app", () => {
+  const rules = fs.readFileSync(path.join(ROOT, "_redirects"), "utf8").split("\n").map((l) => l.trim().split(/\s+/)).filter((r) => r.length >= 2 && !r[0].startsWith("#"));
+  for (const from of ["/repos", "/repos/", "/repos/*"]) assert.ok(rules.some(([f, to, code]) => f === from && to === "/code/repos" && code === "301"), from);
+  assert.ok(!fs.existsSync(path.join(ROOT, "repos/index.html")), "the old page is gone");
+  const settings = fs.readFileSync(path.join(ROOT, "account/settings/index.html"), "utf8");
+  assert.match(settings, /<a [^>]*class="settings-nav-item"[^>]*href="\/code\/settings"|<a [^>]*href="\/code\/settings"[^>]*class="settings-nav-item"/);
+  // One-way dependency: nothing outside the app's own files reaches into it.
+  const outside = execSync("git ls-files -- '*.js' '*.mjs' '*.html'", { cwd: ROOT, encoding: "utf8" }).split("\n").filter((f) => f && !f.startsWith("code-app/") && !f.startsWith("tests/") && !f.startsWith("scripts/") && f !== "code/index.html" && !f.startsWith("assets/code/"));
+  const uses = /(?:from\s+|import\(\s*|require\(\s*|src=)["'][^"']*(?:code-app\/|assets\/code\/)/;
+  for (const f of outside) assert.ok(!uses.test(fs.readFileSync(path.join(ROOT, f), "utf8")), f);
 });

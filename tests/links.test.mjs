@@ -11,6 +11,7 @@ function resolves(url) {
   let p = url.split("#")[0].split("?")[0];
   if (!p) return true;
   if (p.startsWith("/api/")) return true; // served by Functions
+  if (p.startsWith("/code/") && p !== "/code/") return true; // the Code app's addresses (functions/code), all served by its shell
   const abs = path.join(ROOT, decodeURIComponent(p));
   if (p.endsWith("/")) return fs.existsSync(path.join(abs, "index.html"));
   return fs.existsSync(abs) && fs.statSync(abs).isFile();

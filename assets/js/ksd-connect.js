@@ -61,8 +61,14 @@
       [["repo:*", "All my repos"], ["*", "All my Vault databases"]].forEach(function (row) {
         var label = document.createElement("label");
         label.className = "ksd-db";
-        var name = document.createElement("span");
+        // The repos are in Code (kanasaka.com/code): their name leads there, in a new tab so this decision is not lost.
+        var name = document.createElement(row[0] === "repo:*" ? "a" : "span");
         name.textContent = row[1];
+        if (row[0] === "repo:*") {
+          name.href = "/code/";
+          name.target = "_blank";
+          name.rel = "noopener";
+        }
         var select = document.createElement("select");
         select.dataset.db = row[0];
         select.setAttribute("aria-label", "Access to " + row[1].toLowerCase());

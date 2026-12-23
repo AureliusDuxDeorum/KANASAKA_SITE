@@ -1,0 +1,4 @@
+# The first Repos page is now part of Code (docs/plans/2026-12-23-ksd-repos-web.md, Phase 6).
+/repos /code/repos 301
+/repos/ /code/repos 301
+/repos/* /code/repos 301

@@ -12,7 +12,7 @@ import { ROOT } from "./helpers.mjs";
 const tracked = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean);
 
 const ROOT_FILES = new Set([
-  ".gitignore", ".node-version", "404.html", "ARD.txt", "_headers", "_routes.json", "favicon.ico",
+  ".gitignore", ".node-version", "404.html", "ARD.txt", "_headers", "_redirects", "_routes.json", "favicon.ico",
   "index.html", "package-lock.json", "package.json", "robots.txt", "schema.sql", "site.webmanifest",
   "sitemap.xml", "wrangler.toml",
 ]);
