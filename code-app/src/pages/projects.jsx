@@ -1,0 +1,275 @@
+/**
+ * A repo's projects (plan Phase 3): boards with columns of cards (issues, pull requests, notes), as a board or a table.
+ *   /code/<o>/<r>/projects     /code/<o>/<r>/projects/<id>?view=table
+ * Cards move by dragging or with their column menu and arrows. Reading needs read; changing needs write.
+ */
+import { useState } from "preact/hooks";
+import { api, ago, repoApi, repoPath } from "../lib.js";
+import { navigate } from "../router.js";
+import { RepoFrame } from "../components/frame.jsx";
+import { Button, Dialog, Empty, ErrorState, List, Loading, NotFound, Row, StatusMark, Toggle, toast } from "../components/ui.jsx";
+import { Field, useData } from "./common.jsx";
+
+const LEVELS = ["read", "write", "maintain", "admin"];
+const may = (info, level) => LEVELS.indexOf(info.level) >= LEVELS.indexOf(level);
+const markOf = (c) => (c.kind === "note" ? "draft" : c.state === "merged" ? "merged" : c.state === "open" ? "open" : "closed");
+
+export function ProjectsSection({ owner, repo, info, rest }) {
+  const [id] = rest;
+  return (
+    <RepoFrame owner={owner} repo={repo} section="projects">
+      {!id ? <Boards owner={owner} repo={repo} info={info} /> : /^\d+$/.test(id) ? <Board owner={owner} repo={repo} info={info} id={Number(id)} /> : <NotFound />}
+    </RepoFrame>
+  );
+}
+
+function Boards({ owner, repo, info }) {
+  const list = useData(() => api(repoApi(owner, repo, "projects")), `${owner}/${repo}:projects`);
+  const [making, setMaking] = useState(false);
+  const [name, setName] = useState("");
+  const base = repoPath(owner, repo, "projects");
+  const make = () =>
+    api(repoApi(owner, repo, "projects"), { method: "POST", body: { name } }).then(
+      (b) => navigate(`${base}/${b.id}`),
+      (e) => toast(e.message, "error"),
+    );
+  return (
+    <>
+      {may(info, "write") ? (
+        <div class="code-toolbar">
+          <span />
+          <Button onClick={() => setMaking(true)}>New project</Button>
+        </div>
+      ) : null}
+      {list.error ? (
+        <ErrorState error={list.error} onRetry={list.reload} what="Projects" />
+      ) : !list.data ? (
+        <Loading rows={3} />
+      ) : list.data.boards.length === 0 ? (
+        <Empty title="No projects" action={may(info, "write") ? { label: "New project", onClick: () => setMaking(true) } : null} />
+      ) : (
+        <List label="Projects">
+          {list.data.boards.map((b) => (
+            <Row key={b.id} href={`${base}/${b.id}`} mark={<span class="code-mono">▦</span>} title={b.name} meta={[`${b.cards} ${b.cards === 1 ? "card" : "cards"}`, b.description || null]} end={ago(b.updated_at)} />
+          ))}
+        </List>
+      )}
+      {making ? (
+        <Dialog
+          title="New project"
+          onClose={() => setMaking(false)}
+          actions={
+            <>
+              <Button variant="secondary" onClick={() => setMaking(false)}>
+                Cancel
+              </Button>
+              <Button disabled={!name.trim()} onClick={make}>
+                Create
+              </Button>
+            </>
+          }
+        >
+          <Field label="Name" id="pj-name">
+            <input id="pj-name" class="code-input" value={name} onInput={(e) => setName(e.currentTarget.value)} maxLength={100} autoFocus />
+          </Field>
+        </Dialog>
+      ) : null}
+    </>
+  );
+}
+
+function Board({ owner, repo, info, id }) {
+  const loaded = useData(() => api(repoApi(owner, repo, `projects/${id}`)), `${owner}/${repo}:project:${id}`);
+  const [live, setLive] = useState(null);
+  const [view, setView] = useState(new URLSearchParams(location.search).get("view") === "table" ? "table" : "board");
+  const [drag, setDrag] = useState(null);
+  const [confirm, setConfirm] = useState(false);
+  const b = live || loaded.data;
+  const write = may(info, "write");
+  const call = (path, body, method = "POST") => api(repoApi(owner, repo, `projects/${id}${path}`), { method, body }).then(setLive, (e) => toast(e.message, "error"));
+  if (loaded.error) return loaded.error.status === 404 ? <NotFound /> : <ErrorState error={loaded.error} onRetry={loaded.reload} what="This project" />;
+  if (!b) return <Loading rows={6} />;
+  const pick = (v) => (setView(v), history.replaceState(null, "", `${repoPath(owner, repo, "projects")}/${id}${v === "table" ? "?view=table" : ""}`));
+  const move = (card, column, index) => call(`/cards/${card}`, { column, index });
+  const link = (c) => (c.kind === "note" ? null : `${repoPath(owner, repo, c.kind === "pull" ? "pulls" : "issues")}/${c.number}`);
+  return (
+    <>
+      <div class="code-toolbar">
+        <h2 class="code-section-title">{b.name}</h2>
+        <span class="code-actions">
+          <Toggle label="View" value={view} onChange={pick} options={[["board", "Board"], ["table", "Table"]]} />
+          {write ? (
+            <Button variant="secondary" onClick={() => setConfirm(true)}>
+              Delete
+            </Button>
+          ) : null}
+        </span>
+      </div>
+      {view === "table" ? (
+        <table class="data-table code-table">
+          <thead>
+            <tr>
+              <th>Card</th>
+              <th>Column</th>
+            </tr>
+          </thead>
+          <tbody>
+            {b.columns.flatMap((col) =>
+              col.cards.map((c) => (
+                <tr key={c.id}>
+                  <td>
+                    <StatusMark status={markOf(c)} /> {link(c) ? <a href={link(c)}>{c.title}</a> : c.title} {c.number ? <span class="code-mono">#{c.number}</span> : null}
+                  </td>
+                  <td>
+                    {write ? (
+                      <select class="code-select" value={col.id} onChange={(e) => move(c.id, Number(e.currentTarget.value))} aria-label={`Column of ${c.title}`}>
+                        {b.columns.map((x) => (
+                          <option key={x.id} value={x.id}>
+                            {x.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      col.name
+                    )}
+                  </td>
+                </tr>
+              )),
+            )}
+          </tbody>
+        </table>
+      ) : (
+        <div class="code-board" role="list" aria-label="Columns">
+          {b.columns.map((col) => (
+            <section
+              key={col.id}
+              class={`code-column${drag ? " is-target" : ""}`}
+              role="listitem"
+              aria-label={col.name}
+              onDragOver={(e) => drag && e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (drag) move(drag, col.id);
+                setDrag(null);
+              }}
+            >
+              <ColumnHead col={col} write={write} call={call} />
+              <ol class="code-cards">
+                {col.cards.map((c, i) => (
+                  <li key={c.id} class="code-card" draggable={write} onDragStart={() => setDrag(c.id)} onDragEnd={() => setDrag(null)}>
+                    <p class="code-card-title">
+                      <StatusMark status={markOf(c)} /> {link(c) ? <a href={link(c)}>{c.title}</a> : c.title}
+                    </p>
+                    {c.number ? <p class="code-mono">#{c.number}</p> : null}
+                    {write ? (
+                      <p class="code-card-tools">
+                        <button type="button" class="code-linkbtn" disabled={i === 0} onClick={() => move(c.id, col.id, i - 1)} aria-label="Up">
+                          ↑
+                        </button>
+                        <button type="button" class="code-linkbtn" disabled={i === col.cards.length - 1} onClick={() => move(c.id, col.id, i + 1)} aria-label="Down">
+                          ↓
+                        </button>
+                        <select class="code-select code-select--small" value={col.id} onChange={(e) => move(c.id, Number(e.currentTarget.value))} aria-label={`Move ${c.title}`}>
+                          {b.columns.map((x) => (
+                            <option key={x.id} value={x.id}>
+                              {x.name}
+                            </option>
+                          ))}
+                        </select>
+                        <button type="button" class="code-linkbtn" onClick={() => call(`/cards/${c.id}`, undefined, "DELETE")}>
+                          Remove
+                        </button>
+                      </p>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+              {write ? <AddCard col={col} call={call} /> : null}
+            </section>
+          ))}
+          {write ? <AddColumn call={call} /> : null}
+        </div>
+      )}
+      {confirm ? (
+        <Dialog
+          title={`Delete ${b.name}?`}
+          onClose={() => setConfirm(false)}
+          actions={
+            <>
+              <Button variant="secondary" onClick={() => setConfirm(false)}>
+                Cancel
+              </Button>
+              <Button onClick={() => api(repoApi(owner, repo, `projects/${id}`), { method: "DELETE" }).then(() => navigate(repoPath(owner, repo, "projects")), (e) => toast(e.message, "error"))}>Delete</Button>
+            </>
+          }
+        />
+      ) : null}
+    </>
+  );
+}
+
+function ColumnHead({ col, write, call }) {
+  const [name, setName] = useState(null);
+  if (name !== null)
+    return (
+      <form
+        class="code-filter"
+        onSubmit={(e) => {
+          e.preventDefault();
+          call("/columns", { id: col.id, name }).then(() => setName(null));
+        }}
+      >
+        <input class="code-input" value={name} onInput={(e) => setName(e.currentTarget.value)} maxLength={100} aria-label="Column name" autoFocus />
+      </form>
+    );
+  return (
+    <header class="code-column-head">
+      <h3 class="code-subtitle">
+        {col.name} <span class="code-mono">{col.cards.length}</span>
+      </h3>
+      {write ? (
+        <span class="code-actions">
+          <button type="button" class="code-linkbtn" onClick={() => setName(col.name)}>
+            Rename
+          </button>
+          {col.cards.length === 0 ? (
+            <button type="button" class="code-linkbtn" onClick={() => call(`/columns/${col.id}`, undefined, "DELETE")}>
+              Delete
+            </button>
+          ) : null}
+        </span>
+      ) : null}
+    </header>
+  );
+}
+
+function AddCard({ col, call }) {
+  const [text, setText] = useState("");
+  const submit = (e) => {
+    e.preventDefault();
+    const t = text.trim();
+    if (!t) return;
+    const m = t.match(/^#?(\d{1,9})$/);
+    call("/cards", m ? { column: col.id, number: Number(m[1]) } : { column: col.id, note: t }).then(() => setText(""));
+  };
+  return (
+    <form class="code-filter" onSubmit={submit}>
+      <input class="code-input" value={text} onInput={(e) => setText(e.currentTarget.value)} placeholder="#12 or a note" aria-label={`Add to ${col.name}`} maxLength={2000} />
+    </form>
+  );
+}
+
+function AddColumn({ call }) {
+  const [name, setName] = useState("");
+  return (
+    <form
+      class="code-column code-column--new"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (name.trim()) call("/columns", { name }).then(() => setName(""));
+      }}
+    >
+      <input class="code-input" value={name} onInput={(e) => setName(e.currentTarget.value)} placeholder="New column" aria-label="New column" maxLength={100} />
+    </form>
+  );
+}

@@ -1298,3 +1298,108 @@ a.code-row:hover .code-status {
   gap: var(--space-1);
   margin-right: var(--space-3);
 }
+
+/* Projects: columns side by side, scrolling inside the board (never the page); cards on the page surface. */
+.code-board {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  overflow-x: auto;
+  padding-bottom: var(--space-3);
+}
+.code-column {
+  flex: 0 0 17rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+}
+.code-column.is-target {
+  border-style: dashed;
+}
+.code-column--new {
+  flex-basis: 12rem;
+  border-style: dashed;
+}
+.code-column-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.code-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 2rem;
+}
+.code-card {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  background: var(--color-base);
+  font-size: var(--text-sm);
+}
+.code-card[draggable="true"] {
+  cursor: grab;
+}
+.code-card p {
+  margin: 0;
+}
+.code-card-title {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+.code-card-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2) !important;
+}
+.code-select--small {
+  padding-block: 0;
+  font-size: var(--text-xs);
+}
+.code-table {
+  width: 100%;
+}
+.code-num {
+  text-align: right;
+}
+
+/* Insights: bars in the text colour, removed lines in the muted one. */
+.code-chart {
+  margin: 0;
+}
+.code-chart svg {
+  display: block;
+  width: 100%;
+  height: 8rem;
+}
+.code-chart-bar {
+  fill: currentColor;
+}
+.code-chart-bar--down {
+  fill: var(--color-text-muted);
+}
+.code-chart-axis {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+.code-langbar {
+  display: flex;
+  height: 0.5rem;
+  margin-bottom: var(--space-3);
+  border: 1px solid var(--color-border);
+}
+.code-langbar span {
+  background: currentColor;
+  border-right: 1px solid var(--color-base);
+}

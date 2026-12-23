@@ -275,3 +275,21 @@ test("code: actions: readers see runs and logs of this repo only; starting, re-r
   assert.equal((await w.lena("POST", "r/studio/site/actions/run", { file: "ci.yml", branch: "main" })).status, 200);
   assert.deepEqual(w.hub.last().body, { file: "ci.yml", branch: "main" });
 });
+
+test("code: projects, security and insights: read to look, write to change", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "repos", { owner: "studio", name: "site" });
+  await w.max("POST", "orgs/studio/invites", { accountId: "lena" });
+  await w.lena("POST", "invites/studio/accept");
+  await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "read" });
+  for (const path of ["projects", "projects/1", "security", "insights"]) assert.equal((await w.lena("GET", `r/studio/site/${path}`)).status, 200, path);
+  assert.equal((await w.lena("POST", "r/studio/site/projects", { name: "Plan" })).status, 403);
+  assert.equal((await w.lena("POST", "r/studio/site/security/3", { state: "dismissed" })).status, 403);
+  assert.equal((await w.lena("GET", "r/studio/site/projects/x")).status, 404);
+  assert.equal((await w.lena("POST", "r/studio/site/insights")).status, 404);
+  await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "write" });
+  assert.equal((await w.lena("POST", "r/studio/site/projects/1/cards/2", { column: 3 })).status, 200);
+  assert.equal(w.hub.last().path, "/repos/site/projects/1/cards/2");
+  assert.equal((await w.lena("DELETE", "r/studio/site/projects/1/columns/4")).status, 200);
+});

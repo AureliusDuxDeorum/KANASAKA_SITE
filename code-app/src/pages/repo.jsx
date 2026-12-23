@@ -1,4 +1,4 @@
-/** A repo: Overview (README, latest commits, clone, about) and Settings (General, Danger zone: rename, transfer, delete). Other sections come in later phases. */
+/** A repo: Overview (README, latest commits, clone, about), its working sections, and Settings (General, Branches, Danger zone). */
 import { useEffect, useState } from "preact/hooks";
 import { api, ago, bytes, enc, rememberRepo, repoApi, repoPath } from "../lib.js";
 import { navigate } from "../router.js";
@@ -11,6 +11,9 @@ import { IssuesSection } from "./issues.jsx";
 import { PullsSection } from "./pulls.jsx";
 import { AgentsSection } from "./agents.jsx";
 import { ActionsSection } from "./actions.jsx";
+import { ProjectsSection } from "./projects.jsx";
+import { SecuritySection } from "./security.jsx";
+import { InsightsSection } from "./insights.jsx";
 
 export function Repo({ me, params, refreshMe }) {
   const { owner, repo, section } = params;
@@ -30,13 +33,16 @@ export function Repo({ me, params, refreshMe }) {
   if (section === "overview") return <Overview owner={owner} repo={repo} info={info.data} />;
   if (section === "code") return <CodeSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} />;
   if (section === "issues") return <IssuesSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} me={me} />;
+  if (section === "projects") return <ProjectsSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} />;
+  if (section === "security") return <SecuritySection owner={owner} repo={repo} info={info.data} />;
+  if (section === "insights") return <InsightsSection owner={owner} repo={repo} />;
   if (section === "actions") return <ActionsSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} />;
   if (section === "agents") return <AgentsSection owner={owner} repo={repo} />;
   if (section === "pulls") return <PullsSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} me={me} />;
   if (section === "settings") return <Settings me={me} owner={owner} repo={repo} info={info.data} reload={info.reload} refreshMe={refreshMe} />;
   return (
     <RepoFrame owner={owner} repo={repo} section={section}>
-      <Empty title="Not built yet">{`Phase ${section === "inbox" ? 4 : 3}`}</Empty>
+      <Empty title="Not built yet">Phase 4</Empty>
     </RepoFrame>
   );
 }

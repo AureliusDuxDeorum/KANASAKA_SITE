@@ -124,6 +124,7 @@ export async function onRequest({ request, env, params }) {
     if (!owner) return nope();
     const acc = await accessFor(env, me, owner, repo);
     if (rank(acc.level) < rank("read")) return nope();
+    if (what === "projects" || what === "security" || what === "insights") return workspaceRoute(env, me, owner, repo, acc, method, what, more, url, body);
     if (what === "actions") return actionsRoute(env, me, owner, repo, acc, method, more, url, body);
     if (what === "agents") return agentsRoute(env, me, owner, repo, acc, method, more, body);
     if (what === "issues" || what === "labels" || what === "people" || what === "pulls") return issuesRoute(env, me, owner, repo, acc, method, what, more, url, body);
@@ -279,6 +280,22 @@ async function issuesRoute(env, me, owner, repo, acc, method, what, more, url, b
   }
   const sub = [what, ...more.map((m) => encodeURIComponent(m))].join("/");
   return fromHub(await hubCall(env, id, `/repos/${encodeURIComponent(repo)}/${sub}${url.search}`, { method, body: method === "POST" ? body : undefined }));
+}
+
+// ── Projects, Security & quality, Insights ──
+
+/** Reading needs read; changing projects or findings needs write. Paths are checked here before they reach the hub. */
+async function workspaceRoute(env, me, owner, repo, acc, method, what, more, url, body) {
+  const ok =
+    what === "insights"
+      ? more.length === 0 && method === "GET"
+      : what === "security"
+        ? (more.length === 0 && method === "GET") || (more.length === 1 && /^\d{1,12}$/.test(more[0]) && method === "POST")
+        : more.length <= 3 && (more[0] === undefined || /^\d{1,9}$/.test(more[0])) && (more[1] === undefined || more[1] === "columns" || more[1] === "cards") && (more[2] === undefined || /^\d{1,12}$/.test(more[2]));
+  if (!ok) return nope();
+  if (method !== "GET" && rank(acc.level) < rank("write")) return forbidden(`This needs write access to ${owner.name}/${repo}.`);
+  const sub = [what, ...more].join("/");
+  return fromHub(await hubCall(env, hubIdentity(me, owner, acc), `/repos/${encodeURIComponent(repo)}/${sub}${url.search}`, { method, body: method === "POST" ? body : undefined }));
 }
 
 // ── Actions ──
