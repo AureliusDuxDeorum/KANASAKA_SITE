@@ -482,3 +482,20 @@ test("code settings: leaving every organization keeps the ones you are the only 
   assert.deepEqual([r.body.left, r.body.kept], [["crew"], ["solo"]]);
   assert.deepEqual((await w.lena("GET", "me")).body.owners.map((o) => o.name).sort(), ["lena", "solo"]);
 });
+
+test("code: blame, graph and a new branch reach the hub with the person's access; the push log shows names", async () => {
+  const w = await world();
+  await w.max("POST", "repos", { name: "site" });
+  for (const what of ["blame?path=a", "graph", "activity"]) assert.equal((await w.lena("GET", `r/max/site/${what}`)).status, 404, what);
+  assert.equal((await w.max("GET", "r/max/site/blame?path=README.md")).status, 200);
+  assert.equal(w.hub.last().path, "/repos/site/blame");
+  assert.equal((await w.max("POST", "r/max/site/branches", { name: "fix", from: "main" })).status, 200);
+  assert.deepEqual([w.hub.last().path, w.hub.last().body], ["/repos/site/branches", { name: "fix", from: "main" }]);
+  const real = w.hub.fetch.bind(w.hub);
+  w.hub.fetch = async (request) =>
+    new URL(request.url).pathname.endsWith("/activity")
+      ? Response.json({ pushes: [{ id: 2, ref: "refs/heads/main", old: "a", new: "b", actor: `u${w.people.max.id}`, at: 5 }, { id: 1, ref: "refs/heads/agent/x/y", old: "0", new: "c", actor: null, at: 4 }] })
+      : real(request);
+  const log = (await w.max("GET", "r/max/site/activity")).body.pushes;
+  assert.deepEqual(log.map((p) => [p.ref, p.by]), [["refs/heads/main", "max"], ["refs/heads/agent/x/y", null]]);
+});

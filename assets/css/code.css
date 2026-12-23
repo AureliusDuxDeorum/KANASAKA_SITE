@@ -1942,7 +1942,7 @@ html[data-motion="reduced"] .code-global > :not(.code-head) {
 }
 
 /* Everything that can be pressed answers: colour and border ease, and a press sinks in. */
-html:not([data-motion="off"]) :is(.button, .code-iconbtn, .code-linkbtn, .code-toggle button, .code-bottom a, .code-bottom button, .code-leftmenu a, .code-leftmenu-account, .code-tabs a, .code-submenu a, .code-subnav a, .code-inbox-filter, .code-menu a, .code-menu button, .code-sheet a, .code-repohead-switch, .code-diff-numbtn, .code-diff-head, .code-repohead-name a, .code-check-link, .code-card, .code-menu-open) {
+html:not([data-motion="off"]) :is(.button, .code-iconbtn, .code-linkbtn, .code-toggle button, .code-bottom a, .code-bottom button, .code-leftmenu a, .code-leftmenu-account, .code-tabs a, .code-submenu a, .code-subnav a, .code-drop, .code-graph-rows a, .code-inbox-filter, .code-menu a, .code-menu button, .code-sheet a, .code-repohead-switch, .code-diff-numbtn, .code-diff-head, .code-repohead-name a, .code-check-link, .code-card, .code-menu-open) {
   transition:
     transform var(--duration-fast) var(--ease),
     opacity var(--duration-fast) var(--ease),
@@ -2174,4 +2174,125 @@ html[data-code-font="system"] :is(.code-black, .code-lines, .code-diff-table) {
 .code-ownertabs {
   margin-bottom: var(--space-6);
   border-bottom: 1px solid var(--color-border);
+}
+
+/* The Code section's sub-menu (Files, Commits, Branches, Compare, Graph, Activity, Contributors, Clone): one row that scrolls on phones. */
+.code-codenav {
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+.code-codenav::-webkit-scrollbar {
+  display: none;
+}
+.code-codenav a {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+@media (max-width: 560px) {
+  .code-codenav a {
+    min-height: 44px;
+  }
+}
+
+/* Blame: who and when on the first line of each run, then the line. */
+.code-blame .code-lines-num {
+  position: static;
+}
+.code-blame-who {
+  position: sticky;
+  left: 0;
+  min-width: 16em;
+  max-width: 16em;
+  padding: 0 var(--space-3);
+  overflow: hidden;
+  background: var(--code-black);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: top;
+}
+.code-blame-who a {
+  color: #8a8a8a;
+  text-decoration: none;
+}
+.code-blame-who a:hover {
+  color: var(--code-black-text);
+}
+.code-blame tr.is-first td {
+  border-top: 1px solid var(--code-black-line);
+}
+
+/* Upload: a drop area. */
+.code-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 160px;
+  margin-bottom: var(--space-6);
+  border: 1px dashed var(--color-border);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.code-drop.is-over,
+.code-drop:hover {
+  border-color: var(--color-text);
+  color: var(--color-text);
+}
+
+/* The graph: lanes drawn beside one row per commit (rows and the drawing share their height). */
+.code-graph {
+  display: flex;
+  align-items: flex-start;
+  max-width: 100%;
+  overflow-x: auto;
+  border-top: 1px solid var(--color-border);
+}
+.code-graph-lines {
+  flex: 0 0 auto;
+  margin-right: var(--space-3);
+  fill: var(--color-text);
+  stroke: var(--color-text);
+  stroke-width: 2;
+}
+.code-graph-lines path {
+  fill: none;
+}
+.code-graph-rows {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.code-graph-rows li {
+  height: 44px;
+}
+.code-graph-rows a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 100%;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.code-graph-msg {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.code-graph-meta {
+  margin-left: auto;
+  color: var(--color-text-muted);
+}
+@media (max-width: 560px) {
+  .code-graph-meta {
+    display: none;
+  }
+}
+.code-readme--page {
+  max-width: 860px;
 }

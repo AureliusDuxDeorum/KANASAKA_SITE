@@ -5,6 +5,8 @@
  *   /code/<o>/<r>/code/blob?ref=&path=       a file          (…/edit, …/new: the editor)
  *   /code/<o>/<r>/code/commits?ref=&path=    history          /code/<o>/<r>/code/commit/<sha>   one commit
  *   /code/<o>/<r>/code/branches              branches         /code/<o>/<r>/code/compare?base=&head=
+ * and the pages in code-more.jsx (blame, raw, upload, delete, find, readme, commit files, branch views, new branch, clone, activity, graph,
+ * contributors). Every view has the Code sub-menu on top.
  */
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api, ago, bytes, repoApi, repoPath } from "../lib.js";
@@ -14,40 +16,55 @@ import { Black, Button, Dialog, Empty, ErrorState, Icon, List, Loading, NotFound
 import { Diff } from "../components/diff.jsx";
 import { Markdown } from "../markdown.jsx";
 import { Field, useData } from "./common.jsx";
+import { Activity, Blame, BranchViews, Clone, CodeNav, CommitFiles, CommitTabs, ComparePicker, Contributors, DeleteFile, FindPage, Graph, NewBranch, Raw, ReadmePage, Upload } from "./code-more.jsx";
 
-const q = (o) => {
+export const q = (o) => {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(o)) if (v) p.set(k, v);
   const s = p.toString();
   return s ? `?${s}` : "";
 };
-const may = (info, level) => ["read", "write", "maintain", "admin"].indexOf(info.level) >= ["read", "write", "maintain", "admin"].indexOf(level);
+export const may = (info, level) => ["read", "write", "maintain", "admin"].indexOf(info.level) >= ["read", "write", "maintain", "admin"].indexOf(level);
 
 export function CodeSection({ owner, repo, info, rest }) {
   const search = new URLSearchParams(location.search);
   const ref = search.get("ref") || info.head;
   const path = (search.get("path") || "").replace(/^\/+|\/+$/g, "");
-  const [view, sha] = rest;
+  const [view, sha, more] = rest;
   const base = repoPath(owner, repo, "code");
   const props = { owner, repo, info, ref, path, base };
+  const one = rest.length <= 1;
   let body;
   if (!view) body = <Folder {...props} />;
-  else if (view === "blob") body = <FileView {...props} />;
-  else if (view === "edit" || view === "new") body = <Editor {...props} creating={view === "new"} />;
-  else if (view === "commits") body = <Commits {...props} />;
-  else if (view === "commit" && sha) body = <CommitView {...props} sha={sha} />;
-  else if (view === "branches") body = <Branches {...props} />;
-  else if (view === "compare") body = <Compare {...props} />;
+  else if (view === "blob" && one) body = <FileView {...props} />;
+  else if ((view === "edit" || view === "new") && one) body = <Editor {...props} creating={view === "new"} />;
+  else if (view === "commits" && one) body = <Commits {...props} />;
+  else if (view === "commit" && sha && !more) body = <CommitView {...props} sha={sha} />;
+  else if (view === "commit" && sha && more === "files" && rest.length === 3) body = <CommitFiles {...props} sha={sha} />;
+  else if (view === "branches" && (!sha || (["yours", "active", "stale", "all"].includes(sha) && rest.length === 2))) body = <BranchViews {...props} tab={sha || ""} />;
+  else if (view === "new-branch" && one) body = <NewBranch {...props} />;
+  else if (view === "compare" && one) body = search.get("base") && search.get("head") ? <Compare {...props} /> : <ComparePicker {...props} />;
+  else if (view === "blame" && one && path) body = <Blame {...props} />;
+  else if (view === "raw" && one && path) body = <Raw {...props} />;
+  else if (view === "upload" && one) body = <Upload {...props} />;
+  else if (view === "delete" && one && path) body = <DeleteFile {...props} />;
+  else if (view === "find" && one) body = <FindPage {...props} />;
+  else if (view === "readme" && one) body = <ReadmePage {...props} />;
+  else if (view === "clone" && one) body = <Clone {...props} />;
+  else if (view === "activity" && one) body = <Activity {...props} />;
+  else if (view === "graph" && one) body = <Graph {...props} />;
+  else if (view === "contributors" && one) body = <Contributors {...props} />;
   else body = <NotFound />;
   return (
     <RepoFrame owner={owner} repo={repo} section="code">
+      <CodeNav base={base} view={view} />
       {body}
     </RepoFrame>
   );
 }
 
 /** Branch picker, path crumbs and the tools of the top row. */
-function Toolbar({ owner, repo, info, ref, path, base, file, children }) {
+export function Toolbar({ owner, repo, info, ref, path, base, file, children }) {
   const [finding, setFinding] = useState(false);
   useEffect(() => {
     const on = (e) => {
@@ -143,6 +160,11 @@ function Folder({ owner, repo, info, ref, path, base }) {
             Add file
           </Button>
         ) : null}
+        {may(info, "write") ? (
+          <Button variant="secondary" href={`${base}/upload${q({ ref, path })}`}>
+            Upload
+          </Button>
+        ) : null}
         <Button variant="secondary" href={`${base}/commits${q({ ref, path })}`}>
           History
         </Button>
@@ -174,7 +196,9 @@ function Folder({ owner, repo, info, ref, path, base }) {
       )}
       {readmeFile.data?.encoding === "utf8" ? (
         <section class="code-section" aria-label={readme.name}>
-          <h2 class="code-section-title">{readme.name}</h2>
+          <h2 class="code-section-title">
+            <a href={`${base}/readme${q({ ref, path })}`}>{readme.name}</a>
+          </h2>
           <Markdown source={readmeFile.data.content} class="prose code-readme" />
         </section>
       ) : null}
@@ -187,7 +211,6 @@ const IMAGE = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "i
 function FileView({ owner, repo, info, ref, path, base }) {
   const file = useData(() => api(`${repoApi(owner, repo, "blob")}${q({ ref, path })}`), `${owner}/${repo}@${ref}:${path}`);
   const [rendered, setRendered] = useState(true);
-  const [deleting, setDeleting] = useState(false);
   const ext = path.split(".").pop().toLowerCase();
   const isMd = ext === "md" || ext === "markdown";
   const download = () => {
@@ -206,6 +229,16 @@ function FileView({ owner, repo, info, ref, path, base }) {
         <Button variant="secondary" href={`${base}/commits${q({ ref, path })}`}>
           History
         </Button>
+        {file.data?.encoding === "utf8" ? (
+          <Button variant="secondary" href={`${base}/blame${q({ ref, path })}`}>
+            Blame
+          </Button>
+        ) : null}
+        {file.data?.encoding === "utf8" ? (
+          <Button variant="secondary" href={`${base}/raw${q({ ref, path })}`}>
+            Raw
+          </Button>
+        ) : null}
         {file.data && may(info, "write") && file.data.encoding === "utf8" ? (
           <Button variant="secondary" href={`${base}/edit${q({ ref, path })}`}>
             Edit
@@ -238,9 +271,9 @@ function FileView({ owner, repo, info, ref, path, base }) {
                 <Icon name="download" />
               </button>
               {may(info, "write") ? (
-                <button type="button" class="code-iconbtn" aria-label="Delete file" title="Delete file" onClick={() => setDeleting(true)}>
+                <a class="code-iconbtn" aria-label="Delete file" title="Delete file" href={`${base}/delete${q({ ref, path })}`}>
                   <Icon name="delete" />
-                </button>
+                </a>
               ) : null}
             </span>
           </div>
@@ -257,20 +290,6 @@ function FileView({ owner, repo, info, ref, path, base }) {
           )}
         </>
       )}
-      {deleting ? (
-        <CommitDialog
-          title={`Delete ${path}`}
-          owner={owner}
-          repo={repo}
-          info={info}
-          ref={ref}
-          files={[{ path, delete: true }]}
-          defaultMessage={`Delete ${path}`}
-          expect={file.data?.commit}
-          onClose={() => setDeleting(false)}
-          onDone={(branch) => navigate(`${base}${q({ ref: branch, path: path.split("/").slice(0, -1).join("/") })}`)}
-        />
-      ) : null}
     </>
   );
 }
@@ -311,7 +330,7 @@ export function CodeLines({ text }) {
 }
 
 /** The commit box: a message, and this branch or a new one. Commits are sent with the commit the person saw, so nothing is overwritten. */
-function CommitDialog({ title, owner, repo, info, ref, files, defaultMessage, expect, onClose, onDone }) {
+export function CommitDialog({ title, owner, repo, info, ref, files, defaultMessage, expect, onClose, onDone }) {
   const [message, setMessage] = useState(defaultMessage);
   const [target, setTarget] = useState("this");
   const [branch, setBranch] = useState(`edit-${Date.now().toString(36)}`);
@@ -446,6 +465,7 @@ function CommitView({ owner, repo, sha, base }) {
   const [subject, ...body] = c.data.message.split("\n");
   return (
     <>
+      <CommitTabs base={base} sha={sha} current="changes" />
       <header class="code-commit-head">
         <h2 class="code-commit-title">{subject}</h2>
         {body.join("\n").trim() ? <pre class="code-commit-body">{body.join("\n").trim()}</pre> : null}
@@ -465,60 +485,6 @@ function CommitView({ owner, repo, sha, base }) {
         </p>
       </header>
       <Diff diff={c.data} />
-    </>
-  );
-}
-
-function Branches({ owner, repo, info, base }) {
-  const [busy, setBusy] = useState(null);
-  const remove = (b) => {
-    setBusy(b);
-    api(`${repoApi(owner, repo, "branches")}${q({ branch: b })}`, { method: "DELETE" })
-      .then(() => (toast(`Deleted ${b}.`), location.reload()), (e) => toast(e.message, "error"))
-      .finally(() => setBusy(null));
-  };
-  return (
-    <>
-      <h2 class="code-section-title">Branches</h2>
-      <div class="code-table-wrap">
-        <table class="data-table code-branches">
-          <thead>
-            <tr>
-              <th>Branch</th>
-              <th>Last commit</th>
-              <th>Updated</th>
-              <th>
-                <span class="visually-hidden">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {info.branches.map((b) => (
-              <tr key={b.name}>
-                <td class="code-mono">
-                  <a href={`${base}${q({ ref: b.name })}`}>{b.name}</a> {b.head ? <span class="badge">default</span> : null}
-                </td>
-                <td>{b.message}</td>
-                <td class="code-mono">{ago(b.at)}</td>
-                <td>
-                  <span class="code-actions">
-                    {!b.head ? (
-                      <Button variant="secondary" href={`${base}/compare${q({ base: info.head, head: b.name })}`}>
-                        Compare
-                      </Button>
-                    ) : null}
-                    {!b.head && may(info, "write") ? (
-                      <button type="button" class="code-iconbtn" aria-label={`Delete ${b.name}`} title="Delete" disabled={busy === b.name} onClick={() => remove(b.name)}>
-                        <Icon name="delete" />
-                      </button>
-                    ) : null}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
     </>
   );
 }

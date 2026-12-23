@@ -9,7 +9,7 @@
 //   GET    redirect?owner=&repo=                where a renamed or moved owner or repo now is
 //   GET    repos?owner=                         an owner's repos (the ones this person may see)
 //   POST   repos                                create {owner, name, description, readme, ignore, license, holder, format, defaultBranch}
-//   *      r/<owner>/<repo>[/<what>]            a repo: info, tree, blob, log, paths, show, compare, commit, merge, branches, exec, settings,
+//   *      r/<owner>/<repo>[/<what>]            a repo: info, tree, blob, log, blame, graph, activity, paths, show, compare, commit, merge, branches, exec, settings,
 //                                                move, restore, delete
 //   *      r/<owner>/<repo>/issues[/<n>[/comments[/<id>]]]   issues and comments; r/<owner>/<repo>/labels[/<name>]; GET r/<owner>/<repo>/people
 //   GET    jobs/<owner>[/<id>[/log|/artifacts/<n>]]  POST jobs/<owner>/<id>/kill
@@ -143,10 +143,19 @@ export async function onRequest({ request, env, params }) {
     if (rank(acc.level) < rank(need)) return forbidden(need === "read" ? undefined : `This needs ${need} access to ${owner.name}/${repo}.`);
     const id = hubIdentity(me, owner, acc);
     if (what === "move" && method === "POST") return moveRepo(env, me, owner, repo, id, body);
-    const allowed = ["", "tree", "blob", "log", "commit", "merge", "branches", "exec", "settings", "restore", "paths", "show", "compare", "protection"];
+    const allowed = ["", "tree", "blob", "log", "blame", "graph", "activity", "commit", "merge", "branches", "exec", "settings", "restore", "paths", "show", "compare", "protection"];
     if (!allowed.includes(what)) return nope();
     const r = await hubCall(env, id, `/repos/${encodeURIComponent(repo)}${what ? "/" + what : ""}${url.search}`, { method, body: method === "POST" ? body : undefined });
     if (r.status < 300 && ((!what && method === "DELETE") || what === "restore" || what === "settings")) await logActivity(env, me.id, what ? `repo.${what}` : "repo.delete", `${owner.name}/${repo}`);
+    // The push log names people by their account id (the hub knows them as u<id>).
+    if (what === "activity" && method === "GET" && r.status === 200 && r.body) {
+      const names = new Map();
+      for (const p of r.body.pushes) {
+        if (!/^u\d+$/.test(p.actor || "") || names.has(p.actor)) continue;
+        names.set(p.actor, (await env.DB.prepare("SELECT account_id FROM users WHERE id = ?").bind(Number(p.actor.slice(1))).first())?.account_id || null);
+      }
+      return jsonResponse({ pushes: r.body.pushes.map(({ actor, ...p }) => ({ ...p, by: names.get(actor) ?? null })) });
+    }
     // The repo's own page also learns what this person may do in it, so it offers only what will work.
     if (!what && method === "GET" && r.status === 200 && r.body) return jsonResponse({ ...r.body, owner: owner.name, ownerKind: owner.kind, level: acc.level });
     return fromHub(r);
