@@ -286,12 +286,17 @@ test("code: projects, security and insights: read to look, write to change", asy
   for (const path of ["projects", "projects/1", "security", "insights"]) assert.equal((await w.lena("GET", `r/studio/site/${path}`)).status, 200, path);
   assert.equal((await w.lena("POST", "r/studio/site/projects", { name: "Plan" })).status, 403);
   assert.equal((await w.lena("POST", "r/studio/site/security/3", { state: "dismissed" })).status, 403);
+  assert.equal((await w.lena("POST", "r/studio/site/security/deps/3", { state: "dismissed" })).status, 403);
+  assert.equal((await w.lena("POST", "r/studio/site/security/audit")).status, 403);
+  assert.equal((await w.lena("POST", "r/studio/site/security/other")).status, 404);
   assert.equal((await w.lena("GET", "r/studio/site/projects/x")).status, 404);
   assert.equal((await w.lena("POST", "r/studio/site/insights")).status, 404);
   await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "write" });
   assert.equal((await w.lena("POST", "r/studio/site/projects/1/cards/2", { column: 3 })).status, 200);
   assert.equal(w.hub.last().path, "/repos/site/projects/1/cards/2");
   assert.equal((await w.lena("DELETE", "r/studio/site/projects/1/columns/4")).status, 200);
+  assert.equal((await w.lena("POST", "r/studio/site/security/audit")).status, 200);
+  assert.equal(w.hub.last().path, "/repos/site/security/audit");
 });
 
 test("code: inbox: mentions are only people of the repo; the inbox shows names and leaves out what you may no longer read", async () => {

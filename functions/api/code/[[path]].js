@@ -355,7 +355,8 @@ async function workspaceRoute(env, me, owner, repo, acc, method, what, more, url
     what === "insights"
       ? more.length === 0 && method === "GET"
       : what === "security"
-        ? (more.length === 0 && method === "GET") || (more.length === 1 && /^\d{1,12}$/.test(more[0]) && method === "POST")
+        ? (more.length === 0 && method === "GET") ||
+          (method === "POST" && ((more.length === 1 && (/^\d{1,12}$/.test(more[0]) || more[0] === "audit")) || (more.length === 2 && more[0] === "deps" && /^\d{1,12}$/.test(more[1]))))
         : more.length <= 3 && (more[0] === undefined || /^\d{1,9}$/.test(more[0])) && (more[1] === undefined || more[1] === "columns" || more[1] === "cards") && (more[2] === undefined || /^\d{1,12}$/.test(more[2]));
   if (!ok) return nope();
   if (method !== "GET" && rank(acc.level) < rank("write")) return forbidden(`This needs write access to ${owner.name}/${repo}.`);

@@ -101,7 +101,19 @@ export function Row({ href, mark, title, meta = [], end }) {
       <span class="code-row-end">{end}</span>
     </>
   );
-  return <li>{href ? <a class="code-row" href={href}>{body}</a> : <div class="code-row">{body}</div>}</li>;
+  // Links off the site (an advisory on osv.dev) open in a new tab and send nothing back.
+  const external = href && /^https?:\/\//.test(href);
+  return (
+    <li>
+      {href ? (
+        <a class="code-row" href={href} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+          {body}
+        </a>
+      ) : (
+        <div class="code-row">{body}</div>
+      )}
+    </li>
+  );
 }
 
 export function List({ children, label }) {
