@@ -12,7 +12,7 @@ import { ROOT } from "./helpers.mjs";
 const tracked = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean);
 const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const html = tracked.filter((f) => f.endsWith(".html"));
-const js = tracked.filter((f) => f.startsWith("assets/js/") && f.endsWith(".js"));
+const js = tracked.filter((f) => (f.startsWith("assets/js/") || f.startsWith("assets/code/")) && f.endsWith(".js"));
 const functions = tracked.filter((f) => f.startsWith("functions/") && f.endsWith(".js") && !f.startsWith("functions/vendor/"));
 
 function headersFor(pattern) {
@@ -157,10 +157,13 @@ test("navigation and footer only link to real, indexable pages", () => {
   const main = read("assets/js/shell.js");
   const hrefs = [...new Set([...main.matchAll(/href:\s*"(\/[^"#]*)/g)].map((m) => m[1]))];
   assert.ok(hrefs.length >= 8, "found the nav/footer links");
+  // The signed-in apps the nav opens (KS_D repos at /code/) are pages too, but private: noindex by design, and signed-out visitors go to the login.
+  const APPS = new Set(["/code/"]);
   for (const href of hrefs) {
     const file = pageFile(href);
     assert.ok(fs.existsSync(path.join(ROOT, file)), href + " has no page");
     const text = read(file);
+    if (APPS.has(href)) continue;
     assert.ok(!/name="robots" content="noindex"/.test(text), href + " is noindex but linked from the nav");
     assert.ok(!/This section is in development/.test(text), href + " is a stub but linked from the nav");
   }

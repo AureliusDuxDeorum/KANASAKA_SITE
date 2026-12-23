@@ -16,6 +16,7 @@ const BLOCKED_PREFIXES = [
   "/docs/",
   "/tests/",
   "/scripts/",
+  "/code-app/",
   "/.github/",
 ];
 

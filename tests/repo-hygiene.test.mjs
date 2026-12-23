@@ -19,7 +19,7 @@ const ROOT_FILES = new Set([
 const ROOT_DIRS = new Set([
   ".github", ".well-known", "account", "admin", "assets", "changelog", "company", "developers", "docs",
   "downloads", "forgot-password", "functions", "legal", "link", "login", "media", "migrations", "products",
-  "register", "repos", "research", "connect", "reset-password", "scripts", "stocks", "support", "tests", "tours", "verify",
+  "register", "repos", "research", "connect", "code", "code-app", "reset-password", "scripts", "stocks", "support", "tests", "tours", "verify",
 ]);
 
 test("only known files and folders sit at the repo root", () => {

@@ -1,0 +1,87 @@
+// The Code app's frame (KS_D repo platform, docs/plans/2026-12-23-ksd-repos-web.md, Phase 1): signed in only, every /code/ address gets the
+// pre-rendered shell, the routes are the plan's, the source folder is never published, and the site links to it.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+
+import { onRequest as codeDoor } from "../functions/code/[[path]].js";
+import { isBlockedPath } from "../functions/_middleware.js";
+import { match } from "../code-app/src/router.js";
+import { insertUser, makeEnv, req, sessionCookieFor, ROOT } from "./helpers.mjs";
+
+function envWithShell() {
+  const served = [];
+  const env = makeEnv({
+    ASSETS: {
+      async fetch(request) {
+        served.push(new URL(request.url).pathname);
+        return new Response("<!doctype html><title>Code | KANASAKA</title><div id=\"code-app\"></div>", { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
+      },
+    },
+  });
+  return { env, served };
+}
+
+test("code: a signed-out visitor is sent to the login page and back to the same address, and gets no page", async () => {
+  const { env, served } = envWithShell();
+  const res = await codeDoor({ request: req("/code/studio/site/issues?state=open"), env });
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get("Location"), "/login/?next=" + encodeURIComponent("/code/studio/site/issues?state=open"));
+  assert.equal(served.length, 0, "the shell is never fetched for a signed-out visitor");
+});
+
+test("code: a signed-in visitor gets the shell for every /code/ address, never cached and never indexed", async () => {
+  const { env, served } = envWithShell();
+  const user = await insertUser(env, {});
+  const cookie = await sessionCookieFor(env, user.id);
+  for (const p of ["/code/", "/code/repos", "/code/me/site/pulls", "/code/design"]) {
+    const res = await codeDoor({ request: req(p, { headers: { Cookie: cookie } }), env });
+    assert.equal(res.status, 200, p);
+    assert.match(await res.text(), /id="code-app"/);
+    assert.equal(res.headers.get("Cache-Control"), "no-store");
+    assert.equal(res.headers.get("X-Robots-Tag"), "noindex");
+  }
+  assert.deepEqual([...new Set(served)], ["/code/"]);
+  assert.equal((await codeDoor({ request: req("/code/", { method: "POST", headers: { Cookie: cookie }, body: {} }), env })).status, 405);
+});
+
+test("code: the routes are the plan's", () => {
+  assert.deepEqual(match("/code"), { name: "home", params: {} });
+  assert.deepEqual(match("/code/"), { name: "home", params: {} });
+  for (const [p, n] of [["/code/inbox", "inbox"], ["/code/issues", "issues"], ["/code/pulls", "pulls"], ["/code/repos", "repos"], ["/code/new", "new"], ["/code/search", "search"], ["/code/settings", "settings"], ["/code/design", "design"], ["/code/organizations/new", "org-new"]]) {
+    assert.equal(match(p).name, n, p);
+  }
+  assert.deepEqual(match("/code/studio"), { name: "owner", params: { owner: "studio" } });
+  assert.deepEqual(match("/code/studio/site"), { name: "repo", params: { owner: "studio", repo: "site", section: "overview", rest: [] } });
+  assert.deepEqual(match("/code/studio/site/code/src/main.ts").params.rest, ["src", "main.ts"]);
+  for (const s of ["overview", "code", "issues", "pulls", "agents", "actions", "projects", "security", "insights", "settings", "inbox"]) assert.equal(match(`/code/a/b/${s}`).params.section, s);
+  assert.equal(match("/code/a/b/wiki").name, "notfound");
+});
+
+test("code: the app's source is never published, and its pages are not in the sitemap", () => {
+  assert.equal(isBlockedPath("/code-app/src/main.jsx"), true);
+  assert.equal(isBlockedPath("/CODE-APP/src/lib.js"), true);
+  assert.equal(isBlockedPath("/code/"), false);
+  const routes = JSON.parse(fs.readFileSync(path.join(ROOT, "_routes.json"), "utf8")).include;
+  for (const r of ["/code", "/code/*", "/code-app/*"]) assert.ok(routes.includes(r), r);
+  assert.doesNotMatch(fs.readFileSync(path.join(ROOT, "sitemap.xml"), "utf8"), /kanasaka\.com\/code\//);
+});
+
+test("code: the site links to it from the nav, the header bar and the menu's quick links", () => {
+  const shell = fs.readFileSync(path.join(ROOT, "assets/js/shell.js"), "utf8");
+  assert.match(shell, /\{ label: "Code", href: "\/code\/" \}/);
+  assert.match(shell, /class="header-primary"[^']*<a href="\/code\/">Code<\/a>/);
+  const page = fs.readFileSync(path.join(ROOT, "code/index.html"), "utf8");
+  assert.match(page, /<meta name="robots" content="noindex">/);
+  assert.match(page, /\/assets\/css\/code\.css\?v=[a-f0-9]{8}/);
+  assert.match(page, /<script type="module" src="\/assets\/code\/app\.js\?v=[a-f0-9]{8}"><\/script>/);
+});
+
+test("code: the stylesheet uses only the site's type, tracking and radius tokens", () => {
+  const css = fs.readFileSync(path.join(ROOT, "assets/css/code.css"), "utf8");
+  for (const m of css.matchAll(/font-size:\s*([^;]+);/g)) assert.match(m[1], /^var\(--text-/, m[0]);
+  for (const m of css.matchAll(/letter-spacing:\s*([^;]+);/g)) assert.match(m[1], /^var\(--tracking-/, m[0]);
+  for (const m of css.matchAll(/border-radius:\s*([^;]+);/g)) assert.match(m[1], /^var\(--radius\)$/, m[0]);
+  assert.doesNotMatch(css, /box-shadow:\s*(?!none)/, "no shadows");
+});

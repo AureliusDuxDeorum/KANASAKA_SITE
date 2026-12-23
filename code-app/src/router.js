@@ -1,0 +1,51 @@
+// Client routing inside /code/. Every address is a real URL (the /code/ Function serves the shell for all of them), so reloads, links and
+// back/forward work. Links with data-nav or a same-origin /code/ href are handled here; everything else is a normal page load.
+import { useEffect, useState } from "preact/hooks";
+
+export const BASE = "/code";
+const listeners = new Set();
+
+export function navigate(to, { replace = false } = {}) {
+  if (replace) history.replaceState(null, "", to);
+  else history.pushState(null, "", to);
+  window.scrollTo(0, 0);
+  listeners.forEach((f) => f());
+}
+
+export function useLocation() {
+  const [loc, setLoc] = useState(location.pathname + location.search);
+  useEffect(() => {
+    const on = () => setLoc(location.pathname + location.search);
+    listeners.add(on);
+    window.addEventListener("popstate", on);
+    return () => (listeners.delete(on), window.removeEventListener("popstate", on));
+  }, []);
+  return loc;
+}
+
+/** Turns a /code/ path into a route: { name, params }. */
+export function match(pathname) {
+  const p = pathname.replace(/\/+$/, "").slice(BASE.length).split("/").filter(Boolean).map(decodeURIComponent);
+  const GLOBAL = { "": "home", inbox: "inbox", issues: "issues", pulls: "pulls", repos: "repos", new: "new", search: "search", settings: "settings", design: "design" };
+  if (p.length === 0) return { name: "home", params: {} };
+  if (p.length === 1 && GLOBAL[p[0]] && p[0] !== "") return { name: GLOBAL[p[0]], params: {} };
+  if (p.length === 2 && p[0] === "organizations" && p[1] === "new") return { name: "org-new", params: {} };
+  if (p.length === 1) return { name: "owner", params: { owner: p[0] } };
+  const [owner, repo, section = "overview", ...rest] = p;
+  const SECTIONS = ["overview", "code", "issues", "pulls", "agents", "actions", "projects", "security", "insights", "settings", "inbox"];
+  if (!SECTIONS.includes(section)) return { name: "notfound", params: {} };
+  return { name: "repo", params: { owner, repo, section, rest } };
+}
+
+/** Follows in-app links without a page load. */
+export function installLinkHandler() {
+  document.addEventListener("click", (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest && e.target.closest("a[href]");
+    if (!a || a.target || a.hasAttribute("download")) return;
+    const url = new URL(a.href, location.href);
+    if (url.origin !== location.origin || !(url.pathname === BASE || url.pathname.startsWith(BASE + "/"))) return;
+    e.preventDefault();
+    if (url.pathname + url.search !== location.pathname + location.search) navigate(url.pathname + url.search);
+  });
+}

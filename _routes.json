@@ -3,6 +3,9 @@
   "include": [
     "/api/*",
     "/git/*",
+    "/code-app/*",
+    "/code/*",
+    "/code",
     "/.well-known/*",
     "/functions/*",
     "/migrations/*",

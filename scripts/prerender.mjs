@@ -27,7 +27,7 @@ import { fileURLToPath } from "node:url";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-const SKIP_DIRS = new Set([".git", ".github", ".wrangler", "node_modules", "functions", "tests", "docs", "scripts", "migrations", "assets", ".well-known"]);
+const SKIP_DIRS = new Set([".git", ".github", ".wrangler", "node_modules", "functions", "tests", "docs", "scripts", "migrations", "assets", ".well-known", "code-app"]);
 
 export function loadShell() {
   const sandbox = {};
@@ -74,7 +74,7 @@ export const OG_IMAGE = "/assets/images/og-default.png";
 
 // Pages that are reachable but must not be advertised: not in the sitemap, no
 // share tags. (Everything robots.txt disallows is covered by its prefixes.)
-export const UNLISTED_PREFIXES = ["/account/", "/admin/", "/login/", "/register/", "/verify/", "/forgot-password/", "/reset-password/", "/link/"];
+export const UNLISTED_PREFIXES = ["/code/", "/account/", "/admin/", "/login/", "/register/", "/verify/", "/forgot-password/", "/reset-password/", "/link/"];
 
 function attr(value) {
   return String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -138,7 +138,7 @@ function setSeo(html, info) {
   return html.slice(0, at) + block + "\n" + html.slice(at);
 }
 
-const ASSET_RE = /(\/assets\/(?:js|css)\/[A-Za-z0-9._-]+\.(?:js|css))\?v=[A-Za-z0-9]+/g;
+const ASSET_RE = /(\/assets\/(?:js|css|code)\/[A-Za-z0-9._-]+\.(?:js|css))\?v=[A-Za-z0-9]+/g;
 const MAIN_JS = "/assets/js/main.js";
 
 function hashOf(bytes) {
