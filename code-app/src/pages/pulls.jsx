@@ -528,6 +528,7 @@ function MergeBox({ owner, repo, p, info, manage, own, call }) {
               ))}
             </p>
           ) : null}
+          {p.protection?.blocked ? <p class="code-state-text">{p.protection.blocked}</p> : null}
           {mayMerge ? (
             <div class="code-filter">
               <select class="code-select" value={method} onChange={(e) => pick(e.currentTarget.value)} aria-label="Merge method">
@@ -537,7 +538,7 @@ function MergeBox({ owner, repo, p, info, manage, own, call }) {
                   </option>
                 ))}
               </select>
-              <Button disabled={method === "rebase" && !st.linear} onClick={() => (setTitle(""), setConfirm(true))}>
+              <Button disabled={(method === "rebase" && !st.linear) || Boolean(p.protection?.blocked)} onClick={() => (setTitle(""), setConfirm(true))}>
                 {method === "squash" ? "Squash and merge" : method === "rebase" ? "Rebase and merge" : "Merge"}
               </Button>
             </div>

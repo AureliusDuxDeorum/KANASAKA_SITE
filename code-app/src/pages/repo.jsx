@@ -110,6 +110,7 @@ function Overview({ owner, repo, info }) {
 
 const SETTINGS = [
   ["general", "General"],
+  ["branches", "Branches"],
   ["danger", "Danger zone"],
 ];
 
@@ -165,6 +166,7 @@ function Settings({ me, owner, repo, info, reload, refreshMe }) {
         </p>
         <SaveRow busy={busy} />
       </form>
+      <Protection owner={owner} repo={repo} info={info} />
       <section id="danger" class="code-section" aria-label="Danger zone">
         <h2 class="code-section-title">Danger zone</h2>
         <div class="callout code-danger">
@@ -232,5 +234,89 @@ function Settings({ me, owner, repo, info, reload, refreshMe }) {
         </Dialog>
       ) : null}
     </RepoFrame>
+  );
+}
+
+/** Settings → Branches: protection rules (a branch name, or a pattern with *). */
+function Protection({ owner, repo, info }) {
+  const rules = useData(() => api(repoApi(owner, repo, "protection")), `${owner}/${repo}:protection`);
+  const blank = { pattern: info.head, pull: true, approvals: 0, checks: false, history: true, keep: true };
+  const [edit, setEdit] = useState(null);
+  const save = () =>
+    api(repoApi(owner, repo, "protection"), { method: "POST", body: { ...edit, approvals: Number(edit.approvals) } }).then(
+      () => (setEdit(null), rules.reload(), toast("Saved.")),
+      (e) => toast(e.message, "error"),
+    );
+  const remove = (pattern) => api(`${repoApi(owner, repo, "protection")}?pattern=${enc(pattern)}`, { method: "DELETE" }).then(() => rules.reload(), (e) => toast(e.message, "error"));
+  const words = (r) => [r.pull ? "pull requests only" : null, r.approvals ? `${r.approvals} ${r.approvals === 1 ? "approval" : "approvals"}` : null, r.checks ? "checks pass" : null, r.history ? "no force pushes" : null, r.keep ? "not deleted" : null].filter(Boolean);
+  const check = (key, label) => (
+    <label class="code-check">
+      <input type="checkbox" checked={edit[key]} onChange={(e) => setEdit({ ...edit, [key]: e.currentTarget.checked })} /> {label}
+    </label>
+  );
+  return (
+    <section id="branches" class="code-section" aria-label="Branches">
+      <div class="code-toolbar">
+        <h2 class="code-section-title">Branches</h2>
+        <Button variant="secondary" onClick={() => setEdit(blank)}>
+          Add rule
+        </Button>
+      </div>
+      {rules.error ? (
+        <ErrorState error={rules.error} onRetry={rules.reload} what="Branch rules" />
+      ) : !rules.data ? (
+        <Loading rows={2} />
+      ) : rules.data.rules.length === 0 ? (
+        <Empty title="No protected branches" />
+      ) : (
+        <List label="Branch rules">
+          {rules.data.rules.map((r) => (
+            <Row
+              key={r.pattern}
+              mark={<span class="code-mono">⎇</span>}
+              title={r.pattern}
+              meta={words(r)}
+              end={
+                <span class="code-actions">
+                  <button type="button" class="code-linkbtn" onClick={() => setEdit({ ...r })}>
+                    Edit
+                  </button>
+                  <button type="button" class="code-linkbtn" onClick={() => remove(r.pattern)}>
+                    Delete
+                  </button>
+                </span>
+              }
+            />
+          ))}
+        </List>
+      )}
+      {edit ? (
+        <Dialog
+          title="Branch rule"
+          onClose={() => setEdit(null)}
+          actions={
+            <>
+              <Button variant="secondary" onClick={() => setEdit(null)}>
+                Cancel
+              </Button>
+              <Button disabled={!edit.pattern.trim()} onClick={save}>
+                Save
+              </Button>
+            </>
+          }
+        >
+          <Field label="Branch or pattern" id="bp-pattern">
+            <input id="bp-pattern" class="code-input code-mono" value={edit.pattern} onInput={(e) => setEdit({ ...edit, pattern: e.currentTarget.value.trim() })} maxLength={200} placeholder="release/*" />
+          </Field>
+          {check("pull", "Pull requests only")}
+          <Field label="Approvals" id="bp-approvals">
+            <input id="bp-approvals" class="code-input" type="number" min="0" max="10" value={edit.approvals} onInput={(e) => setEdit({ ...edit, approvals: e.currentTarget.value })} />
+          </Field>
+          {check("checks", "Checks must pass")}
+          {check("history", "No force pushes")}
+          {check("keep", "Cannot be deleted")}
+        </Dialog>
+      ) : null}
+    </section>
   );
 }
