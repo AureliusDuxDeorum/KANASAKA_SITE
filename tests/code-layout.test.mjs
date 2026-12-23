@@ -41,10 +41,16 @@ const PAGES = () => [
   `/code/${repo}/pulls`,
   ...(found.pull ? [`/code/${repo}/pulls/${found.pull}`, `/code/${repo}/pulls/${found.pull}/files`, `/code/${repo}/pulls/${found.pull}/checks`, `/code/${repo}/pulls/${found.pull}/reviews`] : []),
   `/code/${repo}/agents`,
+  ...["add", "activity", "policies"].map((v) => `/code/${repo}/agents/${v}`),
+  ...(found.agent ? ["", "/pulls", "/jobs"].map((t) => `/code/${repo}/agents/${found.agent}${t}`) : []),
   `/code/${repo}/actions`,
-  ...(found.run ? [`/code/${repo}/actions/runs/${found.run}`] : []),
+  ...["workflows", "waiting", "failed", "scheduled", "usage", "new", "run"].map((v) => `/code/${repo}/actions/${v}`),
+  ...(found.workflow ? [`/code/${repo}/actions/workflows/${encodeURIComponent(found.workflow)}`] : []),
+  ...(found.run ? [`/code/${repo}/actions/runs/${found.run}`, `/code/${repo}/actions/runs/${found.run}/log`, `/code/${repo}/actions/runs/${found.run}/artifacts`] : []),
   `/code/${repo}/projects`,
-  ...(found.project ? [`/code/${repo}/projects/${found.project}`, `/code/${repo}/projects/${found.project}?view=table`] : []),
+  `/code/${repo}/projects/closed`,
+  `/code/${repo}/projects/new`,
+  ...(found.project ? ["", "?view=table", "/columns", "/archived", "/insights", "/settings"].map((t) => `/code/${repo}/projects/${found.project}${t}`) : []),
   `/code/${repo}/security`,
   `/code/${repo}/insights`,
   `/code/${repo}/inbox`,
@@ -79,6 +85,8 @@ before(async () => {
   found.pull = (await get("pulls?state=all"))?.pulls?.[0]?.number;
   found.run = (await get("actions"))?.runs?.[0]?.id;
   found.project = (await get("projects"))?.boards?.[0]?.id;
+  found.workflow = (await get("actions"))?.workflows?.[0]?.file;
+  found.agent = (await get("agents"))?.agents?.[0]?.id;
 });
 after(async () => {
   await browser?.close();
@@ -86,7 +94,7 @@ after(async () => {
 
 for (const theme of ["dark", "light"]) {
   for (const width of WIDTHS) {
-    test(`layout ${width}px ${theme}`, { skip: !on, timeout: 120_000 }, async () => {
+    test(`layout ${width}px ${theme}`, { skip: !on, timeout: 600_000 }, async () => {
       const page = await context.newPage({ viewport: { width, height: width < 768 ? 812 : 1000 } });
       await page.setViewportSize({ width, height: width < 768 ? 812 : 1000 });
       // The site's own settings, read before the first paint: this theme, and motion off (the plan's layout runs are without motion).

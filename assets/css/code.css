@@ -2311,3 +2311,9 @@ html[data-code-font="system"] :is(.code-black, .code-lines, .code-diff-table) {
 .code-subnav.code-scroll::-webkit-scrollbar {
   display: none;
 }
+.code-agent-work.code-agent-work--one {
+  grid-template-columns: minmax(0, 1fr);
+}
+.code-log--page {
+  max-height: none;
+}

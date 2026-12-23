@@ -36,10 +36,10 @@ export function Repo({ me, params, refreshMe }) {
   if (section === "issues") return <IssuesSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} me={me} />;
   if (section === "inbox") return <InboxPage me={me} owner={owner} repo={repo} />;
   if (section === "projects") return <ProjectsSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} />;
-  if (section === "security") return <SecuritySection owner={owner} repo={repo} info={info.data} />;
-  if (section === "insights") return <InsightsSection owner={owner} repo={repo} />;
+  if (section === "security") return <SecuritySection owner={owner} repo={repo} info={info.data} rest={params.rest || []} />;
+  if (section === "insights") return <InsightsSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} />;
   if (section === "actions") return <ActionsSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} />;
-  if (section === "agents") return <AgentsSection owner={owner} repo={repo} />;
+  if (section === "agents") return <AgentsSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} />;
   if (section === "pulls") return <PullsSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} me={me} />;
   if (section === "settings") return <Settings me={me} owner={owner} repo={repo} info={info.data} reload={info.reload} refreshMe={refreshMe} />;
   return (
