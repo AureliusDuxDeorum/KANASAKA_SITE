@@ -1273,7 +1273,7 @@ a.code-row:hover .code-status {
   font-family: var(--font-display);
   font-size: var(--text-sm);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--tracking-label);
 }
 .code-log {
   margin: 0;
