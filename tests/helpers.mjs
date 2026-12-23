@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { createSession } from "../functions/lib/auth.js";
 import { clearAuthSchemaCache } from "../functions/lib/schema.js";
+import { CURRENT_TOS_VERSION } from "../functions/lib/terms.js";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const ORIGIN = "https://kanasaka.com";
@@ -78,6 +79,9 @@ export async function insertUser(env, fields = {}) {
     email_verified: 1,
     role: "user",
     totp_enabled: 0,
+    // Test people have accepted the current Terms unless a test says otherwise.
+    tos_version: CURRENT_TOS_VERSION,
+    tos_accepted_at: "2026-12-01 00:00:00",
     ...fields,
   };
   const keys = Object.keys(row);

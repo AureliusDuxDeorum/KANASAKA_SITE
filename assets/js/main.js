@@ -327,7 +327,7 @@
         return;
       }
 
-      loadScript("/assets/js/tos.js?v=40862158").then(resolve);
+      loadScript("/assets/js/tos.js?v=2d023c36").then(resolve);
     });
   }
 
@@ -407,6 +407,13 @@
 
     if (window.KanasakaAuth) {
       await window.KanasakaAuth.initSession();
+      // The Terms changed since this account accepted them: it accepts again (or signs out) before anything else.
+      const s = window.KanasakaAuth.getSession();
+      if (s.authenticated && s.termsAccepted === false && !/^\/legal\//.test(location.pathname)) {
+        loadTerms().then(function () {
+          if (window.KanasakaTerms && window.KanasakaTerms.require) window.KanasakaTerms.require();
+        });
+      }
     }
 
     refreshHeader();

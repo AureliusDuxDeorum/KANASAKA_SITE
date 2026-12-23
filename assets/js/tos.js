@@ -1,6 +1,6 @@
 (function () {
   var TOS_KEY = "kanasaka-tos-accepted";
-  var TOS_VERSION = "14";
+  var TOS_VERSION = "15";
   var SHOW_DELAY_MS = 400;
 
   var TERMS_HTML =
@@ -10,7 +10,7 @@
     "</section>" +
     '<section class="tos-section">' +
     "<h3>2. Description of Service</h3>" +
-    "<p>KANASAKA provides an informational website, user accounts, downloads of KANASAKA software, a free public download of KS_Link (a separate messaging service described in Section 14), downloads of KS_C (a coding agent described in Section 15), support and contact channels, and related online services. Features and product availability may change, be limited, or be withdrawn during active development.</p>" +
+    "<p>KANASAKA provides an informational website, user accounts, downloads of KANASAKA software, a free public download of KS_Link (a separate messaging service described in Section 14), downloads of KS_C (a coding agent described in Section 15), KS_D and its private repositories with Code at kanasaka.com/code (described in Section 16), support and contact channels, and related online services. Features and product availability may change, be limited, or be withdrawn during active development.</p>" +
     "</section>" +
     '<section class="tos-section">' +
     "<h3>3. Eligibility</h3>" +
@@ -84,13 +84,24 @@
     "<p>KS_C is pre-release software: it may be incomplete or unstable, may contain security issues not yet discovered, and may change without notice. It is provided as is under the disclaimers in Section 9.</p>" +
     "</section>" +
     '<section class="tos-section">' +
-    "<h3>16. Governing Law</h3>" +
+    "<h3>16. KS_D and Code</h3>" +
+    "<p>KS_D is a desktop app for Windows and Linux, and an online service for private repositories. Code, at kanasaka.com/code, is where you use those repositories on the web: their files and history, issues, pull requests, projects, automated runs and the checks described below. Both require a KANASAKA account. KS_D's Vault keeps encrypted databases on your own computer; they are not uploaded to us, and an agent reaches them only through the app on that computer, as far as you allow.</p>" +
+    "<p><strong>Your content.</strong> The files, commits, issues, comments, pull requests, reviews and other material you put in a repository remain yours. You give us the permission we need to store, copy, process and display that material in order to provide the service to you and to the people you give access to: for example to show it, to compare and merge branches, to run the workflows you set up, and to check it as described below. You are responsible for what you store and share, including that you have the right to do so and that it does not break these Terms or the law.</p>" +
+    "<p><strong>Personal repositories and organizations.</strong> Repositories you create for yourself are private: they are reachable only from your account, the git tokens you make and the agents you connect, and they are never shared with other accounts. You may create an organization and invite other KANASAKA accounts to it. Its administrators decide who may read, write, maintain or administer each of its repositories, how much runner time members may use, and whether members' agents may work in them; they are responsible for whom they let in and for removing access. Organization repositories belong to the organization. When a member leaves or is removed, their access ends, and what they contributed stays in the organization's repositories.</p>" +
+    "<p><strong>Agents.</strong> You can connect AI agents to your account and let them read or change repositories. An agent writes only to branches of its own, never directly to the default branch; merging its work is a step for you or someone with the right access. You are responsible for the agents you connect, the access you give them and reviewing their changes before you merge them. You can limit, pause or remove an agent for each repository, and end its connection at any time.</p>" +
+    "<p><strong>Actions.</strong> Workflows you add to a repository run your commands in isolated containers we operate, with a limited set of internet hosts they can reach and limits on running time and on how many runs may happen at once, per account and per organization. Runs may only be used to build, test and check your own software. In particular you may not use them for cryptocurrency mining, for attacking, scanning or overloading other systems, for sending unsolicited messages, or to get around these limits. Run logs and files a run leaves behind are kept for 30 days.</p>" +
+    "<p><strong>Security and quality checks.</strong> To help you, we check what you push for text that looks like a credential, such as an API key or a private key, and record where it was found, without storing the credential itself. We also compare the package names and exact versions listed in your lockfiles with the public advisory database OSV (osv.dev, operated by Google); only those package names and versions are sent to it, never your code. These checks are aids: they do not find every problem and are no guarantee of security.</p>" +
+    "<p><strong>Deleting.</strong> A repository you delete is kept for 14 days, during which you can restore it, and is then erased. Deleting your KANASAKA account erases your personal repositories at once, including those in the trash, together with your inbox and the git tokens you made. An organization in which you are the only member is deleted with its repositories; an organization with other members continues, and if you are its only administrator you must first make another member administrator.</p>" +
+    "<p><strong>Limits and availability.</strong> Repositories have a storage limit and runs have time limits, which we may change. KS_D and Code are pre-release: they may be incomplete or unstable, may contain security issues not yet discovered, and may change without notice. They are provided as is under the disclaimers in Section 9. Keep your own copies of anything important; you can clone a repository with git at any time.</p>" +
+    "</section>" +
+    '<section class="tos-section">' +
+    "<h3>17. Governing Law</h3>" +
     "<p>These Terms are governed by the laws of Germany, excluding conflict-of-law rules. Mandatory consumer protections in your country of residence remain unaffected where applicable.</p>" +
     "</section>" +
     '<section class="tos-section">' +
-    "<h3>17. Contact</h3>" +
+    "<h3>18. Contact</h3>" +
     "<p>Questions about these Terms: <a href=\"mailto:contactns@kanasaka.com\">contactns@kanasaka.com</a></p>" +
-    "<p class=\"tos-effective\">Effective date: 6 December 2026</p>" +
+    "<p class=\"tos-effective\">Effective date: 23 December 2026</p>" +
     "</section>";
 
   var scheduled = false;
@@ -182,7 +193,75 @@
     scheduleShow();
   }
 
+  // A signed-in account that has not accepted the current Terms (they changed since it did) is asked before anything else: the
+  // full text, an agreement box, Accept, or Sign out. The quiet notice above is for visitors; this one does not go away by itself.
+  var required = false;
+  function require() {
+    if (required) return;
+    required = true;
+    var overlay = document.createElement("div");
+    overlay.className = "tos-overlay";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-labelledby", "tos-required-title");
+    overlay.innerHTML =
+      '<div class="tos-dialog">' +
+      '<div class="tos-dialog-header"><h2 id="tos-required-title">Updated Terms of Service</h2>' +
+      '<p>The Terms and the <a href="/legal/privacy/">Privacy Policy</a> now cover KS_D and Code. Accept them to keep using your account.</p></div>' +
+      '<div class="tos-dialog-body" tabindex="0">' + TERMS_HTML + "</div>" +
+      '<div class="tos-dialog-footer">' +
+      '<label class="tos-accept-label"><input type="checkbox" id="tos-required-agree"> I agree to the Terms of Service and the Privacy Policy.</label>' +
+      '<p class="tos-required-error" role="alert" hidden></p>' +
+      '<div class="tos-required-actions"><button type="button" class="button" id="tos-required-accept" disabled>Accept</button>' +
+      '<button type="button" class="button secondary" id="tos-required-out">Sign out</button></div>' +
+      "</div></div>";
+    document.body.appendChild(overlay);
+    document.body.classList.add("tos-open");
+    ["site-header", "main-content", "site-footer"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.setAttribute("inert", "");
+    });
+    var agree = overlay.querySelector("#tos-required-agree");
+    var accept = overlay.querySelector("#tos-required-accept");
+    var error = overlay.querySelector(".tos-required-error");
+    agree.addEventListener("change", function () {
+      accept.disabled = !agree.checked;
+    });
+    accept.addEventListener("click", function () {
+      accept.disabled = true;
+      fetch("/api/tos/accept", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tosVersion: TOS_VERSION }) })
+        .then(function (r) {
+          if (!r.ok) throw new Error("not saved");
+          try {
+            localStorage.setItem(TOS_KEY, TOS_VERSION);
+            localStorage.setItem(COOKIE_ACK_KEY, "1");
+          } catch (err) {
+            /* storage blocked: the account has it */
+          }
+          // Pages that waited for this (Code) start over with the Terms accepted.
+          location.reload();
+        })
+        .catch(function () {
+          error.textContent = "That did not go through. Try again.";
+          error.hidden = false;
+          accept.disabled = !agree.checked;
+        });
+    });
+    overlay.querySelector("#tos-required-out").addEventListener("click", function () {
+      var done = function () {
+        location.href = "/";
+      };
+      if (window.KanasakaAuth && window.KanasakaAuth.logout) window.KanasakaAuth.logout().then(done, done);
+      else done();
+    });
+    window.requestAnimationFrame(function () {
+      overlay.classList.add("is-visible");
+      agree.focus();
+    });
+  }
+
   window.KanasakaTerms = {
+    require: require,
     init: init,
     isAccepted: isAccepted,
     TERMS_HTML: TERMS_HTML,

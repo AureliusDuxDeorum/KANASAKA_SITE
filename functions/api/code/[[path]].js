@@ -22,6 +22,7 @@
 //   GET    orgs/<org>/audit   DELETE orgs/<org>                    (admins; an organization is deleted only when it holds no repos)
 //   GET    invites  POST invites/<org>/accept | decline
 import { errorResponse, jsonResponse } from "../../lib/auth.js";
+import { CURRENT_TOS_VERSION } from "../../lib/terms.js";
 import { agentPrefix, hubAvailable, hubCall, hubRaw, ownerFrom, repoTierFor } from "../../lib/ksd-hub.js";
 import { AGENT_LEVELS, agentAccess, agentIdOf, agentsOf, saveAccess } from "../../lib/code-agents.js";
 import { requireSameOrigin } from "../../lib/security.js";
@@ -53,7 +54,9 @@ export async function onRequest({ request, env, params }) {
   }
   const { user } = await ownerFrom(request, env);
   if (!user) return errorResponse("Log in to use Code.", 401);
-  const full = await env.DB.prepare("SELECT id, email, account_id, display_name FROM users WHERE id = ?").bind(user.id).first();
+  const full = await env.DB.prepare("SELECT id, email, account_id, display_name, tos_version FROM users WHERE id = ?").bind(user.id).first();
+  // The Terms changed: Code waits until this account has accepted them again (the site shows them).
+  if (full && full.tos_version !== CURRENT_TOS_VERSION) return jsonResponse({ error: "Accept the updated Terms of Service first.", terms: true }, 403);
   const me = { ...user, ...full };
   const parts = [].concat(params.path || []).map((p) => String(p));
   const url = new URL(request.url);

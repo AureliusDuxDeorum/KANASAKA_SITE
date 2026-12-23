@@ -10,7 +10,8 @@ import {
   loginPasswordValidationError,
   passwordPolicyError,
 } from "./password-policy.js";
-import { getAuthSchema, usersHaveKsStocksSubscriptionColumns } from "./schema.js";
+import { getAuthSchema, usersHaveKsStocksSubscriptionColumns, usersHaveTosColumns } from "./schema.js";
+import { CURRENT_TOS_VERSION } from "./terms.js";
 import { ksStocksEntitlementFromUser } from "./ks-stocks-access.js";
 import { generateNumericCode, generateRawToken, hashSecret } from "./tokens.js";
 import { applyDuePendingRoleChanges } from "./pending-changes.js";
@@ -326,9 +327,9 @@ export async function deleteAllUserSessions(env, userId) {
 
 async function loadSessionUser(env, tokenHash, schema) {
   const hasKsStocksColumns = await usersHaveKsStocksSubscriptionColumns(env);
-  const subscriptionSelect = hasKsStocksColumns
-    ? ", u.ks_stocks_subscription_status, u.ks_stocks_subscription_ends_at"
-    : "";
+  const subscriptionSelect =
+    (hasKsStocksColumns ? ", u.ks_stocks_subscription_status, u.ks_stocks_subscription_ends_at" : "") +
+    ((await usersHaveTosColumns(env)) ? ", u.tos_version" : "");
 
   if (schema.sessionsHashed) {
     return env.DB.prepare(
@@ -563,7 +564,7 @@ export function errorMessage(err) {
 }
 
 export async function insertUser(env, email, passwordHash, tosVersion, accountId) {
-  const { usersHaveTosColumns, usersHaveAccountIdColumn } = await import("./schema.js");
+  const { usersHaveAccountIdColumn } = await import("./schema.js");
   const hasTos = await usersHaveTosColumns(env);
   const hasAccountId = await usersHaveAccountIdColumn(env);
 
@@ -655,6 +656,8 @@ export function sessionPayload(user, env) {
     avatarUrl: hasAvatar ? "/api/account/avatar?v=" + version : null,
     initials: initialsFromUser(user),
     twoFactorEnabled: Boolean(user && user.totp_enabled),
+    // Whether this account accepted the current Terms (the site asks again, and Code waits, until it has).
+    termsAccepted: user.tos_version === undefined ? true : user.tos_version === CURRENT_TOS_VERSION,
     ...ksStocksEntitlementFromUser(user),
   };
 

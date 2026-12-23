@@ -34,16 +34,16 @@
   <link rel="preload" href="/assets/fonts/ChakraPetch-Regular-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/ShareTechMono-Regular-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/css/tokens.css?v=50c811b7">
-  <link rel="stylesheet" href="/assets/css/style.css?v=6ba4d8a4">
+  <link rel="stylesheet" href="/assets/css/style.css?v=2cb39417">
   <link rel="stylesheet" href="/assets/css/redesign.css?v=1c308070">
   <link rel="stylesheet" href="/assets/css/components.css?v=0b1937a9">
   <link rel="stylesheet" href="/assets/css/motion.css?v=bc14b915">
   <link rel="stylesheet" href="/assets/css/console.css?v=84f8057e">
   <script src="/assets/js/motion-boot.js?v=f8e0d7cb"></script>
   <script defer src="/assets/js/password-policy.js?v=798cda94"></script>
-  <script defer src="/assets/js/auth.js?v=9538b56c"></script>
+  <script defer src="/assets/js/auth.js?v=8b30126d"></script>
   <script defer src="/assets/js/shell.js?v=fe9a3712"></script>
-  <script defer src="/assets/js/main.js?v=71a97e76"></script>
+  <script defer src="/assets/js/main.js?v=1eb7fa07"></script>
 </head>
 <body>
 <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -60,7 +60,7 @@
         <a href="/">Home</a><span aria-hidden="true">/</span><a href="/legal/">Legal</a><span aria-hidden="true">/</span><span aria-current="page">Privacy Policy</span>
       </nav>
       <h1>Privacy Policy</h1>
-      <p class="page-lead">Effective date: 16 December 2026</p>
+      <p class="page-lead">Effective date: 23 December 2026</p>
     </div>
   </section>
 
@@ -100,8 +100,8 @@
 
       <section class="tos-section">
         <h2>5. Processors and Hosting</h2>
-        <p>We use trusted infrastructure providers to operate the Site, including Cloudflare (hosting, security, database, object storage), Resend (transactional email), and Twilio (SMS verification when 2FA is enabled). These providers process data on our behalf under appropriate contractual safeguards.</p>
-        <p>If you choose &ldquo;Continue with Google&rdquo;, Google (Google Ireland Limited, or Google LLC in the United States) acts as an identity provider and is an independent controller for the data it holds about you: it sees that you are signing in to kanasaka.com and processes that under its own <a href="https://policies.google.com/privacy" rel="noopener">privacy policy</a>. We do not send Google anything about your use of the Site.</p>
+        <p>We use trusted infrastructure providers to operate the Site, including Cloudflare (hosting, security, database, object storage, and the containers that run Actions for KS_D repositories), Resend (transactional email), and Twilio (SMS verification when 2FA is enabled). These providers process data on our behalf under appropriate contractual safeguards.</p>
+        <p>If you choose &ldquo;Continue with Google&rdquo;, Google (Google Ireland Limited, or Google LLC in the United States) acts as an identity provider and is an independent controller for the data it holds about you: it sees that you are signing in to kanasaka.com and processes that under its own <a href="https://policies.google.com/privacy" rel="noopener">privacy policy</a>. Apart from the dependency check described in Section 13, which sends the names and versions of packages listed in a repository&rsquo;s lockfiles to the OSV advisory database that Google operates, we do not send Google anything about your use of the Site.</p>
       </section>
 
       <section class="tos-section">
@@ -111,7 +111,7 @@
 
       <section class="tos-section">
         <h2>7. Retention</h2>
-        <p>We retain account data while your account is active and for a reasonable period afterward for security, backup, and legal purposes. Security logs are retained for a limited period. You may request account deletion through your account settings.</p>
+        <p>We retain account data while your account is active and for a reasonable period afterward for security, backup, and legal purposes. Security logs are retained for a limited period. You may request account deletion through your account settings. For KS_D repositories, Section 13 sets out what is kept and for how long.</p>
       </section>
 
       <section class="tos-section">
@@ -152,12 +152,22 @@
       </section>
 
       <section class="tos-section">
-        <h2>13. Changes</h2>
+        <h2>13. KS_D and Code</h2>
+        <p>KS_D keeps your private repositories online, and Code at kanasaka.com/code is where you use them on the web. This section describes what we store for that and for how long. The Vault databases of the KS_D app stay encrypted on your own computer and are not uploaded to us.</p>
+        <p><strong>What we store.</strong> The contents of your repositories (files, commits, branches) and what you and the people you give access to add around them: issues, comments, labels, pull requests, reviews, line comments, projects, branch protection rules and workflow runs with their logs and the files they leave. With each of these we store who did it (your account or the agent acting for it) and when. For organizations we store their name, members, roles, each member&rsquo;s access to each repository, limits, invitations and a log of administrative changes. For the agents you connect we store which repositories they may use and how far, and whether you paused them. Your inbox holds pointers to the issues, pull requests and runs that concern you, with the reason (for example that you were assigned or mentioned), who acted, and whether you read it; it does not copy their contents.</p>
+        <p><strong>Who sees it.</strong> Your personal repositories are visible only to you and to the agents and git tokens you allow. In an organization, members see the repositories they have access to, including the names of the people and agents who acted in them, and administrators see the organization&rsquo;s members, access and administrative log. When you mention someone with access to a repository, they get a pointer in their inbox.</p>
+        <p><strong>Checks.</strong> We scan what is pushed to a repository for text that looks like a credential and keep the place it was found with a shortened, masked form, never the credential itself. For the dependency check we send the names and exact versions of the packages listed in a repository&rsquo;s lockfiles to the public OSV advisory database at osv.dev, operated by Google, which returns the advisories that apply; we send nothing else, in particular no code and nothing that identifies you or the repository.</p>
+        <p><strong>Actions.</strong> Runs execute in containers operated for us by Cloudflare. A run sees a copy of the repository and can reach only a fixed list of package and download hosts. Its log and the files it leaves are kept for 30 days and then erased.</p>
+        <p><strong>Retention and deletion.</strong> Repository data is kept while the repository exists. A deleted repository is kept for 14 days, so that you can restore it, and then erased with everything stored for it. Deleting your KANASAKA account erases your personal repositories at once, including those in the trash, together with your inbox, your git tokens and your agents&rsquo; access; an organization in which you were the only member is erased with its repositories. Content you contributed to an organization that continues stays in its repositories, shown under the name you had. We process this data to provide the service you ask for (contract performance) and to keep it secure (our legitimate interest). The rights described in Section 8 apply.</p>
+      </section>
+
+      <section class="tos-section">
+        <h2>14. Changes</h2>
         <p>We may update this Privacy Policy from time to time. Material changes will be reflected by updating the effective date above.</p>
       </section>
 
       <section class="tos-section">
-        <h2>14. Contact</h2>
+        <h2>15. Contact</h2>
         <p>Privacy inquiries: <a href="mailto:contactns@kanasaka.com">contactns@kanasaka.com</a></p>
       </section>
     </article>

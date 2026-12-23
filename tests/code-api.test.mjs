@@ -359,3 +359,20 @@ test("code: every repo route is a plain 404 for people without access (never 403
   }
   assert.equal(w.hub.calls.length, before, "nothing reached the hub");
 });
+
+test("code: after the Terms change, Code waits until the person has accepted them again; the session says so", async () => {
+  const w = await world();
+  await w.env.DB.prepare("UPDATE users SET tos_version = '1' WHERE id = ?").bind(w.people.lena.id).run();
+  const r = await w.lena("GET", "me");
+  assert.equal(r.status, 403);
+  assert.equal(r.body.terms, true);
+  assert.equal((await w.lena("POST", "repos", { owner: "lena", name: "x" })).status, 403);
+  assert.equal((await w.max("GET", "me")).status, 200, "others are not held up");
+  const { onRequestGet: session } = await import("../functions/api/auth/session.js");
+  const s = await (await session({ request: req("/api/auth/session", { headers: { Cookie: w.people.lena.cookie } }), env: w.env })).json();
+  assert.equal(s.termsAccepted, false);
+  const { onRequestPost: accept } = await import("../functions/api/tos/accept.js");
+  const { CURRENT_TOS_VERSION } = await import("../functions/lib/terms.js");
+  assert.equal((await accept({ request: req("/api/tos/accept", { method: "POST", headers: { Cookie: w.people.lena.cookie }, body: { tosVersion: CURRENT_TOS_VERSION } }), env: w.env })).status, 200);
+  assert.equal((await w.lena("GET", "me")).status, 200);
+});
