@@ -186,7 +186,10 @@
   top: calc(100% + var(--space-1));
   right: 0;
 }
-.code-scrim--clear {
+/* Behind a dropdown menu: clear (nothing dims), and under the Code bar (z 150), so the menu inside the bar stays on top and takes the
+   click; a click anywhere else on the page lands here and closes the menu. */
+.code-scrim.code-scrim--clear {
+  z-index: 140;
   background: transparent;
 }
 .code-readme {
