@@ -499,3 +499,15 @@ test("code: blame, graph and a new branch reach the hub with the person's access
   const log = (await w.max("GET", "r/max/site/activity")).body.pushes;
   assert.deepEqual(log.map((p) => [p.ref, p.by]), [["refs/heads/main", "max"], ["refs/heads/agent/x/y", null]]);
 });
+
+test("code: the package list and the audit history are read with read access, and nothing else is opened", async () => {
+  const w = await world();
+  await w.max("POST", "repos", { name: "site" });
+  for (const p of ["packages", "history"]) {
+    assert.equal((await w.max("GET", `r/max/site/security/${p}`)).status, 200, p);
+    assert.equal(w.hub.last().path, `/repos/site/security/${p}`);
+    assert.equal((await w.lena("GET", `r/max/site/security/${p}`)).status, 404, p);
+  }
+  assert.equal((await w.max("POST", "r/max/site/security/packages", {})).status, 404);
+  assert.equal((await w.max("GET", "r/max/site/security/other")).status, 404);
+});

@@ -1,11 +1,15 @@
 /**
- * Insights (plan Phase 3): the default branch over the last 52 weeks -- commits, lines added and removed, contributors, languages -- and the
- * repo's runner time. Each chart has its numbers in a table beside it.
+ * Insights (plan Phase 3, redesign R6), each on its own page: Pulse (the last week or month), contributors, the community files, commits,
+ * lines added and removed, languages over the default branch's last 52 weeks, the dependency graph (packages by lockfile), the network of
+ * branches, runner time and what agents did. Each chart has its numbers in a table beside it.
+ *   /code/<o>/<r>/insights[/contributors|/community|/commits|/frequency|/languages|/dependencies|/network|/runners|/agents]
  */
-import { api, ago, bytes, repoApi } from "../lib.js";
+import { useMemo, useState } from "preact/hooks";
+import { api, ago, bytes, repoApi, repoPath } from "../lib.js";
 import { RepoFrame } from "../components/frame.jsx";
-import { ErrorState, Facts, Loading } from "../components/ui.jsx";
+import { Button, Empty, ErrorState, Facts, List, Loading, NotFound, Row, StatusMark, Toggle } from "../components/ui.jsx";
 import { useData } from "./common.jsx";
+import { Graph } from "./code-more.jsx";
 
 const WEEK = 7 * 24 * 3600 * 1000;
 const day = (t) => new Date(t).toISOString().slice(0, 10);
@@ -45,90 +49,320 @@ function Bars({ label, up, down, since, unit }) {
   );
 }
 
-export function InsightsSection({ owner, repo }) {
-  const d = useData(() => api(repoApi(owner, repo, "insights")), `${owner}/${repo}:insights`);
+const PAGES = [
+  ["", "Pulse"],
+  ["contributors", "Contributors"],
+  ["community", "Community"],
+  ["commits", "Commits"],
+  ["frequency", "Code frequency"],
+  ["languages", "Languages"],
+  ["dependencies", "Dependency graph"],
+  ["network", "Network"],
+  ["runners", "Runner time"],
+  ["agents", "Agents"],
+];
+const NEEDS_STATS = new Set(["contributors", "commits", "frequency", "languages", "runners"]);
+
+export function InsightsSection({ owner, repo, info, rest = [] }) {
+  const [part, more] = rest;
+  const page = PAGES.some(([p]) => p === (part || "")) && !more ? part || "" : null;
+  const base = repoPath(owner, repo, "insights");
   let body;
-  if (d.error) body = <ErrorState error={d.error} onRetry={d.reload} what="Insights" />;
-  else if (!d.data) body = <Loading rows={6} label="Counting" />;
-  else {
-    const x = d.data;
+  if (page === null) body = <NotFound />;
+  else if (NEEDS_STATS.has(page)) body = <Stats owner={owner} repo={repo} page={page} />;
+  else if (page === "") body = <Pulse owner={owner} repo={repo} />;
+  else if (page === "community") body = <Community owner={owner} repo={repo} info={info} />;
+  else if (page === "dependencies") body = <DependencyGraph owner={owner} repo={repo} />;
+  else if (page === "network") body = <Graph owner={owner} repo={repo} base={repoPath(owner, repo, "code")} />;
+  else body = <AgentInsights owner={owner} repo={repo} />;
+  return (
+    <RepoFrame owner={owner} repo={repo} section="insights">
+      <nav class="code-subnav code-scroll" aria-label="Insights">
+        {PAGES.map(([p, label]) => (
+          <a key={p} href={`${base}${p ? `/${p}` : ""}`} aria-current={p === page ? "page" : undefined}>
+            {label}
+          </a>
+        ))}
+      </nav>
+      {body}
+    </RepoFrame>
+  );
+}
+
+/** The pages drawn from the default branch's statistics (hub insights). */
+function Stats({ owner, repo, page }) {
+  const d = useData(() => api(repoApi(owner, repo, "insights")), `${owner}/${repo}:insights`);
+  if (d.error) return <ErrorState error={d.error} onRetry={d.reload} what="Insights" />;
+  if (!d.data) return <Loading rows={6} label="Counting" />;
+  const x = d.data;
+  if (page === "commits") {
     const year = x.commits.reduce((a, b) => a + b, 0);
-    const langTotal = x.languages.reduce((a, l) => a + l.bytes, 0) || 1;
-    const runner = x.runner.reduce((a, b) => a + b, 0);
-    body = (
+    return (
       <>
-        <Facts
-          items={[
-            ["Commits", String(x.total)],
-            ["This year", String(year)],
-            ["Contributors", String(x.contributors.length)],
-            ["Runner time", `${Math.round(runner / 60)} min`],
-          ]}
-        />
-        <section class="code-section" aria-label="Commits">
-          <h2 class="code-section-title">Commits on {x.branch}</h2>
-          <Bars label="Commits per week" up={x.commits} since={x.since} unit="commits" />
-        </section>
-        <section class="code-section" aria-label="Code frequency">
-          <h2 class="code-section-title">Lines added and removed</h2>
-          <Bars label="Lines added and removed per week" up={x.frequency.map((f) => f.added)} down={x.frequency.map((f) => f.removed)} since={x.since} unit="added" />
-        </section>
-        <section class="code-section" aria-label="Contributors">
-          <h2 class="code-section-title">Contributors</h2>
-          <div class="code-scroll">
+        <Facts items={[["Commits", String(x.total)], ["This year", String(year)], ["Branch", x.branch]]} />
+        <Bars label="Commits per week" up={x.commits} since={x.since} unit="commits" />
+      </>
+    );
+  }
+  if (page === "frequency") {
+    const added = x.frequency.reduce((n, f) => n + f.added, 0);
+    const removed = x.frequency.reduce((n, f) => n + f.removed, 0);
+    return (
+      <>
+        <Facts items={[["Added", `+${added}`], ["Removed", `−${removed}`]]} />
+        <Bars label="Lines added and removed per week" up={x.frequency.map((f) => f.added)} down={x.frequency.map((f) => f.removed)} since={x.since} unit="added" />
+      </>
+    );
+  }
+  if (page === "runners") {
+    const runner = x.runner.reduce((a, b) => a + b, 0);
+    return (
+      <>
+        <Facts items={[["Runner time", `${Math.round(runner / 60)} min`]]} />
+        <Bars label="Runner minutes per week" up={x.runner.map((s) => Math.round(s / 60))} since={x.since} unit="min" />
+        <p>
+          <Button variant="secondary" href={`${repoPath(owner, repo, "actions")}/usage`}>
+            Usage by workflow
+          </Button>
+        </p>
+      </>
+    );
+  }
+  if (page === "languages") {
+    const langTotal = x.languages.reduce((a, l) => a + l.bytes, 0) || 1;
+    if (!x.languages.length) return <Empty title="No code yet" />;
+    return (
+      <>
+        <div class="code-langbar" role="img" aria-label="Languages by size">
+          {x.languages.map((l, i) => (
+            <span key={l.name} style={{ flexGrow: l.bytes, opacity: 1 - Math.min(i, 6) * 0.13 }} title={`${l.name} ${((l.bytes / langTotal) * 100).toFixed(1)}%`} />
+          ))}
+        </div>
+        <div class="code-scroll">
           <table class="data-table code-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th class="code-num">Commits</th>
-                <th class="code-col-secondary">Last</th>
-              </tr>
-            </thead>
             <tbody>
-              {x.contributors.map((c) => (
-                <tr key={c.name}>
-                  <td>{c.name}</td>
-                  <td class="code-num">{c.commits}</td>
-                  <td class="code-mono code-col-secondary">{c.last ? ago(c.last) : ""}</td>
+              {x.languages.map((l) => (
+                <tr key={l.name}>
+                  <td>{l.name}</td>
+                  <td class="code-num">{((l.bytes / langTotal) * 100).toFixed(1)}%</td>
+                  <td class="code-num code-mono code-col-secondary">{bytes(l.bytes)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          </div>
-        </section>
-        {x.languages.length ? (
-          <section class="code-section" aria-label="Languages">
-            <h2 class="code-section-title">Languages</h2>
-            <div class="code-langbar" role="img" aria-label="Languages by size">
-              {x.languages.map((l, i) => (
-                <span key={l.name} style={{ flexGrow: l.bytes, opacity: 1 - Math.min(i, 6) * 0.13 }} title={`${l.name} ${((l.bytes / langTotal) * 100).toFixed(1)}%`} />
-              ))}
-            </div>
-            <div class="code-scroll">
-            <table class="data-table code-table">
-              <tbody>
-                {x.languages.map((l) => (
-                  <tr key={l.name}>
-                    <td>{l.name}</td>
-                    <td class="code-num">{((l.bytes / langTotal) * 100).toFixed(1)}%</td>
-                    <td class="code-num code-mono code-col-secondary">{bytes(l.bytes)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </div>
-          </section>
-        ) : null}
-        <section class="code-section" aria-label="Runner time">
-          <h2 class="code-section-title">Runner time</h2>
-          <Bars label="Runner minutes per week" up={x.runner.map((s) => Math.round(s / 60))} since={x.since} unit="min" />
-        </section>
+        </div>
       </>
     );
   }
   return (
-    <RepoFrame owner={owner} repo={repo} section="insights">
-      {body}
-    </RepoFrame>
+    <>
+      <Facts items={[["Contributors", String(x.contributors.length)], ["Commits", String(x.total)]]} />
+      <div class="code-scroll">
+        <table class="data-table code-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th class="code-num">Commits</th>
+              <th class="code-col-secondary">Last</th>
+            </tr>
+          </thead>
+          <tbody>
+            {x.contributors.map((c) => (
+              <tr key={c.name}>
+                <td>{c.name}</td>
+                <td class="code-num">{c.commits}</td>
+                <td class="code-mono code-col-secondary">{c.last ? ago(c.last) : ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <Button variant="secondary" href={`${repoPath(owner, repo, "code")}/contributors`}>
+          By path
+        </Button>
+      </p>
+    </>
+  );
+}
+
+const DAY = 24 * 3600 * 1000;
+
+/** The last week or month: issues and pull requests opened, closed and merged, and commits on the default branch by whom. */
+function Pulse({ owner, repo }) {
+  const [days, setDays] = useState(7);
+  const d = useData(
+    () =>
+      Promise.all([
+        api(`${repoApi(owner, repo, "issues")}?state=all&sort=updated&limit=100`),
+        api(`${repoApi(owner, repo, "pulls")}?state=all&sort=updated&limit=100`),
+        api(`${repoApi(owner, repo, "log")}?limit=300`),
+      ]),
+    `${owner}/${repo}:pulse`,
+  );
+  const x = useMemo(() => {
+    if (!d.data) return null;
+    const since = Date.now() - days * DAY;
+    const [issues, pulls, log] = d.data;
+    const commits = log.commits.filter((c) => c.at >= since);
+    const authors = new Map();
+    for (const c of commits) authors.set(c.author, (authors.get(c.author) || 0) + 1);
+    return {
+      opened: issues.issues.filter((i) => i.created_at >= since),
+      closed: issues.issues.filter((i) => i.state === "closed" && (i.closed_at || 0) >= since),
+      pullsOpened: pulls.pulls.filter((p) => p.created_at >= since),
+      merged: pulls.pulls.filter((p) => p.state === "merged" && (p.updated_at || 0) >= since),
+      commits,
+      authors: [...authors].sort((a, b) => b[1] - a[1]),
+    };
+  }, [d.data, days]);
+  if (d.error) return <ErrorState error={d.error} onRetry={d.reload} what="Pulse" />;
+  if (!x) return <Loading rows={6} />;
+  const row = (kind) => (i) => <Row key={i.number} href={`${repoPath(owner, repo, kind)}/${i.number}`} mark={<StatusMark status={i.state === "merged" ? "merged" : i.state === "open" ? "open" : "closed"} />} title={i.title} meta={[`#${i.number}`, i.author.name]} end={ago(i.updated_at)} />;
+  return (
+    <>
+      <div class="code-toolbar">
+        <Toggle label="Period" value={days} onChange={setDays} options={[[7, "Week"], [30, "Month"]]} />
+      </div>
+      <Facts items={[["Merged", x.merged.length], ["Pull requests opened", x.pullsOpened.length], ["Issues closed", x.closed.length], ["Issues opened", x.opened.length], ["Commits", x.commits.length], ["Authors", x.authors.length]]} />
+      {x.merged.length ? (
+        <section class="code-section" aria-label="Merged">
+          <h2 class="code-section-title">Merged</h2>
+          <List label="Merged">{x.merged.map(row("pulls"))}</List>
+        </section>
+      ) : null}
+      {x.closed.length ? (
+        <section class="code-section" aria-label="Closed issues">
+          <h2 class="code-section-title">Closed issues</h2>
+          <List label="Closed issues">{x.closed.map(row("issues"))}</List>
+        </section>
+      ) : null}
+      {x.opened.length ? (
+        <section class="code-section" aria-label="New issues">
+          <h2 class="code-section-title">New issues</h2>
+          <List label="New issues">{x.opened.map(row("issues"))}</List>
+        </section>
+      ) : null}
+      {x.authors.length ? (
+        <section class="code-section" aria-label="Authors">
+          <h2 class="code-section-title">Commits by</h2>
+          <List label="Authors">
+            {x.authors.map(([name, n]) => (
+              <Row key={name} mark={<span class="code-mono">{name.slice(0, 2).toUpperCase()}</span>} title={name} end={`${n} ${n === 1 ? "commit" : "commits"}`} />
+            ))}
+          </List>
+        </section>
+      ) : null}
+      {!x.merged.length && !x.closed.length && !x.opened.length && !x.commits.length ? <Empty title="Quiet" /> : null}
+    </>
+  );
+}
+
+const COMMUNITY = [
+  ["README", /^README(\.|$)/i],
+  ["License", /^(LICEN[CS]E|COPYING)(\.|$)/i],
+  ["Contributing", /^CONTRIBUTING(\.|$)/i],
+  ["Code of conduct", /^CODE_OF_CONDUCT(\.|$)/i],
+  ["Security policy", /^SECURITY(\.|$)/i],
+];
+
+/** The files a project's community looks for, at the root or under .ksd/ or .github/, and whether issue templates and a description exist. */
+function Community({ owner, repo, info }) {
+  const d = useData(async () => {
+    const at = async (path) => (await api(`${repoApi(owner, repo, "tree")}?path=${encodeURIComponent(path)}`).catch(() => null))?.entries || [];
+    const [root, ksd, gh] = await Promise.all([at(""), at(".ksd"), at(".github")]);
+    const tpl = (await at(".ksd/ISSUE_TEMPLATE")).length || (await at(".github/ISSUE_TEMPLATE")).length;
+    return { files: [...root, ...ksd, ...gh].filter((e) => e.kind === "file"), templates: tpl };
+  }, `${owner}/${repo}:community`);
+  if (d.error) return <ErrorState error={d.error} onRetry={d.reload} what="Community" />;
+  if (!d.data) return <Loading rows={6} />;
+  const code = repoPath(owner, repo, "code");
+  const items = [
+    ...COMMUNITY.map(([label, re]) => {
+      const f = d.data.files.find((e) => re.test(e.name));
+      return { label, ok: Boolean(f), href: f ? `${code}/blob?path=${encodeURIComponent(f.path)}` : `${code}/new` };
+    }),
+    { label: "Issue templates", ok: d.data.templates > 0, href: `${repoPath(owner, repo, "issues")}/templates` },
+    { label: "Description", ok: Boolean(info?.description), href: repoPath(owner, repo, "settings") },
+  ];
+  const done = items.filter((i) => i.ok).length;
+  return (
+    <>
+      <Facts items={[["Done", `${done} of ${items.length}`]]} />
+      <List label="Community">
+        {items.map((i) => (
+          <Row key={i.label} href={i.href} mark={<StatusMark status={i.ok ? "passed" : "closed"} />} title={i.label} meta={[i.ok ? "there" : "missing"]} />
+        ))}
+      </List>
+    </>
+  );
+}
+
+/** The packages of the default branch, by lockfile. */
+function DependencyGraph({ owner, repo }) {
+  const d = useData(() => api(repoApi(owner, repo, "security/packages")), `${owner}/${repo}:packages`);
+  if (d.error) return <ErrorState error={d.error} onRetry={d.reload} what="Dependencies" />;
+  if (!d.data) return <Loading rows={6} />;
+  if (!d.data.packages.length) return <Empty title="No lockfiles" />;
+  const by = new Map();
+  for (const p of d.data.packages) by.set(p.path, [...(by.get(p.path) || []), p]);
+  const sec = repoPath(owner, repo, "security");
+  return (
+    <>
+      <Facts items={[["Packages", d.data.packages.length], ["Lockfiles", by.size], ["With advisories", d.data.packages.filter((p) => p.open).length]]} />
+      {[...by].map(([path, list]) => (
+        <section class="code-section" key={path} aria-label={path}>
+          <h2 class="code-section-title">
+            {path} <span class="code-mono">{list[0].ecosystem} · {list.length}</span>
+          </h2>
+          <List label={path}>
+            {list.slice(0, 100).map((p) => (
+              <Row key={`${p.name}@${p.version}`} href={p.open ? `${sec}/dependencies` : undefined} mark={<StatusMark status={p.open ? "failed" : "passed"} />} title={p.name} meta={[p.version, p.open ? `${p.open} open` : null]} />
+            ))}
+          </List>
+          {list.length > 100 ? (
+            <p class="code-mono">
+              <a href={`${sec}/packages`}>All {list.length}</a>
+            </p>
+          ) : null}
+        </section>
+      ))}
+    </>
+  );
+}
+
+/** Each agent in this repo, and what it has made here. */
+function AgentInsights({ owner, repo }) {
+  const d = useData(() => api(repoApi(owner, repo, "agents")), `${owner}/${repo}:agents`);
+  if (d.error) return <ErrorState error={d.error} onRetry={d.reload} what="Agents" />;
+  if (!d.data) return <Loading rows={3} />;
+  const list = d.data.agents;
+  if (!list.length) return <Empty title="No agents" />;
+  const base = repoPath(owner, repo, "agents");
+  return (
+    <>
+      <Facts items={[["Agents", list.length], ["Branches", list.reduce((n, a) => n + a.branches.length, 0)], ["Pull requests", list.reduce((n, a) => n + a.pulls.length, 0)], ["Jobs", list.reduce((n, a) => n + a.jobs.length, 0)]]} />
+      <List label="Agents">
+        {list.map((a) => (
+          <Row
+            key={a.family}
+            href={`${base}/${encodeURIComponent(a.id)}`}
+            mark={<StatusMark status={a.paused ? "draft" : a.level ? "open" : "closed"} />}
+            title={a.name}
+            meta={[a.person.name, `${a.branches.length} branches`, `${a.pulls.length} pull requests`, `${a.jobs.length} jobs`]}
+            end={
+              <span>
+                {a.pulls.filter((p) => p.state === "merged").length} merged
+              </span>
+            }
+          />
+        ))}
+      </List>
+      <p>
+        <Button variant="secondary" href={`${base}/activity`}>
+          Activity
+        </Button>
+      </p>
+    </>
   );
 }
