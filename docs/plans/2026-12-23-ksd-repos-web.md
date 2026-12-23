@@ -1,6 +1,6 @@
 # KS_D repos on kanasaka.com: the plan
 
-Date: 2026-12-23. Status: plan, nothing built.
+Date: 2026-12-23. Status: built (phases 1–8); see Release state at the end.
 The owner's eight-phase plan, fitted to kanasaka.com's design system (`docs/DESIGN.md`), the KS_D app, and what already runs (KS_D ADR 0008: hub Worker, repo and account Durable Objects, runner, git over HTTPS, the `/repos/` page).
 
 ## Decided
@@ -250,3 +250,25 @@ Every page has its own responsive spec and its own layout test; the code view an
 - Access levels in the hub (read / write / maintain / admin) from the identity the site passes; branch protection honours maintain.
 - Site D1 migrations for owners, organizations, members, invitations, repo access and audit (given as commands before the push).
 - Isolation tests in every hub and site test world: two accounts and one organization with an admin and two members of different access; every route checked for each of them.
+
+---
+
+## Release state
+
+| Phase | Live | Commits |
+|---|---|---|
+| 1–2 Frame, repo management, organizations | yes (migration 031) | site `a22daa6d`, hub `f32e086` |
+| 3 Workspace: code, issues, pulls, agents, actions, protection, projects, security, insights | yes (migration 032) | site through `1d569a40`, hub through `48afdd2` |
+| 4 Inbox · 5 Code bar | yes | site `d92b8674`, `de7bac6f`; hub `82d5927` |
+| 6 Website integration | no: site push | site `70d240f1`; KS_D app `c8c18f8` (needs an app release) |
+| 7 Responsive · 8 Tests | no: site push | site `bba04cb9` and after |
+
+How a release goes: hub first (`npx wrangler deploy` in KS_D/hub), then any new migration applied by the owner (`npx wrangler d1 execute kanasaka-auth --remote --file=./migrations/<file>`), then the site's `main` on the owner's word.
+
+Tests: site `npm test` (Code: `code-api`, `code-agents`, `code-app`, `code-markdown`); hub `HUB_E2E=1 npm test` in KS_D/hub (runs the Worker in `wrangler dev`); layout `tests/code-layout.test.mjs` against a running site (every page, 7 widths, light and dark, motion off).
+
+Open:
+- Cross-browser: the layout test runs in Chromium only. Firefox and WebKit need Playwright's own browser builds (a download), and real Safari on iOS needs a device.
+- Workflow runs are checked end to end only with containers off (they end as "Could not run"); a real run on the deployed runner is still to be seen.
+- Dependency audit (Security & quality) needs network access from the runner; secret scanning, health and findings are built.
+- Swipe gestures in the inbox (buttons and keys do the same).

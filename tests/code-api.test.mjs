@@ -331,3 +331,26 @@ test("code: inbox: mentions are only people of the repo; the inbox shows names a
   assert.equal(asked, `u${w.people.lena.id}`);
   assert.equal((await w.lena("POST", "inbox/mark", { keys: ["a"], read: true })).status, 200);
 });
+
+test("code: every repo route is a plain 404 for people without access (never 403, never a hint that the repo exists)", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "repos", { owner: "studio", name: "site" });
+  await w.max("POST", "repos", { owner: "max", name: "own" });
+  await w.max("POST", "orgs/studio/invites", { accountId: "lena" });
+  await w.lena("POST", "invites/studio/accept"); // a member with no access to site (default none)
+  const parts = ["", "tree", "blob?path=a", "log", "commits", "branches", "paths", "show?sha=" + "a".repeat(40), "compare?base=main&head=x", "settings", "move",
+    "issues", "issues/1", "issues/1/comments", "labels", "people", "pulls", "pulls/1", "pulls/1/reviews", "pulls/1/lines", "pulls/1/merge",
+    "agents", "actions", "actions/run", "actions/runs/" + "c".repeat(32), "actions/runs/" + "c".repeat(32) + "/log", "projects", "projects/1/cards",
+    "security", "security/1", "insights", "protection", "commit", "merge", "exec"];
+  const before = w.hub.calls.length;
+  for (const [who, repo] of [["louisa", "studio/site"], ["lena", "studio/site"], ["lena", "max/own"], ["louisa", "max/own"]]) {
+    for (const p of parts) {
+      for (const method of ["GET", "POST", "DELETE"]) {
+        const r = await w[who](method, `r/${repo}${p ? "/" + p : ""}`, method === "POST" ? {} : undefined);
+        assert.equal(r.status, 404, `${who} ${method} ${repo}/${p}`);
+      }
+    }
+  }
+  assert.equal(w.hub.calls.length, before, "nothing reached the hub");
+});

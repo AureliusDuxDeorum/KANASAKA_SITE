@@ -1,5 +1,5 @@
 // The Code app's layouts in a real browser at every width the plan names (320, 375, 430, 768, 1024, 1440, 1920), in the light and dark
-// themes: no sideways scrolling, the right navigation for each size (sidebar, rail, bottom bar), touch-sized controls on phones, and the
+// themes with motion off: no sideways scrolling, the right navigation for each size (sidebar, rail, bottom bar), touch-sized controls on phones, and the
 // Code bar under the site header. Needs a running site with a signed-in test account, so it runs only when asked:
 //   CODE_LAYOUT_URL=http://127.0.0.1:8788 CODE_LAYOUT_EMAIL=... CODE_LAYOUT_PASSWORD=... CODE_LAYOUT_REPO=tester/site \
 //   node --test tests/code-layout.test.mjs
@@ -83,11 +83,16 @@ for (const theme of ["dark", "light"]) {
     test(`layout ${width}px ${theme}`, { skip: !on, timeout: 120_000 }, async () => {
       const page = await context.newPage({ viewport: { width, height: width < 768 ? 812 : 1000 } });
       await page.setViewportSize({ width, height: width < 768 ? 812 : 1000 });
+      // The site's own settings, read before the first paint: this theme, and motion off (the plan's layout runs are without motion).
+      await page.addInitScript((t) => {
+        localStorage.setItem("kanasaka-theme", t);
+        localStorage.setItem("kanasaka-motion", "off");
+      }, theme);
       for (const p of PAGES()) {
         // Pages that follow something live (a running job) keep asking, so wait for the page to render, not for the network to go quiet.
         await page.goto(`${base}${p}`, { waitUntil: "load" });
         await page.waitForLoadState("networkidle", { timeout: 4000 }).catch(() => undefined);
-        await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme);
+        assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.dataset.motion]), [theme, "off"]);
         await page.waitForSelector(".code-bar");
         await page.waitForFunction(() => !document.querySelector("[aria-busy='true']"), null, { timeout: 15_000 }).catch(() => undefined);
         const m = await page.evaluate(() => {
@@ -118,6 +123,31 @@ for (const theme of ["dark", "light"]) {
             // Nothing sticks out of the page (tables and code scroll inside their own box instead).
             poking: wide(".code-workspace *:not(.code-board *):not(.code-diff-body *):not(.code-lines *):not(.code-log):not(.code-scroll *)"),
             sideBeside: side && main ? side.getBoundingClientRect().left >= main.getBoundingClientRect().right - 1 : null,
+            // Controls that sit on top of each other (one inside another, like a button in a link row, is fine).
+            overlaps: (() => {
+              // Sticky and fixed bars float over the content by design (a sticky Comment button over a long comment box), so they are left out.
+              const floats = (e) => {
+                for (let x = e; x && x !== document.body; x = x.parentElement) if (["sticky", "fixed"].includes(getComputedStyle(x).position) && !x.classList.contains("code-bar")) return true;
+                return false;
+              };
+              const els = [...document.querySelectorAll(".code-bar a, .code-bar button, .code-workspace a, .code-workspace button, .code-workspace input, .code-workspace select, .code-workspace textarea")].filter((e) => {
+                if (floats(e)) return false;
+                const r = e.getBoundingClientRect();
+                const st = getComputedStyle(e);
+                return r.width > 0 && r.height > 0 && st.visibility !== "hidden" && st.display !== "none" && e.type !== "hidden";
+              });
+              const hits = [];
+              for (let i = 0; i < els.length; i++)
+                for (let j = i + 1; j < els.length; j++) {
+                  const [a, b] = [els[i], els[j]];
+                  if (a.contains(b) || b.contains(a)) continue;
+                  const [x, y] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+                  const w = Math.min(x.right, y.right) - Math.max(x.left, y.left);
+                  const h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
+                  if (w > 2 && h > 2) hits.push(`${a.tagName.toLowerCase()} "${(a.innerText || a.getAttribute("aria-label") || "").trim().slice(0, 20)}" / ${b.tagName.toLowerCase()} "${(b.innerText || b.getAttribute("aria-label") || "").trim().slice(0, 20)}"`);
+                }
+              return hits.slice(0, 3);
+            })(),
             split: Boolean(document.querySelector(".code-diff-table--split")),
             unified: Boolean(document.querySelector(".code-diff-table:not(.code-diff-table--split)")),
           };
@@ -132,6 +162,7 @@ for (const theme of ["dark", "light"]) {
         }
         if (width <= 560) assert.equal(m.small, 0, `${where}: ${m.small} controls smaller than 44px`);
         assert.ok(!m.poking, `${where}: something sticks out past the right edge`);
+        assert.deepEqual(m.overlaps, [], `${where}: controls overlap`);
         if (m.sideBeside !== null) assert.equal(m.sideBeside, width >= 1024, `${where}: the side column is ${width >= 1024 ? "beside" : "under"} the content`);
         if (m.split || m.unified) assert.equal(m.split, width >= 1280, `${where}: ${width >= 1280 ? "split" : "unified"} diffs`);
         if (shots) await page.screenshot({ path: path.join(shots, `${p.replace(/[^a-z0-9]+/gi, "_")}-${width}-${theme}.png`), fullPage: true });
