@@ -67,6 +67,7 @@ export async function onRequestPost(context) {
   if (blocking.length) return errorResponse(`Make another member admin of ${blocking.map((o) => o.name).join(", ")} first, or remove its other members.`, 409);
   for (const o of (adminOf || []).filter((x) => x.members <= 1)) {
     if (hubAvailable(env)) await hubCall(env, { account: `o${o.id}`, access: "admin", prefix: null, author: {} }, "/account", { method: "DELETE" });
+    await env.DB.prepare("DELETE FROM code_agent_access WHERE owner_key = ?").bind(`o${o.id}`).run();
     await env.DB.prepare("DELETE FROM code_orgs WHERE id = ?").bind(o.id).run();
   }
   // KS_D repos are erased with the account, now, not after the trash's 14 days.

@@ -2,9 +2,11 @@
 //
 // git sends Basic auth; the password is the credential (the user name is ignored): a git token from the Repos page (ksgt_...), the KS_D app's
 // own session (its git credential helper hands it over for kanasaka.com only), or an agent's OAuth
-// access token (ksat_...) with a grant for repos, which may push only to its own agent/<id>/ branches. The repo is the caller's account's own.
+// access token (ksat_...), which may push only to its own agent/<id>/ branches: in its person's own repos as granted, in an organization's repos
+// as the organization's Agents settings allow (code-agents.js).
 import { resolveBearer } from "../lib/oauth-mcp.js";
-import { agentIdentity, hubAvailable, hubGit, repoTierFor, resolveAppGitPassword, resolveGitToken, validRepoName } from "../lib/ksd-hub.js";
+import { hubAvailable, hubGit, resolveAppGitPassword, resolveGitToken, validRepoName } from "../lib/ksd-hub.js";
+import { agentAccess } from "../lib/code-agents.js";
 import { accessFor, hubIdentity, rank, resolveOwner } from "../lib/code-owners.js";
 import { logEvent, tooManyRecentEvents } from "../lib/throttle.js";
 import { clientIp } from "../lib/security.js";
@@ -59,13 +61,13 @@ export async function onRequest({ request, env, params }) {
     id = hubIdentity({ ...user, ...full }, owner, { ...acc, level: gitLevel });
   } else {
     const who = await resolveBearer(new Request(request.url, { headers: { Authorization: `Bearer ${raw}` } }), env);
-    // Agents reach their person's own repos (organization repos come with the Agents section).
-    const own = !ownerName || (who && (await resolveOwner(env, ownerName))?.key === `u${who.userId}`);
-    const tier = who && own ? repoTierFor(who.grants, repo) : null;
-    if (who && tier) {
-      if (pushing && tier === "read") return plain("This connection may only read repos.", 403);
-      id = agentIdentity(who, tier, null);
-    } else if (who) return plain("There is no such repo, or it was not shared with this connection.", 404);
+    if (who) {
+      const owner = ownerName ? await resolveOwner(env, ownerName) : { kind: "user", userId: who.userId, key: `u${who.userId}`, name: "" };
+      const a = owner ? await agentAccess(env, who, owner, repo) : null;
+      if (!a) return plain("There is no such repo, or it was not shared with this connection.", 404);
+      if (pushing && a.tier === "read") return plain("This connection may only read repos.", 403);
+      id = a.identity;
+    }
   }
   if (!id) {
     await logEvent(env, "ksd_git_bad_token", { ip });

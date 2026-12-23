@@ -7,6 +7,8 @@ import { loadClient, resolveBearer, resourceUrl, tierFor } from "../../lib/oauth
 import { KSD_TIERS, KSD_TOOLS, TIER_RANK } from "../../lib/ksd-tools.js";
 import { REPO_TIERS, REPO_TOOLS } from "../../lib/ksd-repo-tools.js";
 import { agentIdentity, agentPrefix, hubAvailable, hubCall, hubRaw, repoTierFor } from "../../lib/ksd-hub.js";
+import { agentAccess, orgReposOf } from "../../lib/code-agents.js";
+import { resolveOwner } from "../../lib/code-owners.js";
 import { coreOnline, enqueue, listDatabases, waitForJob } from "../../lib/ksd-core.js";
 import { requireSameOrigin } from "../../lib/security.js";
 import { logEvent, tooManyRecentEvents } from "../../lib/throttle.js";
@@ -124,7 +126,17 @@ async function repoCall(env, who, id, name, args) {
   if (name === "list_repos") {
     const r = await hubCall(env, as("read"), "/repos");
     if (r.status !== 200) return toolError(id, r.body?.error || "The repo service did not answer.");
-    const repos = r.body.repos.map((x) => ({ name: x.name, access: repoTierFor(who.grants, x.name) })).filter((x) => x.access);
+    const mine = { kind: "user", userId: who.userId, key: `u${who.userId}`, name: "" };
+    const repos = [];
+    for (const x of r.body.repos) {
+      const a = await agentAccess(env, who, mine, x.name);
+      if (a) repos.push({ name: x.name, access: a.tier });
+    }
+    // Organization repos the agent's person added it to, at what it may do there now.
+    for (const row of await orgReposOf(env, who.family)) {
+      const a = await agentAccess(env, who, await resolveOwner(env, row.owner), row.repo);
+      if (a) repos.push({ name: `${row.owner}/${row.repo}`, access: a.tier });
+    }
     return data(id, { repos, your_branches: prefix.slice(11) + "<name>" });
   }
   // Jobs: the account's, seen by any connection with some repo grant; stopping one needs run-commands somewhere in repos.
@@ -167,10 +179,14 @@ async function repoCall(env, who, id, name, args) {
     }
   }
 
-  const repo = String(args.repo || "");
-  const have = repoTierFor(who.grants, repo);
-  if (!have || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(repo)) return toolError(id, "There is no such repo, or it was not shared with you.");
+  // "name" is the person's own repo; "owner/name" an organization's (or, spelled out, their own).
+  const [ownerName, repo] = String(args.repo || "").includes("/") ? String(args.repo).split("/", 2) : [null, String(args.repo || "")];
+  const owner = ownerName ? await resolveOwner(env, ownerName) : { kind: "user", userId: who.userId, key: `u${who.userId}`, name: "" };
+  const access = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(repo) && owner ? await agentAccess(env, who, owner, repo) : null;
+  if (!access) return toolError(id, "There is no such repo, or it was not shared with you.");
+  const have = access.tier;
   if ((TIER_RANK[have] || 0) < TIER_RANK[need]) return toolError(id, "This connection may only read that repo.");
+  const named = (clientName) => ({ ...access.identity, author: { ...access.identity.author, name: clientName || "Agent" } });
   const base = `/repos/${encodeURIComponent(repo)}`;
   const q = (o) => "?" + new URLSearchParams(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== "").map(([k, v]) => [k, String(v)])).toString();
   const own = (b) => {
@@ -178,19 +194,19 @@ async function repoCall(env, who, id, name, args) {
     return s.startsWith(prefix.slice(11)) ? s : prefix.slice(11) + s;
   };
   let r;
-  if (name === "repo_branches") r = await hubCall(env, as(have), base);
-  else if (name === "repo_tree") r = await hubCall(env, as(have), `${base}/tree${q({ path: args.path, ref: args.ref })}`);
-  else if (name === "repo_read") r = await hubCall(env, as(have), `${base}/blob${q({ path: args.path, ref: args.ref })}`);
-  else if (name === "repo_log") r = await hubCall(env, as(have), `${base}/log${q({ ref: args.ref, limit: Math.min(Number(args.limit) || 30, 200) })}`);
+  if (name === "repo_branches") r = await hubCall(env, named(null), base);
+  else if (name === "repo_tree") r = await hubCall(env, named(null), `${base}/tree${q({ path: args.path, ref: args.ref })}`);
+  else if (name === "repo_read") r = await hubCall(env, named(null), `${base}/blob${q({ path: args.path, ref: args.ref })}`);
+  else if (name === "repo_log") r = await hubCall(env, named(null), `${base}/log${q({ ref: args.ref, limit: Math.min(Number(args.limit) || 30, 200) })}`);
   else if (name === "repo_write") {
     const client = await loadClient(env, who.clientId);
-    r = await hubCall(env, agentIdentity(who, have, client?.name), `${base}/commit`, { method: "POST", body: { branch: own(args.branch), files: args.files, message: args.message, expect: args.expect } });
+    r = await hubCall(env, named(client?.name), `${base}/commit`, { method: "POST", body: { branch: own(args.branch), files: args.files, message: args.message, expect: args.expect } });
   } else if (name === "repo_exec") {
     if (await tooManyRecentEvents(env, "ksd_admin_call", "userId", who.userId, { max: 60, windowMinutes: 10 })) return toolError(id, "Too many commands in a short time. Wait a few minutes and try again.");
     await logEvent(env, "ksd_admin_call", { userId: who.userId, tool: name });
     const client = await loadClient(env, who.clientId);
-    r = await hubCall(env, agentIdentity(who, have, client?.name), `${base}/exec`, { method: "POST", body: { command: args.command, branch: args.branch === undefined ? undefined : args.push ? own(args.branch) : String(args.branch), from: args.from, push: Boolean(args.push), message: args.message, timeout: args.timeout } });
-  } else if (name === "repo_delete_branch") r = await hubCall(env, as(have), `${base}/branches${q({ branch: own(args.branch) })}`, { method: "DELETE" });
+    r = await hubCall(env, named(client?.name), `${base}/exec`, { method: "POST", body: { command: args.command, branch: args.branch === undefined ? undefined : args.push ? own(args.branch) : String(args.branch), from: args.from, push: Boolean(args.push), message: args.message, timeout: args.timeout } });
+  } else if (name === "repo_delete_branch") r = await hubCall(env, named(null), `${base}/branches${q({ branch: own(args.branch) })}`, { method: "DELETE" });
   if (!r || r.status >= 400) return toolError(id, (r?.body?.error || "The repo service refused that.") + (r?.body?.conflicts ? ` Conflicting files: ${r.body.conflicts.join(", ")}` : ""));
   return data(id, r.body);
 }

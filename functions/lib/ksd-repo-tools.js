@@ -2,7 +2,7 @@
 // answered by the person's own computer), these are answered online by the KS_D hub: the person's computer can be off.
 // An agent commits only to its own branches (agent/<id>/...); merging into main is the person's step, on the Repos page.
 
-const repo = { type: "string", description: "The repo's name." };
+const repo = { type: "string", description: "The repo's name, or owner/name for an organization's repo (as list_repos gives it)." };
 const ref = { type: "string", description: "A branch name or commit id. Default: the main branch." };
 
 export const REPO_TOOLS = [

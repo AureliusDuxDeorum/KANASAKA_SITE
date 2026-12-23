@@ -22,7 +22,8 @@
 //   GET    orgs/<org>/audit   DELETE orgs/<org>                    (admins; an organization is deleted only when it holds no repos)
 //   GET    invites  POST invites/<org>/accept | decline
 import { errorResponse, jsonResponse } from "../../lib/auth.js";
-import { agentPrefix, hubAvailable, hubCall, hubRaw, ownerFrom } from "../../lib/ksd-hub.js";
+import { agentPrefix, hubAvailable, hubCall, hubRaw, ownerFrom, repoTierFor } from "../../lib/ksd-hub.js";
+import { AGENT_LEVELS, agentAccess, agentIdOf, agentsOf, saveAccess } from "../../lib/code-agents.js";
 import { requireSameOrigin } from "../../lib/security.js";
 import { LEVELS, accessFor, audit, hubIdentity, membership, orgNameFree, ownersFor, rank, redirectFor, resolveOwner } from "../../lib/code-owners.js";
 import { IGNORE_TEMPLATES, LICENSES, licenseFile, startingFiles } from "../../lib/code-templates.js";
@@ -123,6 +124,7 @@ export async function onRequest({ request, env, params }) {
     if (!owner) return nope();
     const acc = await accessFor(env, me, owner, repo);
     if (rank(acc.level) < rank("read")) return nope();
+    if (what === "agents") return agentsRoute(env, me, owner, repo, acc, method, more, body);
     if (what === "issues" || what === "labels" || what === "people" || what === "pulls") return issuesRoute(env, me, owner, repo, acc, method, what, more, url, body);
     if (more.length) return nope();
     const need = what === "" && method === "DELETE" ? "admin" : needed(method, what);
@@ -207,6 +209,9 @@ async function moveRepo(env, me, from, repo, id, body) {
   const r = await hubCall(env, id, `/repos/${encodeURIComponent(repo)}/move`, { method: "POST", body: { toAccount: to.key, toName } });
   if (r.status !== 200) return fromHub(r);
   await env.DB.prepare("INSERT OR REPLACE INTO code_redirects (from_owner, from_repo, to_owner, to_repo) VALUES (?, ?, ?, ?)").bind(from.name, repo, to.name, toName).run();
+  // Agents follow a rename; a move to another owner starts with none (they are added again there).
+  if (to.key === from.key) await env.DB.prepare("UPDATE code_agent_access SET repo = ? WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(toName, from.key, repo).run();
+  else await env.DB.prepare("DELETE FROM code_agent_access WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(from.key, repo).run();
   if (from.kind === "org") {
     await env.DB.prepare("DELETE FROM code_repo_access WHERE org_id = ? AND repo = ? COLLATE NOCASE").bind(from.orgId, repo).run();
     await audit(env, from.orgId, me.id, "repo.move", `${repo} → ${to.name}/${toName}`);
@@ -273,6 +278,92 @@ async function issuesRoute(env, me, owner, repo, acc, method, what, more, url, b
   }
   const sub = [what, ...more.map((m) => encodeURIComponent(m))].join("/");
   return fromHub(await hubCall(env, id, `/repos/${encodeURIComponent(repo)}/${sub}${url.search}`, { method, body: method === "POST" ? body : undefined }));
+}
+
+// ── Agents ──
+
+/**
+ * The agents of a repo: in a personal repo the owner's connected agents with a repo grant (or a row); in an organization's repo the agents
+ * members added. Each with what it may do now, its branches, pull requests and jobs. Members bring their own agents (write access needed);
+ * maintainers pause, change or remove anyone's; a person may also end their own agent's connection entirely.
+ */
+async function agentsRoute(env, me, owner, repo, acc, method, more, body) {
+  const [famArg, action, extra] = more;
+  if (extra !== undefined || (famArg !== undefined && !/^[A-Za-z0-9_-]{8,64}$/.test(famArg)) || (action !== undefined && action !== "end")) return nope();
+  if (owner.kind === "user" && acc.level !== "admin") return nope();
+  const maintain = rank(acc.level) >= rank("maintain");
+  const rows = (await env.DB.prepare("SELECT * FROM code_agent_access WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(owner.key, repo).all()).results || [];
+  const people = owner.kind === "user" ? [owner.userId] : [...new Set([me.id, ...rows.map((r) => r.user_id)])];
+  const known = await agentsOf(env, people);
+  const byFamily = new Map(known.map((a) => [a.family, a]));
+
+  if (method === "GET" && !famArg) {
+    const id = hubIdentity(me, owner, { ...acc, level: "read" });
+    const base = `/repos/${encodeURIComponent(repo)}`;
+    const [info, pulls, jobs] = await Promise.all([hubCall(env, id, base), hubCall(env, id, `${base}/pulls?state=all&limit=100`), hubCall(env, id, "/jobs?limit=200")]);
+    const names = new Map((await Promise.all(people.map((u) => env.DB.prepare("SELECT id, account_id, display_name FROM users WHERE id = ?").bind(u).first()))).filter(Boolean).map((u) => [u.id, u.display_name || u.account_id]));
+    const listed = owner.kind === "user" ? known.filter((a) => rows.some((r) => r.family === a.family) || repoTierFor(a.grants, repo)) : known.filter((a) => rows.some((r) => r.family === a.family));
+    const agents = [];
+    for (const a of listed) {
+      const row = rows.find((r) => r.family === a.family) || null;
+      const aid = agentIdOf(a.family);
+      const now = await agentAccess(env, { userId: a.userId, family: a.family, grants: a.grants }, owner, repo);
+      agents.push({
+        family: a.family,
+        id: aid,
+        name: a.name,
+        person: { id: `u${a.userId}`, name: names.get(a.userId) || "" },
+        mine: a.userId === me.id,
+        level: now?.tier || null,
+        set: row ? row.level : null,
+        granted: owner.kind === "user" ? repoTierFor(a.grants, repo) : null,
+        paused: Boolean(row?.paused),
+        since: a.since,
+        branches: (info.body?.branches || []).filter((b) => b.name.startsWith(`agent/${aid}/`)).map((b) => ({ name: b.name, at: b.at, message: b.message })),
+        pulls: (pulls.body?.pulls || []).filter((p) => p.author.id === `agent:${aid}`).map((p) => ({ number: p.number, title: p.title, state: p.state })),
+        jobs: (jobs.body?.jobs || []).filter((j) => j.repo === repo && j.branch.startsWith(`agent/${aid}/`)).slice(0, 10),
+      });
+    }
+    const addable = owner.kind === "org" && owner.org.agents_allowed && rank(acc.level) >= rank("write") ? known.filter((a) => a.userId === me.id && !rows.some((r) => r.family === a.family)).map((a) => ({ family: a.family, name: a.name, since: a.since })) : [];
+    return jsonResponse({ agents, addable, maintain, allowed: owner.kind === "user" || Boolean(owner.org.agents_allowed), cap: owner.kind === "org" ? owner.org.agent_tier : "admin" });
+  }
+
+  const target = famArg ? byFamily.get(famArg) : byFamily.get(String(body.family || ""));
+  if (!target) return nope();
+  const mine = target.userId === me.id;
+  const row = rows.find((r) => r.family === target.family) || null;
+
+  if (method === "POST" && action === "end") {
+    // Ends the agent's connection everywhere: only its own person may.
+    if (!mine) return forbidden("Only the person who connected an agent may end its connection.");
+    await env.DB.prepare("DELETE FROM oauth_mcp_tokens WHERE family = ? AND user_id = ?").bind(target.family, me.id).run();
+    await env.DB.prepare("DELETE FROM code_agent_access WHERE family = ?").bind(target.family).run();
+    return jsonResponse({ ended: true });
+  }
+  if (method === "POST" && !action) {
+    const level = body.level === undefined ? row?.level ?? (owner.kind === "user" ? repoTierFor(target.grants, repo) || "none" : "write") : body.level;
+    if (!AGENT_LEVELS.includes(level)) return errorResponse("An agent's access is none, read, write or admin.");
+    const paused = body.paused === undefined ? Boolean(row?.paused) : Boolean(body.paused);
+    if (owner.kind === "org") {
+      if (!owner.org.agents_allowed) return forbidden("This organization allows no agents.");
+      // Members bring and change their own agents; maintainers change, pause or remove anyone's, but bring no one else's.
+      if (!(mine && rank(acc.level) >= rank("write")) && !(maintain && row)) return forbidden(`This needs write access to ${owner.name}/${repo}.`);
+      if (!row) await audit(env, owner.orgId, me.id, "agent.add", `${repo}:${target.name}`);
+    }
+    await saveAccess(env, { family: target.family, owner, repo, userId: target.userId, level, paused, by: me.id });
+    return jsonResponse({ saved: true });
+  }
+  if (method === "DELETE" && famArg && !action) {
+    if (owner.kind === "user") await saveAccess(env, { family: target.family, owner, repo, userId: target.userId, level: "none", paused: false, by: me.id });
+    else {
+      if (!row) return nope();
+      if (!mine && !maintain) return forbidden(`This needs maintain access to ${owner.name}/${repo}.`);
+      await env.DB.prepare("DELETE FROM code_agent_access WHERE family = ? AND owner_key = ? AND repo = ? COLLATE NOCASE").bind(target.family, owner.key, repo).run();
+      await audit(env, owner.orgId, me.id, "agent.remove", `${repo}:${target.name}`);
+    }
+    return jsonResponse({ removed: true });
+  }
+  return nope();
 }
 
 // ── Organizations ──
@@ -344,6 +435,7 @@ async function orgs(env, me, method, rest, body) {
     if (m.role === "admin" && (await adminCount(env, orgId)) <= 1) return errorResponse("An organization needs an admin. Make someone else admin first.", 409);
     await env.DB.prepare("DELETE FROM code_org_members WHERE org_id = ? AND user_id = ?").bind(orgId, u.id).run();
     await env.DB.prepare("DELETE FROM code_repo_access WHERE org_id = ? AND user_id = ?").bind(orgId, u.id).run();
+    await env.DB.prepare("DELETE FROM code_agent_access WHERE owner_key = ? AND user_id = ?").bind(`o${orgId}`, u.id).run();
     await audit(env, orgId, me.id, u.id === me.id ? "member.leave" : "member.remove", u.account_id);
     return jsonResponse({ removed: u.account_id });
   }
@@ -433,6 +525,7 @@ async function orgs(env, me, method, rest, body) {
   if (!what && method === "DELETE") {
     const list = await hubCall(env, hubIdentity(me, owner, { level: "admin" }), "/repos");
     if ((list.body?.repos || []).length || (list.body?.trash || []).length) return errorResponse("Move or delete its repos first (deleted repos are kept 14 days).", 409);
+    await env.DB.prepare("DELETE FROM code_agent_access WHERE owner_key = ?").bind(`o${orgId}`).run();
     await env.DB.prepare("DELETE FROM code_orgs WHERE id = ?").bind(orgId).run();
     return jsonResponse({ deleted: owner.name });
   }
