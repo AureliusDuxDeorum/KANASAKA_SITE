@@ -55,6 +55,20 @@ export async function onRequestPost(context) {
   const sessionToken = cookies[SESSION_COOKIE];
 
   await deleteAvatar(env, user.id);
+  // Organizations (kanasaka.com/code): an account that is the last admin of an organization with other members hands admin over first; an
+  // organization where it is the only member goes with it, repos and all.
+  const { results: adminOf } = await env.DB.prepare(
+    "SELECT o.id, o.name, (SELECT COUNT(*) FROM code_org_members x WHERE x.org_id = o.id) AS members, (SELECT COUNT(*) FROM code_org_members x WHERE x.org_id = o.id AND x.role = 'admin') AS admins FROM code_org_members m JOIN code_orgs o ON o.id = m.org_id WHERE m.user_id = ? AND m.role = 'admin'",
+  )
+    .bind(user.id)
+    .all()
+    .catch(() => ({ results: [] }));
+  const blocking = (adminOf || []).filter((o) => o.admins <= 1 && o.members > 1);
+  if (blocking.length) return errorResponse(`Make another member admin of ${blocking.map((o) => o.name).join(", ")} first, or remove its other members.`, 409);
+  for (const o of (adminOf || []).filter((x) => x.members <= 1)) {
+    if (hubAvailable(env)) await hubCall(env, { account: `o${o.id}`, access: "admin", prefix: null, author: {} }, "/account", { method: "DELETE" });
+    await env.DB.prepare("DELETE FROM code_orgs WHERE id = ?").bind(o.id).run();
+  }
   // KS_D repos are erased with the account, now, not after the trash's 14 days.
   if (hubAvailable(env)) await hubCall(env, ownerIdentity(user, "write"), "/account", { method: "DELETE" });
   await env.DB.prepare("DELETE FROM ksd_git_tokens WHERE user_id = ?").bind(user.id).run();

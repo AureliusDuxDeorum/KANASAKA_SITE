@@ -1,0 +1,396 @@
+// /api/code/... -- kanasaka.com/code's API (plan docs/plans/2026-12-23-ksd-repos-web.md, Phase 2). Every call is the signed-in person (a
+// website session, or the KS_D app's own session) acting in one owner: themselves, or an organization they belong to, with the access the
+// owner gives them. The hub is reached only through ksd-hub.js with exactly that identity.
+//
+//   GET    me                                   the account id and the owners this person may pick
+//   GET    templates | licenses/<id>            what a new repo can start with; one license's full text
+//   GET    names/<name>                         is a name free for an organization
+//   GET    available/<owner>/<repo>             is a repo name free in an owner
+//   GET    redirect?owner=&repo=                where a renamed or moved owner or repo now is
+//   GET    repos?owner=                         an owner's repos (the ones this person may see)
+//   POST   repos                                create {owner, name, description, readme, ignore, license, holder, format, defaultBranch}
+//   *      r/<owner>/<repo>[/<what>]            a repo: info, tree, blob, log, commit, merge, branches, exec, settings, move, restore, delete
+//   GET    jobs/<owner>[/<id>[/log|/artifacts/<n>]]  POST jobs/<owner>/<id>/kill
+//   POST   orgs                                 create {name, description}
+//   GET    orgs/<org>                           an organization (members)
+//   POST   orgs/<org>/settings | rename         (admins)
+//   POST   orgs/<org>/invites  DELETE orgs/<org>/invites/<id>       (admins)
+//   POST   orgs/<org>/members/<id>  DELETE orgs/<org>/members/<id> (admins; a member may remove themselves)
+//   GET    orgs/<org>/access  POST orgs/<org>/access               (admins)
+//   GET    orgs/<org>/audit   DELETE orgs/<org>                    (admins; an organization is deleted only when it holds no repos)
+//   GET    invites  POST invites/<org>/accept | decline
+import { errorResponse, jsonResponse } from "../../lib/auth.js";
+import { hubAvailable, hubCall, hubRaw, ownerFrom } from "../../lib/ksd-hub.js";
+import { requireSameOrigin } from "../../lib/security.js";
+import { LEVELS, accessFor, audit, hubIdentity, membership, orgNameFree, ownersFor, rank, redirectFor, resolveOwner } from "../../lib/code-owners.js";
+import { IGNORE_TEMPLATES, LICENSES, licenseFile, startingFiles } from "../../lib/code-templates.js";
+
+const REPO = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+const JOB = /^[a-f0-9]{32}$/;
+const MAX_BODY = 20 * 1024 * 1024;
+const nope = () => errorResponse("Not found.", 404);
+const forbidden = (msg = "You may not do that here.") => errorResponse(msg, 403);
+const fromHub = (r) => jsonResponse(r.body ?? { error: "The repo service did not answer." }, r.body ? r.status : 502);
+
+/** What a repo call needs, by method and part: read to look, write to change files, maintain to merge, run or restore, admin for settings. */
+function needed(method, what) {
+  if (method === "GET") return "read";
+  if (what === "commit" || what === "branches") return "write";
+  if (what === "merge" || what === "exec") return "maintain";
+  return "admin"; // settings, move, restore, delete
+}
+
+export async function onRequest({ request, env, params }) {
+  const method = request.method;
+  if (!["GET", "POST", "DELETE"].includes(method)) return errorResponse("Not allowed.", 405);
+  if (!hubAvailable(env) || !env.DB) return errorResponse("Code is not available.", 503);
+  if (method !== "GET") {
+    const bad = requireSameOrigin(request, env);
+    if (bad) return bad;
+  }
+  const { user } = await ownerFrom(request, env);
+  if (!user) return errorResponse("Log in to use Code.", 401);
+  const full = await env.DB.prepare("SELECT id, email, account_id, display_name FROM users WHERE id = ?").bind(user.id).first();
+  const me = { ...user, ...full };
+  const parts = [].concat(params.path || []).map((p) => String(p));
+  const url = new URL(request.url);
+  let body = {};
+  if (method === "POST") {
+    const text = await request.text();
+    if (text.length > MAX_BODY) return errorResponse("That is too large to send here. Push it with git instead.", 413);
+    try {
+      body = JSON.parse(text || "{}");
+    } catch {
+      return errorResponse("That is not JSON.");
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return errorResponse("That is not valid.");
+  }
+  const [head, ...rest] = parts;
+
+  if (head === "me" && method === "GET") return jsonResponse({ accountId: me.account_id || null, email: me.email, owners: await ownersFor(env, me) });
+
+  if (head === "templates" && method === "GET") {
+    return jsonResponse({
+      ignore: Object.fromEntries(Object.entries(IGNORE_TEMPLATES).map(([k, v]) => [k, v.label])),
+      licenses: LICENSES,
+    });
+  }
+  if (head === "licenses" && method === "GET" && rest.length === 1) {
+    const text = licenseFile(rest[0], { year: new Date().getUTCFullYear(), holder: me.display_name || me.account_id || "" });
+    return text ? jsonResponse({ id: rest[0], text }) : nope();
+  }
+  if (head === "names" && method === "GET" && rest.length === 1) return jsonResponse(await orgNameFree(env, rest[0]));
+  if (head === "redirect" && method === "GET") {
+    const to = await redirectFor(env, url.searchParams.get("owner"), url.searchParams.get("repo") || "");
+    return to ? jsonResponse(to) : nope();
+  }
+
+  if (head === "available" && method === "GET" && rest.length === 2) {
+    const owner = await resolveOwner(env, rest[0]);
+    if (!owner || !REPO.test(rest[1])) return jsonResponse({ free: false, error: "A repo name is letters, digits, dot, dash and underscore." });
+    const acc = await accessFor(env, me, owner);
+    if (rank(acc.level) < rank("read") && !acc.mayCreate) return nope();
+    const list = await hubCall(env, hubIdentity(me, owner, { level: "read" }), "/repos");
+    const taken = [...(list.body?.repos || []), ...(list.body?.trash || [])].some((r) => r.name.toLowerCase() === rest[1].toLowerCase());
+    return jsonResponse({ free: !taken, error: taken ? `${owner.name} already has a repo called ${rest[1]}.` : null });
+  }
+
+  if (head === "repos" && method === "GET") {
+    const owner = await resolveOwner(env, url.searchParams.get("owner") || me.account_id);
+    if (!owner) return nope();
+    const acc = await accessFor(env, me, owner);
+    if (owner.kind === "user" && acc.level !== "admin") return nope();
+    if (owner.kind === "org" && !acc.role) return nope();
+    const r = await hubCall(env, hubIdentity(me, owner, { level: "read" }), "/repos");
+    if (r.status !== 200) return fromHub(r);
+    let repos = r.body.repos;
+    if (acc.level !== "admin") {
+      const visible = [];
+      for (const x of repos) if (rank((await accessFor(env, me, owner, x.name)).level) >= rank("read")) visible.push(x);
+      repos = visible;
+    }
+    return jsonResponse({ owner: owner.name, kind: owner.kind, level: acc.level, repos, trash: acc.level === "admin" ? r.body.trash : [] });
+  }
+
+  if (head === "repos" && method === "POST") return createRepo(env, me, body);
+
+  if (head === "r" && rest.length >= 2) {
+    const [ownerName, repo, what = "", ...more] = rest;
+    if (!REPO.test(repo) || more.length) return nope();
+    const owner = await resolveOwner(env, ownerName);
+    if (!owner) return nope();
+    const acc = await accessFor(env, me, owner, repo);
+    if (rank(acc.level) < rank("read")) return nope();
+    const need = what === "" && method === "DELETE" ? "admin" : needed(method, what);
+    if (rank(acc.level) < rank(need)) return forbidden(need === "read" ? undefined : `This needs ${need} access to ${owner.name}/${repo}.`);
+    const id = hubIdentity(me, owner, acc);
+    if (what === "move" && method === "POST") return moveRepo(env, me, owner, repo, id, body);
+    const allowed = ["", "tree", "blob", "log", "commit", "merge", "branches", "exec", "settings", "restore"];
+    if (!allowed.includes(what)) return nope();
+    return fromHub(await hubCall(env, id, `/repos/${encodeURIComponent(repo)}${what ? "/" + what : ""}${url.search}`, { method, body: method === "POST" ? body : undefined }));
+  }
+
+  if (head === "jobs" && rest.length >= 1) {
+    const owner = await resolveOwner(env, rest[0]);
+    if (!owner) return nope();
+    const acc = await accessFor(env, me, owner);
+    if (owner.kind === "user" ? acc.level !== "admin" : !acc.role) return nope();
+    const id = hubIdentity(me, owner, { ...acc, level: acc.level === "none" ? "read" : acc.level });
+    const [, job, sub, name] = rest;
+    if (!job) return method === "GET" ? fromHub(await hubCall(env, id, `/jobs${url.search}`)) : nope();
+    if (!JOB.test(job)) return nope();
+    if (method === "POST" && sub === "kill") {
+      if (rank(acc.level) < rank("maintain")) return forbidden();
+      return fromHub(await hubCall(env, id, `/jobs/${job}/kill`, { method: "POST", body: {} }));
+    }
+    if (method === "GET" && (sub === "log" || (sub === "artifacts" && /^[A-Za-z0-9._-]{1,100}$/.test(name || "")))) {
+      const res = await hubRaw(env, id, sub === "log" ? `/jobs/${job}/log` : `/jobs/${job}/artifacts/${name}`);
+      const out = new Response(res.body, { status: res.status });
+      out.headers.set("Content-Type", sub === "log" ? "text/plain; charset=utf-8" : "application/octet-stream");
+      if (sub !== "log") out.headers.set("Content-Disposition", `attachment; filename="${name}"`);
+      return out;
+    }
+    if (method === "GET" && !sub) return fromHub(await hubCall(env, id, `/jobs/${job}`));
+    return nope();
+  }
+
+  if (head === "orgs") return orgs(env, me, method, rest, body);
+  if (head === "invites") return invites(env, me, method, rest);
+  return nope();
+}
+
+async function createRepo(env, me, body) {
+  const ownerName = typeof body.owner === "string" ? body.owner : me.account_id;
+  if (!ownerName) return errorResponse("Choose your account id first (Account Settings), so your repos have an address.", 409);
+  const owner = await resolveOwner(env, ownerName);
+  if (!owner) return errorResponse("There is no such owner.", 404);
+  const acc = await accessFor(env, me, owner);
+  if (!(acc.level === "admin" || acc.mayCreate)) return forbidden("You may not create repos there.");
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  if (!REPO.test(name)) return errorResponse("A repo name is letters, digits, dot, dash and underscore, starting with a letter or digit.");
+  const description = typeof body.description === "string" ? body.description.trim() : "";
+  if (description.length > 350) return errorResponse("A description is at most 350 characters.");
+  const format = body.format === "sha256" ? "sha256" : body.format === undefined || body.format === "sha1" ? "sha1" : null;
+  if (!format) return errorResponse("The hash algorithm is SHA-1 or SHA-256.");
+  const start = startingFiles({ name, description, readme: Boolean(body.readme), ignore: body.ignore || null, license: body.license || null, year: new Date().getUTCFullYear(), holder: body.holder || me.display_name || owner.name });
+  if (start.error) return errorResponse(start.error);
+  const id = hubIdentity(me, owner, { level: "admin" });
+  const r = await hubCall(env, id, "/repos", { method: "POST", body: { name, format, description, defaultBranch: body.defaultBranch || "main", files: start.files } });
+  if (r.status === 201 && owner.kind === "org" && acc.level !== "admin") {
+    // The member who made it may change it; admins always may.
+    await env.DB.prepare("INSERT OR REPLACE INTO code_repo_access (org_id, repo, user_id, level) VALUES (?, ?, ?, 'maintain')").bind(owner.orgId, name, me.id).run();
+  }
+  if (r.status === 201 && owner.kind === "org") await audit(env, owner.orgId, me.id, "repo.create", name);
+  return r.status === 201 ? jsonResponse({ owner: owner.name, ...r.body }, 201) : fromHub(r);
+}
+
+async function moveRepo(env, me, from, repo, id, body) {
+  const to = body.toOwner ? await resolveOwner(env, body.toOwner) : from;
+  if (!to) return errorResponse("There is no such owner.", 404);
+  const toName = typeof body.toName === "string" && body.toName.trim() ? body.toName.trim() : repo;
+  if (!REPO.test(toName)) return errorResponse("A repo name is letters, digits, dot, dash and underscore.");
+  if (to.key !== from.key) {
+    const acc = await accessFor(env, me, to);
+    if (!(acc.level === "admin" || acc.mayCreate)) return forbidden("You may not create repos there.");
+    // Into an organization only where they may create repos (checked above); out of one only to that admin's own account; never to
+    // another person's account.
+    if (to.kind === "user" && to.userId !== me.id) return forbidden("Repos never move to another person's account.");
+    if (from.kind === "org" && !(to.kind === "user" && to.userId === me.id)) return forbidden("A repo leaves an organization only for your own account.");
+  }
+  const r = await hubCall(env, id, `/repos/${encodeURIComponent(repo)}/move`, { method: "POST", body: { toAccount: to.key, toName } });
+  if (r.status !== 200) return fromHub(r);
+  await env.DB.prepare("INSERT OR REPLACE INTO code_redirects (from_owner, from_repo, to_owner, to_repo) VALUES (?, ?, ?, ?)").bind(from.name, repo, to.name, toName).run();
+  if (from.kind === "org") {
+    await env.DB.prepare("DELETE FROM code_repo_access WHERE org_id = ? AND repo = ? COLLATE NOCASE").bind(from.orgId, repo).run();
+    await audit(env, from.orgId, me.id, "repo.move", `${repo} → ${to.name}/${toName}`);
+  }
+  if (to.kind === "org" && to.key !== from.key) await audit(env, to.orgId, me.id, "repo.move-in", `${from.name}/${repo} → ${toName}`);
+  return jsonResponse({ moved: true, owner: to.name, name: toName });
+}
+
+// ── Organizations ──
+
+async function orgFor(env, me, name) {
+  const owner = await resolveOwner(env, name);
+  if (!owner || owner.kind !== "org") return { fail: nope() };
+  const m = await membership(env, owner.orgId, me.id);
+  if (!m) return { fail: nope() };
+  return { owner, m, admin: m.role === "admin" };
+}
+
+async function userByAccountId(env, accountId) {
+  return env.DB.prepare("SELECT id, account_id, email FROM users WHERE account_id = ? COLLATE NOCASE").bind(String(accountId || "")).first();
+}
+
+async function adminCount(env, orgId) {
+  return (await env.DB.prepare("SELECT COUNT(*) AS n FROM code_org_members WHERE org_id = ? AND role = 'admin'").bind(orgId).first()).n;
+}
+
+async function orgs(env, me, method, rest, body) {
+  if (rest.length === 0 && method === "POST") {
+    if (!me.account_id) return errorResponse("Choose your account id first (Account Settings).", 409);
+    const free = await orgNameFree(env, body.name);
+    if (!free.free) return errorResponse(free.error || "That name is taken.", 409);
+    const description = typeof body.description === "string" ? body.description.trim().slice(0, 350) : "";
+    const count = (await env.DB.prepare("SELECT COUNT(*) AS n FROM code_orgs WHERE created_by = ?").bind(me.id).first()).n;
+    if (count >= 20) return errorResponse("You have made as many organizations as you may.", 409);
+    const r = await env.DB.prepare("INSERT INTO code_orgs (name, description, created_by) VALUES (?, ?, ?)").bind(free.name, description, me.id).run();
+    const orgId = r.meta.last_row_id;
+    await env.DB.prepare("INSERT INTO code_org_members (org_id, user_id, role, may_create) VALUES (?, ?, 'admin', 1)").bind(orgId, me.id).run();
+    await audit(env, orgId, me.id, "org.create", free.name);
+    return jsonResponse({ name: free.name }, 201);
+  }
+  const [name, what, target] = rest;
+  const o = await orgFor(env, me, name);
+  if (o.fail) return o.fail;
+  const { owner, admin } = o;
+  const orgId = owner.orgId;
+
+  if (!what && method === "GET") {
+    const { results: members } = await env.DB.prepare(
+      "SELECT u.account_id, u.display_name, m.role, m.may_create, m.runner_cap_seconds, m.joined_at FROM code_org_members m JOIN users u ON u.id = m.user_id WHERE m.org_id = ? ORDER BY m.role, u.account_id",
+    )
+      .bind(orgId)
+      .all();
+    const { results: pending } = admin
+      ? await env.DB.prepare("SELECT u.account_id, i.role, i.created_at FROM code_org_invites i JOIN users u ON u.id = i.user_id WHERE i.org_id = ?").bind(orgId).all()
+      : { results: [] };
+    const org = owner.org;
+    return jsonResponse({
+      name: org.name,
+      description: org.description,
+      role: o.m.role,
+      mayCreate: admin || Boolean(o.m.may_create),
+      members: members.map((m) => ({ accountId: m.account_id, name: m.display_name || m.account_id, role: m.role, ...(admin ? { mayCreate: Boolean(m.may_create), runnerCapSeconds: m.runner_cap_seconds, joined: m.joined_at } : {}) })),
+      ...(admin
+        ? { invites: pending, settings: { defaultAccess: org.default_access, runnerMonthSeconds: org.runner_month_seconds, agentsAllowed: Boolean(org.agents_allowed), agentTier: org.agent_tier } }
+        : {}),
+    });
+  }
+
+  if (what === "members" && method === "DELETE" && target) {
+    const u = await userByAccountId(env, target);
+    if (!u) return nope();
+    if (!admin && u.id !== me.id) return forbidden();
+    const m = await membership(env, orgId, u.id);
+    if (!m) return nope();
+    if (m.role === "admin" && (await adminCount(env, orgId)) <= 1) return errorResponse("An organization needs an admin. Make someone else admin first.", 409);
+    await env.DB.prepare("DELETE FROM code_org_members WHERE org_id = ? AND user_id = ?").bind(orgId, u.id).run();
+    await env.DB.prepare("DELETE FROM code_repo_access WHERE org_id = ? AND user_id = ?").bind(orgId, u.id).run();
+    await audit(env, orgId, me.id, u.id === me.id ? "member.leave" : "member.remove", u.account_id);
+    return jsonResponse({ removed: u.account_id });
+  }
+
+  if (!admin) return forbidden("Only the organization's admins may do that.");
+
+  if (what === "settings" && method === "POST") {
+    const org = owner.org;
+    const defaultAccess = body.defaultAccess === undefined ? org.default_access : body.defaultAccess;
+    if (!["none", "read", "write", "maintain"].includes(defaultAccess)) return errorResponse("Default access is none, read, write or maintain.");
+    const description = body.description === undefined ? org.description : String(body.description).trim().slice(0, 350);
+    const runner = body.runnerMonthSeconds === undefined ? org.runner_month_seconds : body.runnerMonthSeconds === null ? null : Math.max(0, Math.min(Math.trunc(Number(body.runnerMonthSeconds)) || 0, 10_000_000));
+    const agentsAllowed = body.agentsAllowed === undefined ? org.agents_allowed : body.agentsAllowed ? 1 : 0;
+    const agentTier = body.agentTier === undefined ? org.agent_tier : body.agentTier;
+    if (!["read", "write", "admin"].includes(agentTier)) return errorResponse("Agent access is read, write or admin.");
+    await env.DB.prepare("UPDATE code_orgs SET description = ?, default_access = ?, runner_month_seconds = ?, agents_allowed = ?, agent_tier = ? WHERE id = ?")
+      .bind(description, defaultAccess, runner, agentsAllowed, agentTier, orgId)
+      .run();
+    await audit(env, orgId, me.id, "org.settings", "");
+    return jsonResponse({ saved: true });
+  }
+
+  if (what === "rename" && method === "POST") {
+    const free = await orgNameFree(env, body.name);
+    if (!free.free) return errorResponse(free.error || "That name is taken.", 409);
+    await env.DB.prepare("UPDATE code_orgs SET name = ? WHERE id = ?").bind(free.name, orgId).run();
+    await env.DB.prepare("INSERT OR REPLACE INTO code_redirects (from_owner, from_repo, to_owner, to_repo) VALUES (?, '', ?, '')").bind(owner.name, free.name).run();
+    await audit(env, orgId, me.id, "org.rename", `${owner.name} → ${free.name}`);
+    return jsonResponse({ name: free.name });
+  }
+
+  if (what === "invites" && method === "POST") {
+    const u = await userByAccountId(env, body.accountId);
+    if (!u) return errorResponse("There is no account with that id.", 404);
+    if (await membership(env, orgId, u.id)) return errorResponse("They are already a member.", 409);
+    const role = body.role === "admin" ? "admin" : "member";
+    await env.DB.prepare("INSERT OR REPLACE INTO code_org_invites (org_id, user_id, role, invited_by) VALUES (?, ?, ?, ?)").bind(orgId, u.id, role, me.id).run();
+    await audit(env, orgId, me.id, "invite", u.account_id);
+    return jsonResponse({ invited: u.account_id }, 201);
+  }
+  if (what === "invites" && method === "DELETE" && target) {
+    const u = await userByAccountId(env, target);
+    if (u) await env.DB.prepare("DELETE FROM code_org_invites WHERE org_id = ? AND user_id = ?").bind(orgId, u.id).run();
+    await audit(env, orgId, me.id, "invite.cancel", target);
+    return jsonResponse({ cancelled: true });
+  }
+
+  if (what === "members" && method === "POST" && target) {
+    const u = await userByAccountId(env, target);
+    const m = u ? await membership(env, orgId, u.id) : null;
+    if (!m) return nope();
+    const role = body.role === undefined ? m.role : body.role;
+    if (!["admin", "member"].includes(role)) return errorResponse("A role is admin or member.");
+    if (m.role === "admin" && role !== "admin" && (await adminCount(env, orgId)) <= 1) return errorResponse("An organization needs an admin. Make someone else admin first.", 409);
+    const mayCreate = body.mayCreate === undefined ? m.may_create : body.mayCreate ? 1 : 0;
+    const cap = body.runnerCapSeconds === undefined ? m.runner_cap_seconds : body.runnerCapSeconds === null ? null : Math.max(0, Math.min(Math.trunc(Number(body.runnerCapSeconds)) || 0, 10_000_000));
+    await env.DB.prepare("UPDATE code_org_members SET role = ?, may_create = ?, runner_cap_seconds = ? WHERE org_id = ? AND user_id = ?").bind(role, mayCreate, cap, orgId, u.id).run();
+    await audit(env, orgId, me.id, "member.update", u.account_id);
+    return jsonResponse({ saved: true });
+  }
+
+  if (what === "access" && method === "GET") {
+    const list = await hubCall(env, hubIdentity(me, owner, { level: "admin" }), "/repos");
+    const { results: members } = await env.DB.prepare("SELECT u.account_id, m.role FROM code_org_members m JOIN users u ON u.id = m.user_id WHERE m.org_id = ? ORDER BY u.account_id").bind(orgId).all();
+    const { results: grid } = await env.DB.prepare("SELECT a.repo, u.account_id, a.level FROM code_repo_access a JOIN users u ON u.id = a.user_id WHERE a.org_id = ?").bind(orgId).all();
+    return jsonResponse({ defaultAccess: owner.org.default_access, repos: (list.body?.repos || []).map((r) => r.name), members, grid });
+  }
+  if (what === "access" && method === "POST") {
+    const u = await userByAccountId(env, body.accountId);
+    if (!u || !(await membership(env, orgId, u.id))) return errorResponse("They are not a member.", 404);
+    if (!REPO.test(String(body.repo || ""))) return errorResponse("That is not a repo.");
+    if (!LEVELS.slice(0, 4).includes(body.level)) return errorResponse("Access is none, read, write or maintain.");
+    await env.DB.prepare("INSERT OR REPLACE INTO code_repo_access (org_id, repo, user_id, level) VALUES (?, ?, ?, ?)").bind(orgId, body.repo, u.id, body.level).run();
+    await audit(env, orgId, me.id, "access", `${u.account_id} ${body.repo} ${body.level}`);
+    return jsonResponse({ saved: true });
+  }
+
+  if (what === "audit" && method === "GET") {
+    const { results } = await env.DB.prepare(
+      "SELECT a.action, a.target, a.at, u.account_id AS actor FROM code_org_audit a LEFT JOIN users u ON u.id = a.actor_user_id WHERE a.org_id = ? ORDER BY a.id DESC LIMIT 200",
+    )
+      .bind(orgId)
+      .all();
+    return jsonResponse({ entries: results });
+  }
+
+  if (!what && method === "DELETE") {
+    const list = await hubCall(env, hubIdentity(me, owner, { level: "admin" }), "/repos");
+    if ((list.body?.repos || []).length || (list.body?.trash || []).length) return errorResponse("Move or delete its repos first (deleted repos are kept 14 days).", 409);
+    await env.DB.prepare("DELETE FROM code_orgs WHERE id = ?").bind(orgId).run();
+    return jsonResponse({ deleted: owner.name });
+  }
+  return nope();
+}
+
+async function invites(env, me, method, rest) {
+  if (rest.length === 0 && method === "GET") {
+    const { results } = await env.DB.prepare(
+      "SELECT o.name AS org, i.role, i.created_at, u.account_id AS invitedBy FROM code_org_invites i JOIN code_orgs o ON o.id = i.org_id LEFT JOIN users u ON u.id = i.invited_by WHERE i.user_id = ? ORDER BY i.created_at DESC",
+    )
+      .bind(me.id)
+      .all();
+    return jsonResponse({ invites: results });
+  }
+  const [orgName, answer] = rest;
+  if (method !== "POST" || !["accept", "decline"].includes(answer)) return nope();
+  const owner = await resolveOwner(env, orgName);
+  if (!owner || owner.kind !== "org") return nope();
+  const inv = await env.DB.prepare("SELECT role FROM code_org_invites WHERE org_id = ? AND user_id = ?").bind(owner.orgId, me.id).first();
+  if (!inv) return nope();
+  await env.DB.prepare("DELETE FROM code_org_invites WHERE org_id = ? AND user_id = ?").bind(owner.orgId, me.id).run();
+  if (answer === "accept") {
+    await env.DB.prepare("INSERT OR IGNORE INTO code_org_members (org_id, user_id, role) VALUES (?, ?, ?)").bind(owner.orgId, me.id, inv.role).run();
+    await audit(env, owner.orgId, me.id, "invite.accept", me.account_id || "");
+  } else await audit(env, owner.orgId, me.id, "invite.decline", me.account_id || "");
+  return jsonResponse({ [answer === "accept" ? "joined" : "declined"]: owner.name });
+}

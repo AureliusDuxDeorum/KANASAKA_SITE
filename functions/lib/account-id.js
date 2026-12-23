@@ -76,8 +76,10 @@ export async function isAccountIdAvailable(env, accountId, excludeUserId) {
   }
 
   const row = await env.DB.prepare(query).bind(...bindings).first();
+  // Account ids and organization names (kanasaka.com/code) share one namespace, so /code/<name> is never ambiguous.
+  const org = row ? null : await env.DB.prepare("SELECT id FROM code_orgs WHERE name = ? COLLATE NOCASE LIMIT 1").bind(validated.value).first().catch(() => null);
   return {
-    available: !row,
+    available: !row && !org,
     accountId: validated.value,
   };
 }

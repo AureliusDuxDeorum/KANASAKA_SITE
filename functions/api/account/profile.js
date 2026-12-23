@@ -111,6 +111,13 @@ export async function onRequestPatch(context) {
   }
 
   if (hasAccountIdColumn) {
+    // The old id keeps leading to the account's repos on kanasaka.com/code.
+    if (accountIdChanged && profile.account_id && profile.account_id !== accountId) {
+      await context.env.DB.prepare("INSERT OR REPLACE INTO code_redirects (from_owner, from_repo, to_owner, to_repo) VALUES (?, '', ?, '')")
+        .bind(profile.account_id, accountId)
+        .run()
+        .catch(() => null);
+    }
     if (hasChangedAtColumn && accountIdChanged) {
       await context.env.DB.prepare(
         "UPDATE users SET display_name = ?, account_id = ?, account_id_changed_at = datetime('now') WHERE id = ?"

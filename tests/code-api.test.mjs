@@ -1,0 +1,213 @@
+// kanasaka.com/code's API (plan Phase 2): owners, organizations and access, against a small stateful stand-in for the hub that records the
+// identity the site sends. The story is the plan's: Max creates the organization studio, invites Lena and Louisa, controls their access and
+// limits; every person's own repos stay their own.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { onRequest as code } from "../functions/api/code/[[path]].js";
+import { onRequestPost as deleteAccount } from "../functions/api/account/delete.js";
+import { onRequestPatch as saveProfile } from "../functions/api/account/profile.js";
+import { hashPassword } from "../functions/lib/auth.js";
+import { insertUser, json, makeEnv, req, sessionCookieFor } from "./helpers.mjs";
+
+const PASSWORD = "Correct-Horse-9-Battery!";
+
+function fakeHub() {
+  const owners = new Map();
+  const calls = [];
+  const own = (k) => (owners.has(k) || owners.set(k, { repos: new Map(), trash: new Map() }), owners.get(k));
+  return {
+    calls,
+    owners,
+    last: () => calls[calls.length - 1],
+    async fetch(request) {
+      const url = new URL(request.url);
+      const h = Object.fromEntries(request.headers);
+      const body = request.method === "POST" ? JSON.parse((await request.text()) || "{}") : null;
+      calls.push({ method: request.method, path: url.pathname, headers: h, body });
+      const o = own(h["x-ksd-account"]);
+      const p = url.pathname.split("/").filter(Boolean);
+      const J = (v, s = 200) => Response.json(v, { status: s });
+      if (url.pathname === "/account" && request.method === "DELETE") return (owners.delete(h["x-ksd-account"]), J({ erased: true }));
+      if (url.pathname === "/repos" && request.method === "GET") return J({ repos: [...o.repos.values()].map((r) => ({ name: r.name, created_at: 1 })), trash: [...o.trash.values()] });
+      if (url.pathname === "/repos" && request.method === "POST") {
+        if (o.repos.has(body.name)) return J({ error: "There is already a repo with that name." }, 409);
+        o.repos.set(body.name, { name: body.name, format: body.format, description: body.description, files: body.files });
+        return J({ name: body.name, format: body.format, defaultBranch: body.defaultBranch }, 201);
+      }
+      if (p[0] === "jobs") return J({ jobs: [], usage: { seconds: 0, running: 0, limit: 36000 } });
+      const r = o.repos.get(p[1]);
+      if (!r) return J({ error: "There is no such repo." }, 404);
+      if (p.length === 2 && request.method === "GET") return J({ name: r.name, format: r.format, branches: [] });
+      if (p.length === 2 && request.method === "DELETE") return (o.repos.delete(r.name), o.trash.set(r.name, { name: r.name }), J({ ok: true }));
+      if (p[2] === "move") {
+        const to = own(body.toAccount);
+        if (to.repos.has(body.toName)) return J({ error: "taken" }, 409);
+        o.repos.delete(r.name);
+        to.repos.set(body.toName, { ...r, name: body.toName });
+        return J({ moved: true });
+      }
+      return J({ ok: true, path: url.pathname });
+    },
+  };
+}
+
+async function world() {
+  const hub = fakeHub();
+  const env = makeEnv({ KSD_HUB: hub, KSD_HUB_KEY: "k" });
+  const people = {};
+  for (const name of ["max", "lena", "louisa"]) {
+    const user = await insertUser(env, { email: `${name}@example.com`, account_id: name, display_name: name[0].toUpperCase() + name.slice(1), password_hash: await hashPassword(PASSWORD, env) });
+    people[name] = { ...user, cookie: await sessionCookieFor(env, user.id) };
+  }
+  const as = (who) => async (method, path, body) => {
+    const r = await code({ request: req("/api/code/" + path, { method, headers: { Cookie: people[who].cookie }, body }), env, params: { path: path.split("?")[0].split("/").filter(Boolean) } });
+    return { status: r.status, body: r.headers.get("Content-Type")?.includes("json") ? await r.json() : await r.text() };
+  };
+  return { env, hub, people, max: as("max"), lena: as("lena"), louisa: as("louisa") };
+}
+
+test("code: a personal repo starts with its README, .ksignore and a filled-in license, in the chosen hash format", async () => {
+  const w = await world();
+  const r = await w.max("POST", "repos", { name: "site", description: "The site", readme: true, ignore: "node", license: "MIT", format: "sha256" });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  const c = w.hub.last();
+  assert.deepEqual([c.headers["x-ksd-account"], c.headers["x-ksd-access"], c.body.format, c.body.defaultBranch], [`u${w.people.max.id}`, "admin", "sha256", "main"]);
+  const files = Object.fromEntries(c.body.files.map((f) => [f.path, f.content]));
+  assert.equal(files["README.md"], "# site\n\nThe site\n");
+  assert.match(files[".ksignore"], /^# Node\nnode_modules\//);
+  assert.match(files.LICENSE, new RegExp(`^MIT License\\n\\nCopyright \\(c\\) ${new Date().getUTCFullYear()} Max\\n`));
+  assert.equal((await w.max("POST", "repos", { name: "x", format: "md5" })).status, 400);
+  assert.equal((await w.max("POST", "repos", { name: "x", license: "WTFPL" })).status, 400);
+  assert.equal((await w.max("GET", "available/max/site")).body.free, false);
+  assert.equal((await w.max("GET", "available/max/other")).body.free, true);
+  const t = await w.max("GET", "templates");
+  assert.ok(t.body.licenses["Apache-2.0"].summary && t.body.ignore.rust === "Rust");
+  assert.match((await w.max("GET", "licenses/GPL-3.0-only")).body.text, /GNU GENERAL PUBLIC LICENSE/);
+});
+
+test("code: a person's own repos are theirs alone", async () => {
+  const w = await world();
+  await w.max("POST", "repos", { name: "secret" });
+  assert.equal((await w.lena("GET", "repos?owner=max")).status, 404);
+  assert.equal((await w.lena("GET", "r/max/secret")).status, 404);
+  assert.equal((await w.lena("GET", "jobs/max")).status, 404);
+  assert.equal((await w.lena("POST", "repos", { owner: "max", name: "mine" })).status, 403);
+  assert.equal((await w.max("GET", "r/max/secret")).status, 200);
+});
+
+test("code: Max's organization: invitations, access levels, limits, and what Lena and Louisa may do", async () => {
+  const w = await world();
+  assert.equal((await w.max("POST", "orgs", { name: "lena" })).status, 409, "an account id is not a free organization name");
+  assert.equal((await w.max("POST", "orgs", { name: "studio", description: "Max's studio" })).status, 201);
+  assert.equal((await w.max("GET", "names/studio")).body.free, false);
+  assert.equal((await w.max("POST", "repos", { owner: "studio", name: "site", readme: true })).status, 201);
+  assert.equal(w.hub.last().headers["x-ksd-account"].startsWith("o"), true);
+
+  assert.equal((await w.lena("GET", "orgs/studio")).status, 404, "not a member yet");
+  assert.equal((await w.max("POST", "orgs/studio/invites", { accountId: "lena" })).status, 201);
+  assert.equal((await w.max("POST", "orgs/studio/invites", { accountId: "louisa" })).status, 201);
+  assert.equal((await w.max("POST", "orgs/studio/invites", { accountId: "nobody" })).status, 404);
+  assert.deepEqual((await w.lena("GET", "invites")).body.invites.map((i) => i.org), ["studio"]);
+  assert.equal((await w.lena("POST", "invites/studio/accept")).status, 200);
+  assert.equal((await w.louisa("POST", "invites/studio/decline")).status, 200);
+  assert.equal((await w.louisa("GET", "orgs/studio")).status, 404, "declined: still not a member");
+
+  // Lena is a member with no access yet (default none): she sees the organization, not its repos.
+  const org = (await w.lena("GET", "orgs/studio")).body;
+  assert.deepEqual([org.role, org.settings], ["member", undefined]);
+  assert.deepEqual((await w.lena("GET", "repos?owner=studio")).body.repos, []);
+  assert.equal((await w.lena("GET", "r/studio/site")).status, 404);
+
+  // Max gives her write on studio/site: she reads and commits, but may not merge, run or change settings.
+  assert.equal((await w.lena("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "write" })).status, 403, "only admins set access");
+  assert.equal((await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "write" })).status, 200);
+  assert.equal((await w.lena("GET", "r/studio/site")).status, 200);
+  assert.equal(w.hub.last().headers["x-ksd-access"], "write");
+  assert.equal((await w.lena("POST", "r/studio/site/commit", { branch: "fix", files: [] })).status, 200);
+  assert.equal((await w.lena("POST", "r/studio/site/merge", { from: "fix", into: "main" })).status, 403);
+  assert.equal((await w.lena("POST", "r/studio/site/exec", { command: "ls" })).status, 403);
+  assert.equal((await w.lena("POST", "r/studio/site/settings", { description: "x" })).status, 403);
+  assert.equal((await w.lena("DELETE", "r/studio/site")).status, 403);
+
+  // With maintain she may run commands, under her own runner cap and the organization's budget.
+  await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "maintain" });
+  await w.max("POST", "orgs/studio/members/lena", { runnerCapSeconds: 600 });
+  await w.max("POST", "orgs/studio/settings", { runnerMonthSeconds: 7200 });
+  assert.equal((await w.lena("POST", "r/studio/site/exec", { command: "npm test" })).status, 200);
+  const h = w.hub.last().headers;
+  assert.deepEqual([h["x-ksd-access"], h["x-ksd-user"], h["x-ksd-runner-cap"], h["x-ksd-month-cap"]], ["admin", `u${w.people.lena.id}`, "600", "7200"]);
+
+  // Creating repos in the organization is a right the admin gives.
+  assert.equal((await w.lena("POST", "repos", { owner: "studio", name: "lena-tool" })).status, 403);
+  await w.max("POST", "orgs/studio/members/lena", { mayCreate: true });
+  assert.equal((await w.lena("POST", "repos", { owner: "studio", name: "lena-tool" })).status, 201);
+  assert.equal((await w.lena("POST", "r/studio/lena-tool/merge", { from: "a", into: "main" })).status, 200, "the maker gets maintain");
+  assert.deepEqual((await w.lena("GET", "me")).body.owners.map((o) => [o.name, o.mayCreate]), [["lena", true], ["studio", true]]);
+
+  // The audit trail has it all; members do not see it.
+  assert.equal((await w.lena("GET", "orgs/studio/audit")).status, 403);
+  const actions = (await w.max("GET", "orgs/studio/audit")).body.entries.map((e) => e.action);
+  for (const a of ["org.create", "invite", "invite.accept", "invite.decline", "access", "member.update", "repo.create"]) assert.ok(actions.includes(a), a);
+});
+
+test("code: an organization always has an admin; members may leave", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "orgs/studio/invites", { accountId: "lena" });
+  await w.lena("POST", "invites/studio/accept");
+  assert.equal((await w.max("POST", "orgs/studio/members/max", { role: "member" })).status, 409);
+  assert.equal((await w.max("DELETE", "orgs/studio/members/max")).status, 409);
+  assert.equal((await w.lena("DELETE", "orgs/studio/members/max")).status, 403);
+  assert.equal((await w.max("POST", "orgs/studio/members/lena", { role: "admin" })).status, 200);
+  assert.equal((await w.max("DELETE", "orgs/studio/members/max")).status, 200, "with another admin, Max may leave");
+  assert.equal((await w.max("GET", "orgs/studio")).status, 404);
+  assert.equal((await w.lena("GET", "orgs/studio")).body.role, "admin");
+});
+
+test("code: repos move and rename with a redirect, but never into someone else's account", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "repos", { name: "tool" });
+  await w.max("POST", "orgs/studio/invites", { accountId: "lena" });
+  await w.lena("POST", "invites/studio/accept");
+  assert.equal((await w.max("POST", "r/max/tool/move", { toOwner: "lena" })).status, 403);
+  assert.equal((await w.max("POST", "r/max/tool/move", { toOwner: "studio" })).status, 200);
+  assert.deepEqual((await w.max("GET", "redirect?owner=max&repo=tool")).body, { owner: "studio", repo: "tool" });
+  assert.equal((await w.max("POST", "r/studio/tool/move", { toName: "tools" })).status, 200);
+  assert.equal((await w.max("POST", "r/studio/tools/move", { toOwner: "lena" })).status, 403);
+  assert.equal((await w.lena("POST", "r/studio/tools/move", { toOwner: "lena" })).status, 404, "a member without access does not even see it");
+  assert.equal((await w.max("POST", "r/studio/tools/move", { toOwner: "max" })).status, 200, "out of the organization, to the admin's own account");
+});
+
+test("code: renames keep old names working, and names are shared between accounts and organizations", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  assert.equal((await w.max("POST", "orgs/studio/rename", { name: "atelier" })).status, 200);
+  assert.deepEqual((await w.max("GET", "redirect?owner=studio")).body, { owner: "atelier", repo: "" });
+  assert.equal((await w.lena("GET", "names/studio")).body.free, false, "an old name is not handed to someone else");
+  const res = await saveProfile({ request: req("/api/account/profile", { method: "PATCH", headers: { Cookie: w.people.lena.cookie }, body: { displayName: "Lena", accountId: "atelier" } }), env: w.env });
+  assert.equal(res.status, 400, "an account id cannot take an organization's name");
+  assert.equal((await w.max("DELETE", "orgs/atelier")).status, 200, "an empty organization can be deleted");
+  await w.max("POST", "orgs", { name: "busy" });
+  await w.max("POST", "repos", { owner: "busy", name: "r" });
+  assert.equal((await w.max("DELETE", "orgs/busy")).status, 409);
+});
+
+test("code: deleting an account hands organizations over first, and takes its own one-person organizations with it", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "orgs/studio/invites", { accountId: "lena" });
+  await w.lena("POST", "invites/studio/accept");
+  await w.max("POST", "orgs", { name: "solo" });
+  await w.max("POST", "repos", { owner: "solo", name: "r" });
+  const del = (who) => deleteAccount({ request: req("/api/account/delete", { method: "POST", headers: { Cookie: w.people[who].cookie }, body: { password: PASSWORD, confirmation: "DELETE" } }), env: w.env });
+  const blocked = await del("max");
+  assert.equal(blocked.status, 409);
+  assert.match((await json(blocked)).error, /studio/);
+  await w.max("POST", "orgs/studio/members/lena", { role: "admin" });
+  assert.equal((await del("max")).status, 200);
+  assert.ok(w.hub.calls.some((c) => c.method === "DELETE" && c.path === "/account" && c.headers["x-ksd-account"].startsWith("o")), "the one-person organization's repos are erased");
+  assert.equal(await w.env.DB.prepare("SELECT COUNT(*) AS n FROM code_orgs WHERE name = 'solo'").first().then((r) => r.n), 0);
+  assert.equal((await w.lena("GET", "orgs/studio")).body.members.length, 1);
+});
