@@ -1564,3 +1564,177 @@ a.code-row:hover .code-status {
     flex: 0 0 auto;
   }
 }
+
+/* ── Code motion ─────────────────────────────────────────────────────────────────────────────────────────────────────
+   Gated like the site's motion.css by data-motion on <html> (motion-boot.js / motion.js): Full moves, Reduced only fades, Off is
+   static. Keyframes animate transform, scale and opacity only. Timings are the site's: --duration-fast, --duration-base, --ease. */
+
+@keyframes code-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes code-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes code-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+@keyframes code-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes code-dialog-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+@keyframes code-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+@keyframes code-pop {
+  0% {
+    transform: scale(0.7);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes code-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Page changes: what a page shows rises in, a short stagger from the top (Reduced: a fade). */
+html[data-motion="full"] .code-page > *,
+html[data-motion="full"] .code-head,
+html[data-motion="full"] .code-global > :not(.code-head) {
+  animation: code-rise var(--duration-base) var(--ease) both;
+}
+html[data-motion="full"] .code-page > :nth-child(2),
+html[data-motion="full"] .code-global > :nth-child(2) {
+  animation-delay: 40ms;
+}
+html[data-motion="full"] .code-page > :nth-child(3),
+html[data-motion="full"] .code-global > :nth-child(3) {
+  animation-delay: 80ms;
+}
+html[data-motion="full"] .code-page > :nth-child(n + 4),
+html[data-motion="full"] .code-global > :nth-child(n + 4) {
+  animation-delay: 120ms;
+}
+html[data-motion="reduced"] .code-page > *,
+html[data-motion="reduced"] .code-head,
+html[data-motion="reduced"] .code-global > :not(.code-head) {
+  animation: code-fade var(--duration-base) var(--ease) both;
+}
+
+/* Everything that can be pressed answers: colour and border ease, and a press sinks in. */
+html:not([data-motion="off"]) :is(.button, .code-iconbtn, .code-linkbtn, .code-toggle button, .code-bottom a, .code-bottom button, .code-nav a, .code-subnav a, .code-inbox-filter, .code-menu a, .code-menu button, .code-sheet a, .code-bar-switch, .code-diff-numbtn, .code-diff-head, .code-bar-home, .code-bar-repo > a, .code-check-link, .code-card, .code-rail-open) {
+  transition:
+    transform var(--duration-fast) var(--ease),
+    opacity var(--duration-fast) var(--ease),
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease);
+}
+html[data-motion="full"] :is(.button, .code-iconbtn, .code-toggle button, .code-bottom a, .code-bottom button, .code-inbox-filter, .code-menu a, .code-sheet a, .code-bar-switch, .code-diff-numbtn, .code-diff-head, .code-rail-open):not([disabled]):active {
+  transform: scale(0.96);
+}
+html[data-motion="full"] :is(.code-linkbtn, .code-subnav a, .code-bar-home, .code-bar-repo > a, .code-check-link):active {
+  opacity: 0.6;
+}
+/* Icons lift a little under the pointer; the sidebar's labels and a row's text lean in. */
+html[data-motion="full"] .code-iconbtn svg,
+html[data-motion="full"] .code-nav-icon svg {
+  transition: transform var(--duration-fast) var(--ease);
+}
+html[data-motion="full"] .code-iconbtn:hover svg,
+html[data-motion="full"] .code-nav a:hover .code-nav-icon svg {
+  transform: translateY(-1px) scale(1.08);
+}
+html[data-motion="full"] .code-nav-label,
+html[data-motion="full"] .code-row-main,
+html[data-motion="full"] .code-menu a svg,
+html[data-motion="full"] .code-sheet a svg {
+  transition: transform var(--duration-fast) var(--ease);
+}
+html[data-motion="full"] .code-nav a:hover .code-nav-label,
+html[data-motion="full"] a.code-row:hover .code-row-main,
+html[data-motion="full"] .code-menu a:hover svg,
+html[data-motion="full"] .code-sheet a:hover svg {
+  transform: translateX(3px);
+}
+/* A switch's pressed segment and a ticked box settle with a small pop. */
+html[data-motion="full"] .code-toggle button[aria-pressed="true"],
+html[data-motion="full"] .code-check input:checked,
+html[data-motion="full"] .code-inbox-row.is-unread .code-inbox-dot {
+  animation: code-pop var(--duration-base) var(--ease);
+}
+
+/* Fields and composers: the border eases on focus; a composer, a reply box or a thread opens in; Preview fades in. */
+html:not([data-motion="off"]) :is(.code-input, .code-textarea, .code-select) {
+  transition: border-color var(--duration-fast) var(--ease), background-color var(--duration-fast) var(--ease);
+}
+html[data-motion="full"] :is(.code-mdbox, .code-thread-box, .code-thread, .code-mergebox) {
+  animation: code-rise var(--duration-base) var(--ease) both;
+}
+html:not([data-motion="off"]) .code-mdpreview {
+  animation: code-fade var(--duration-base) var(--ease) both;
+}
+html:not([data-motion="off"]) .code-diff-body,
+html:not([data-motion="off"]) .code-diff-thread > td > * {
+  animation: code-fade var(--duration-base) var(--ease) both;
+}
+
+/* Menus drop from where they open, sheets come up from the bottom, dialogs settle, backdrops fade, toasts slide in. */
+html[data-motion="full"] .code-menu {
+  animation: code-drop var(--duration-fast) var(--ease) both;
+}
+html[data-motion="full"] .code-sheet {
+  animation: code-sheet-up var(--duration-base) var(--ease) both;
+}
+html[data-motion="full"] .code-dialog {
+  animation: code-dialog-in var(--duration-base) var(--ease) both;
+}
+html:not([data-motion="off"]) .code-scrim:not(.code-scrim--clear) {
+  animation: code-fade var(--duration-base) var(--ease) both;
+}
+html[data-motion="reduced"] :is(.code-menu, .code-sheet, .code-dialog) {
+  animation: code-fade var(--duration-fast) var(--ease) both;
+}
+html[data-motion="full"] .code-toast {
+  animation: code-toast-in var(--duration-base) var(--ease) both;
+}
+html[data-motion="reduced"] .code-toast {
+  animation: code-fade var(--duration-base) var(--ease) both;
+}
+
+/* Waiting: placeholders breathe. Project cards lift while dragged. */
+html:not([data-motion="off"]) .code-skeleton {
+  animation: code-pulse 1400ms var(--ease) infinite;
+}
+html[data-motion="full"] .code-card[draggable="true"]:active {
+  transform: scale(1.02);
+  opacity: 0.85;
+}
+@media (prefers-reduced-motion: reduce) {
+  .code-skeleton {
+    animation: none !important;
+  }
+}

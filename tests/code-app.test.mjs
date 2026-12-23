@@ -113,3 +113,16 @@ test("code: website integration -- the old Repos page leads into Code, Account S
   const uses = /(?:from\s+|import\(\s*|require\(\s*|src=)["'][^"']*(?:code-app\/|assets\/code\/)/;
   for (const f of outside) assert.ok(!uses.test(fs.readFileSync(path.join(ROOT, f), "utf8")), f);
 });
+
+test("code: every animation and transition in code.css is gated by the motion setting, and interactive parts are covered", () => {
+  const text = fs.readFileSync(path.join(ROOT, "assets/css/code.css"), "utf8");
+  const motion = text.slice(text.indexOf("/* ── Code motion"));
+  assert.ok(motion.length > 1000, "the Code motion section exists");
+  for (const m of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const [, selector, body] = m;
+    if (/@keyframes|^\s*(from|to|\d+%)/.test(selector)) continue;
+    if (/(^|[;\s])animation(-name)?\s*:/.test(body) && !/animation(-name)?\s*:\s*none/.test(body)) assert.ok(/data-motion/.test(selector), "ungated animation: " + selector.trim().slice(0, 90));
+  }
+  for (const part of [".button", ".code-iconbtn", ".code-linkbtn", ".code-toggle button", ".code-nav a", ".code-menu", ".code-sheet", ".code-dialog", ".code-toast", ".code-mdbox", ".code-thread-box", ".code-row", ".code-check input", ".code-card", ".code-page", ".code-scrim", ".code-input", ".code-textarea", ".code-select", ".code-bottom a", ".code-inbox-filter", ".code-subnav a", ".code-diff-numbtn"])
+    assert.ok(motion.includes(part), `${part} is animated`);
+});

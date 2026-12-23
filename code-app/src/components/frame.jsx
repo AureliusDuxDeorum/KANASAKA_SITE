@@ -158,8 +158,9 @@ function RepoSwitcher({ onClose }) {
 }
 
 export function GlobalPage({ title, actions, children }) {
+  // Keyed by the address, so a new page plays its entrance (code.css, Code motion).
   return (
-    <div class="code-global">
+    <div class="code-global" key={location.pathname}>
       <header class="code-head">
         <h1>{title}</h1>
         {actions ? <div>{actions}</div> : null}
@@ -195,7 +196,7 @@ export function RepoFrame({ owner, repo, section, counts = {}, side, children })
       </aside>
       {open ? <div class="code-scrim" onClick={() => setOpen(false)} /> : null}
       <section class={`code-workspace${side ? " code-workspace--side" : ""}`} aria-label={title}>
-        <div>
+        <div class="code-page" key={location.pathname}>
           <header class="code-head">
             <h1>{title}</h1>
             <button type="button" class="code-iconbtn code-rail-open" aria-label="Sections" title="Sections" onClick={() => setOpen(true)}>

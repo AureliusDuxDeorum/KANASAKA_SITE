@@ -6,10 +6,16 @@ export const BASE = "/code";
 const listeners = new Set();
 
 export function navigate(to, { replace = false } = {}) {
-  if (replace) history.replaceState(null, "", to);
-  else history.pushState(null, "", to);
-  window.scrollTo(0, 0);
-  listeners.forEach((f) => f());
+  const go = () => {
+    if (replace) history.replaceState(null, "", to);
+    else history.pushState(null, "", to);
+    window.scrollTo(0, 0);
+    listeners.forEach((f) => f());
+  };
+  // A new page (not a replaced address) changes with the site's page transition when motion is Full (motion.css view-transition rules).
+  if (!replace && document.startViewTransition && document.documentElement.dataset.motion === "full") {
+    document.startViewTransition(() => (go(), new Promise((done) => requestAnimationFrame(() => done()))));
+  } else go();
 }
 
 export function useLocation() {
