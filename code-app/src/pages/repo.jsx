@@ -6,6 +6,7 @@ import { GlobalPage, RepoFrame } from "../components/frame.jsx";
 import { Black, Button, Dialog, Empty, ErrorState, List, Loading, NotFound, Row, toast } from "../components/ui.jsx";
 import { Markdown } from "../markdown.jsx";
 import { Field, SaveRow, useData } from "./common.jsx";
+import { CodeSection } from "./code.jsx";
 
 export function Repo({ me, params, refreshMe }) {
   const { owner, repo, section } = params;
@@ -23,6 +24,7 @@ export function Repo({ me, params, refreshMe }) {
   if (moved) return <GlobalPage title="Not found"><NotFound /></GlobalPage>;
   if (!info.data) return <RepoFrame owner={owner} repo={repo} section={section}>{info.error && info.error.status !== 404 ? <ErrorState error={info.error} onRetry={info.reload} what={repo} /> : <Loading rows={4} />}</RepoFrame>;
   if (section === "overview") return <Overview owner={owner} repo={repo} info={info.data} />;
+  if (section === "code") return <CodeSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} />;
   if (section === "settings") return <Settings me={me} owner={owner} repo={repo} info={info.data} reload={info.reload} refreshMe={refreshMe} />;
   return (
     <RepoFrame owner={owner} repo={repo} section={section}>

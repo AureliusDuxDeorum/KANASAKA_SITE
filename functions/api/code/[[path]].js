@@ -9,7 +9,8 @@
 //   GET    redirect?owner=&repo=                where a renamed or moved owner or repo now is
 //   GET    repos?owner=                         an owner's repos (the ones this person may see)
 //   POST   repos                                create {owner, name, description, readme, ignore, license, holder, format, defaultBranch}
-//   *      r/<owner>/<repo>[/<what>]            a repo: info, tree, blob, log, commit, merge, branches, exec, settings, move, restore, delete
+//   *      r/<owner>/<repo>[/<what>]            a repo: info, tree, blob, log, paths, show, compare, commit, merge, branches, exec, settings,
+//                                                move, restore, delete
 //   GET    jobs/<owner>[/<id>[/log|/artifacts/<n>]]  POST jobs/<owner>/<id>/kill
 //   POST   orgs                                 create {name, description}
 //   GET    orgs/<org>                           an organization (members)
@@ -125,9 +126,12 @@ export async function onRequest({ request, env, params }) {
     if (rank(acc.level) < rank(need)) return forbidden(need === "read" ? undefined : `This needs ${need} access to ${owner.name}/${repo}.`);
     const id = hubIdentity(me, owner, acc);
     if (what === "move" && method === "POST") return moveRepo(env, me, owner, repo, id, body);
-    const allowed = ["", "tree", "blob", "log", "commit", "merge", "branches", "exec", "settings", "restore"];
+    const allowed = ["", "tree", "blob", "log", "commit", "merge", "branches", "exec", "settings", "restore", "paths", "show", "compare"];
     if (!allowed.includes(what)) return nope();
-    return fromHub(await hubCall(env, id, `/repos/${encodeURIComponent(repo)}${what ? "/" + what : ""}${url.search}`, { method, body: method === "POST" ? body : undefined }));
+    const r = await hubCall(env, id, `/repos/${encodeURIComponent(repo)}${what ? "/" + what : ""}${url.search}`, { method, body: method === "POST" ? body : undefined });
+    // The repo's own page also learns what this person may do in it, so it offers only what will work.
+    if (!what && method === "GET" && r.status === 200 && r.body) return jsonResponse({ ...r.body, owner: owner.name, ownerKind: owner.kind, level: acc.level });
+    return fromHub(r);
   }
 
   if (head === "jobs" && rest.length >= 1) {
