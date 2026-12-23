@@ -1286,6 +1286,9 @@ a.code-row:hover .code-status {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   line-height: 1.6;
+  white-space: pre;
+}
+.code-log--wrap {
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -1511,5 +1514,50 @@ a.code-row:hover .code-status {
 @media (max-width: 560px) {
   .code-bar-ref {
     display: none;
+  }
+}
+
+
+/* Tables scroll inside their own box where their columns matter; on tablets the secondary columns step aside. */
+.code-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+@media (min-width: 561px) and (max-width: 1023px) {
+  .code-col-secondary {
+    display: none;
+  }
+}
+/* Phones: a dialog's actions stay at the bottom of the (full-screen) dialog. */
+@media (max-width: 560px) {
+  .code-dialog-actions {
+    position: sticky;
+    bottom: 0;
+    margin: var(--space-6) calc(-1 * var(--space-6)) calc(-1 * var(--space-6));
+    padding: var(--space-3) var(--space-6);
+    background: var(--color-base);
+    border-top: 1px solid var(--color-border);
+  }
+}
+
+.code-facts--compact .code-fact-value {
+  font-size: var(--text-base);
+  overflow-wrap: anywhere;
+}
+@media (min-width: 561px) {
+  .code-facts--compact {
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  }
+}
+/* Phones: a project's columns stack instead of scrolling sideways. */
+@media (max-width: 560px) {
+  .code-board {
+    flex-direction: column;
+    align-items: stretch;
+    overflow-x: visible;
+  }
+  .code-column,
+  .code-column--new {
+    flex: 0 0 auto;
   }
 }

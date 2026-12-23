@@ -283,9 +283,10 @@ export function Toasts() {
   );
 }
 
-export function Facts({ items }) {
+/** Facts: big numbers by default; `compact` for words (a status, a branch) that would wrap at that size. */
+export function Facts({ items, compact = false }) {
   return (
-    <dl class="code-facts">
+    <dl class={`code-facts${compact ? " code-facts--compact" : ""}`}>
       {items.map(([label, value]) => (
         <div class="code-fact" key={label}>
           <dd class="code-fact-value">{value}</dd>

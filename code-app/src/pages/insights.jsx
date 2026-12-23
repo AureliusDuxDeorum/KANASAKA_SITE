@@ -75,12 +75,13 @@ export function InsightsSection({ owner, repo }) {
         </section>
         <section class="code-section" aria-label="Contributors">
           <h2 class="code-section-title">Contributors</h2>
+          <div class="code-scroll">
           <table class="data-table code-table">
             <thead>
               <tr>
                 <th>Name</th>
                 <th class="code-num">Commits</th>
-                <th>Last</th>
+                <th class="code-col-secondary">Last</th>
               </tr>
             </thead>
             <tbody>
@@ -88,11 +89,12 @@ export function InsightsSection({ owner, repo }) {
                 <tr key={c.name}>
                   <td>{c.name}</td>
                   <td class="code-num">{c.commits}</td>
-                  <td class="code-mono">{c.last ? ago(c.last) : ""}</td>
+                  <td class="code-mono code-col-secondary">{c.last ? ago(c.last) : ""}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
         </section>
         {x.languages.length ? (
           <section class="code-section" aria-label="Languages">
@@ -102,17 +104,19 @@ export function InsightsSection({ owner, repo }) {
                 <span key={l.name} style={{ flexGrow: l.bytes, opacity: 1 - Math.min(i, 6) * 0.13 }} title={`${l.name} ${((l.bytes / langTotal) * 100).toFixed(1)}%`} />
               ))}
             </div>
+            <div class="code-scroll">
             <table class="data-table code-table">
               <tbody>
                 {x.languages.map((l) => (
                   <tr key={l.name}>
                     <td>{l.name}</td>
                     <td class="code-num">{((l.bytes / langTotal) * 100).toFixed(1)}%</td>
-                    <td class="code-num code-mono">{bytes(l.bytes)}</td>
+                    <td class="code-num code-mono code-col-secondary">{bytes(l.bytes)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            </div>
           </section>
         ) : null}
         <section class="code-section" aria-label="Runner time">

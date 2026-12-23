@@ -402,7 +402,7 @@ function Conversation({ owner, repo, p, me, manage, own, info, call }) {
       <MergeBox owner={owner} repo={repo} p={p} info={info} manage={manage} own={own} call={call} />
       <section class="code-section" aria-label="Comment">
         <MarkdownBox value={comment} onChange={setComment} draftKey={draftKey} label="Comment" onSubmit={send} />
-        <div class="code-form-actions">
+        <div class="code-form-actions code-form-actions--sticky">
           <Button disabled={busy || !comment.trim()} onClick={send}>
             Comment
           </Button>

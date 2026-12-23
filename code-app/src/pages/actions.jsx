@@ -188,6 +188,7 @@ function StartDialog({ owner, repo, info, workflows, onClose }) {
 function RunView({ owner, repo, info, id }) {
   const run = useData(() => api(repoApi(owner, repo, `actions/runs/${id}`)), `${owner}/${repo}:run:${id}`);
   const [log, setLog] = useState(null);
+  const [wrap, setWrap] = useState(false);
   const r = run.data;
   const final = r && FINAL.has(r.status);
   useEffect(() => {
@@ -217,6 +218,7 @@ function RunView({ owner, repo, info, id }) {
           <StatusMark status={runMark(r.status)} /> {r.workflow}
         </h2>
         <Facts
+          compact
           items={[
             ["Status", WORDS[r.status] || r.status],
             ["Started by", EVENT_WORDS[r.event] || r.event],
@@ -243,8 +245,13 @@ function RunView({ owner, repo, info, id }) {
         ) : null}
       </header>
       <section class="code-section code-section--first" aria-label="Log">
-        <h2 class="code-section-title">Log</h2>
-        {final && log === null && r.job ? <Loading rows={4} label="Loading the log" /> : text ? <pre class="code-log">{text}</pre> : <p class="code-state-text">No output yet.</p>}
+        <div class="code-toolbar">
+          <h2 class="code-section-title">Log</h2>
+          <label class="code-check">
+            <input type="checkbox" checked={wrap} onChange={(e) => setWrap(e.currentTarget.checked)} /> Wrap
+          </label>
+        </div>
+        {final && log === null && r.job ? <Loading rows={4} label="Loading the log" /> : text ? <pre class={`code-log${wrap ? " code-log--wrap" : ""}`}>{text}</pre> : <p class="code-state-text">No output yet.</p>}
       </section>
       {r.job?.artifacts?.length ? (
         <section class="code-section" aria-label="Artifacts">

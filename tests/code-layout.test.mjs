@@ -15,8 +15,33 @@ const repo = process.env.CODE_LAYOUT_REPO || "tester/site";
 const shots = process.env.CODE_LAYOUT_SHOTS;
 const WIDTHS = [320, 375, 430, 768, 1024, 1440, 1920];
 const org = process.env.CODE_LAYOUT_ORG;
-const PAGES = [
+// Pages that need ids (a commit, a pull, a run, a project) are found in the test repo before the run; those it lacks are skipped.
+const found = {};
+const PAGES = () => [
   "/code/",
+  "/code/inbox",
+  "/code/issues",
+  "/code/pulls",
+  "/code/search",
+  `/code/${repo}/code`,
+  `/code/${repo}/code/blob?path=README.md`,
+  `/code/${repo}/code/commits`,
+  ...(found.sha ? [`/code/${repo}/code/commit/${found.sha}`] : []),
+  `/code/${repo}/code/branches`,
+  `/code/${repo}/code/compare`,
+  `/code/${repo}/issues/new`,
+  `/code/${repo}/issues/labels`,
+  ...(found.issue ? [`/code/${repo}/issues/${found.issue}`] : []),
+  `/code/${repo}/pulls`,
+  ...(found.pull ? [`/code/${repo}/pulls/${found.pull}`, `/code/${repo}/pulls/${found.pull}/files`, `/code/${repo}/pulls/${found.pull}/checks`] : []),
+  `/code/${repo}/agents`,
+  `/code/${repo}/actions`,
+  ...(found.run ? [`/code/${repo}/actions/runs/${found.run}`] : []),
+  `/code/${repo}/projects`,
+  ...(found.project ? [`/code/${repo}/projects/${found.project}`, `/code/${repo}/projects/${found.project}?view=table`] : []),
+  `/code/${repo}/security`,
+  `/code/${repo}/insights`,
+  `/code/${repo}/inbox`,
   "/code/repos",
   "/code/new",
   "/code/organizations/new",
@@ -39,6 +64,15 @@ before(async () => {
   const res = await context.request.post(`${base}/api/auth/login`, { headers: { Origin: base }, data: { email: process.env.CODE_LAYOUT_EMAIL, password: process.env.CODE_LAYOUT_PASSWORD } });
   assert.equal(res.status(), 200, "signed in");
   if (shots) mkdirSync(shots, { recursive: true });
+  const get = async (p) => {
+    const r = await context.request.get(`${base}/api/code/r/${repo}/${p}`);
+    return r.ok() ? r.json() : null;
+  };
+  found.sha = (await get("log?limit=1"))?.commits?.[0]?.oid;
+  found.issue = (await get("issues?state=all"))?.issues?.[0]?.number;
+  found.pull = (await get("pulls?state=all"))?.pulls?.[0]?.number;
+  found.run = (await get("actions"))?.runs?.[0]?.id;
+  found.project = (await get("projects"))?.boards?.[0]?.id;
 });
 after(async () => {
   await browser?.close();
@@ -49,8 +83,10 @@ for (const theme of ["dark", "light"]) {
     test(`layout ${width}px ${theme}`, { skip: !on, timeout: 120_000 }, async () => {
       const page = await context.newPage({ viewport: { width, height: width < 768 ? 812 : 1000 } });
       await page.setViewportSize({ width, height: width < 768 ? 812 : 1000 });
-      for (const p of PAGES) {
-        await page.goto(`${base}${p}`, { waitUntil: "networkidle" });
+      for (const p of PAGES()) {
+        // Pages that follow something live (a running job) keep asking, so wait for the page to render, not for the network to go quiet.
+        await page.goto(`${base}${p}`, { waitUntil: "load" });
+        await page.waitForLoadState("networkidle", { timeout: 4000 }).catch(() => undefined);
         await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme);
         await page.waitForSelector(".code-bar");
         await page.waitForFunction(() => !document.querySelector("[aria-busy='true']"), null, { timeout: 15_000 }).catch(() => undefined);
@@ -66,6 +102,9 @@ for (const theme of ["dark", "light"]) {
             .filter((e) => getComputedStyle(e).display !== "none" && e.getBoundingClientRect().width > 0)
             .map((e) => e.getBoundingClientRect())
             .filter((r) => r.width < 44 || r.height < 44).length;
+          const wide = (sel) => [...document.querySelectorAll(sel)].some((e) => e.getBoundingClientRect().right > window.innerWidth + 1 && getComputedStyle(e).position !== "fixed");
+          const side = document.querySelector(".code-side");
+          const main = document.querySelector(".code-workspace > div");
           const header = document.querySelector(".site-header");
           const bar = document.querySelector(".code-bar").getBoundingClientRect();
           return {
@@ -76,6 +115,11 @@ for (const theme of ["dark", "light"]) {
             inRepo: Boolean(document.querySelector(".code-repo")),
             small,
             barBelowHeader: header ? bar.top >= Math.round(header.getBoundingClientRect().bottom) - 1 : true,
+            // Nothing sticks out of the page (tables and code scroll inside their own box instead).
+            poking: wide(".code-workspace *:not(.code-board *):not(.code-diff-body *):not(.code-lines *):not(.code-log):not(.code-scroll *)"),
+            sideBeside: side && main ? side.getBoundingClientRect().left >= main.getBoundingClientRect().right - 1 : null,
+            split: Boolean(document.querySelector(".code-diff-table--split")),
+            unified: Boolean(document.querySelector(".code-diff-table:not(.code-diff-table--split)")),
           };
         });
         const where = `${p} at ${width}px (${theme})`;
@@ -87,6 +131,9 @@ for (const theme of ["dark", "light"]) {
           else assert.ok(!m.sidebar && m.bottom, `${where}: bottom bar`);
         }
         if (width <= 560) assert.equal(m.small, 0, `${where}: ${m.small} controls smaller than 44px`);
+        assert.ok(!m.poking, `${where}: something sticks out past the right edge`);
+        if (m.sideBeside !== null) assert.equal(m.sideBeside, width >= 1024, `${where}: the side column is ${width >= 1024 ? "beside" : "under"} the content`);
+        if (m.split || m.unified) assert.equal(m.split, width >= 1280, `${where}: ${width >= 1280 ? "split" : "unified"} diffs`);
         if (shots) await page.screenshot({ path: path.join(shots, `${p.replace(/[^a-z0-9]+/gi, "_")}-${width}-${theme}.png`), fullPage: true });
       }
       await page.close();

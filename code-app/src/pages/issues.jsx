@@ -328,7 +328,7 @@ function IssueView({ owner, repo, info, base, number, me }) {
       <Timeline issue={i} me={myId} onEdit={(t) => setEditing({ id: t.id, body: t.body })} onRemove={Object.assign((t) => api(repoApi(owner, repo, `issues/${number}/comments/${t.id}`), { method: "DELETE" }).then(() => issue.reload(), (e) => toast(e.message, "error")), { moderate: manage })} />
       <section class="code-section" aria-label="Comment">
         <MarkdownBox value={comment} onChange={setComment} draftKey={`kanasaka-code-draft:${owner}/${repo}:${number}`} label="Comment" onSubmit={send} />
-        <div class="code-form-actions">
+        <div class="code-form-actions code-form-actions--sticky">
           <Button disabled={busy || !comment.trim()} onClick={send}>
             Comment
           </Button>

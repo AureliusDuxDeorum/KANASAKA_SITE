@@ -106,6 +106,7 @@ function Board({ owner, repo, info, id }) {
         </span>
       </div>
       {view === "table" ? (
+        <div class="code-scroll">
         <table class="data-table code-table">
           <thead>
             <tr>
@@ -138,6 +139,7 @@ function Board({ owner, repo, info, id }) {
             )}
           </tbody>
         </table>
+        </div>
       ) : (
         <div class="code-board" role="list" aria-label="Columns">
           {b.columns.map((col) => (
