@@ -1,14 +1,15 @@
 /**
- * A repo's pull requests (plan Phase 3): the list, opening one from two branches, and one pull with Conversation · Commits · Files,
- * reviews, line comments and the merge box.
- *   /code/<o>/<r>/pulls?state=&q=     /code/<o>/<r>/pulls/new?base=&head=     /code/<o>/<r>/pulls/<n>[/commits|/files]
+ * A repo's pull requests (plan Phase 3, redesign R4): the list and its views, opening one from two branches, and one pull with
+ * Conversation · Commits · Checks · Files · Reviews, line comments and the merge box.
+ *   /code/<o>/<r>/pulls?state=&q=     /code/<o>/<r>/pulls/review-requests | created | assigned | drafts | ready
+ *   /code/<o>/<r>/pulls/new?base=&head=     /code/<o>/<r>/pulls/<n>[/commits|/checks|/files|/reviews]
  * Anyone who may read opens pulls, reviews and comments; changing others' pulls needs write; merging needs maintain.
  */
 import { useEffect, useState } from "preact/hooks";
 import { api, ago, repoApi, repoPath } from "../lib.js";
 import { navigate } from "../router.js";
 import { RepoFrame } from "../components/frame.jsx";
-import { Button, Dialog, Empty, ErrorState, FilterBar, List, Loading, NotFound, Row, Select, StatusMark, Toggle, toast } from "../components/ui.jsx";
+import { Button, Dialog, Empty, ErrorState, Facts, FilterBar, List, Loading, NotFound, Row, Select, StatusMark, Toggle, toast } from "../components/ui.jsx";
 import { Diff } from "../components/diff.jsx";
 import { Markdown } from "../markdown.jsx";
 import { Field, useData } from "./common.jsx";
@@ -32,18 +33,44 @@ const METHODS = [
   ["rebase", "Rebase"],
 ];
 
+/** The list's views. Review requests are open pulls of others that have no decision yet; ready to merge is approved, not a draft, and no
+ * check failing or running. */
+const PULL_VIEWS = [
+  ["", "All"],
+  ["review-requests", "Review requests"],
+  ["created", "Created by you"],
+  ["assigned", "Assigned to you"],
+  ["drafts", "Drafts"],
+  ["ready", "Ready to merge"],
+];
+const pullFixed = (view, me) =>
+  ({ "review-requests": { state: "open", draft: "0", decision: "none" }, created: { author: me.userKey }, assigned: { assignee: me.userKey }, drafts: { state: "open", draft: "1" }, ready: { ready: "1" } })[view] || {};
+const PULL_EMPTY = { "review-requests": "Nothing waits for a review", created: "None of yours", assigned: "Nothing assigned to you", drafts: "No drafts", ready: "Nothing ready to merge" };
+
 export function PullsSection({ owner, repo, info, rest, me }) {
   const [part, tab] = rest;
   const base = repoPath(owner, repo, "pulls");
-  if (/^\d+$/.test(part || "") && (!tab || tab === "commits" || tab === "checks" || tab === "files")) return <PullView owner={owner} repo={repo} info={info} base={base} number={Number(part)} tab={tab || "conversation"} me={me} />;
+  if (/^\d+$/.test(part || "") && (!tab || ["commits", "checks", "files", "reviews"].includes(tab)) && rest.length <= 2) return <PullView owner={owner} repo={repo} info={info} base={base} number={Number(part)} tab={tab || "conversation"} me={me} />;
+  const view = !part ? "" : PULL_VIEWS.some(([id]) => id === part) && !tab ? part : null;
   return (
     <RepoFrame owner={owner} repo={repo} section="pulls">
-      {!part ? <PullList owner={owner} repo={repo} base={base} /> : part === "new" ? <NewPull owner={owner} repo={repo} info={info} base={base} /> : <NotFound />}
+      {part !== "new" ? (
+        <nav class="code-subnav code-scroll" aria-label="Pull requests">
+          {PULL_VIEWS.map(([id, label]) => (
+            <a key={id} href={`${base}${id ? `/${id}` : ""}`} aria-current={id === view ? "page" : undefined}>
+              {label}
+            </a>
+          ))}
+        </nav>
+      ) : null}
+      {view !== null ? <PullList owner={owner} repo={repo} base={base} view={view} me={me} key={view} /> : part === "new" && !tab ? <NewPull owner={owner} repo={repo} info={info} base={base} /> : <NotFound />}
     </RepoFrame>
   );
 }
 
-function PullList({ owner, repo, base }) {
+function PullList({ owner, repo, base, view = "", me }) {
+  const fixed = pullFixed(view, me);
+  const here = view ? `${base}/${view}` : base;
   const search = new URLSearchParams(location.search);
   const [state, setState] = useState(search.get("state") || "open");
   const [text, setText] = useState(search.get("q") || "");
@@ -53,26 +80,33 @@ function PullList({ owner, repo, base }) {
     const t = setTimeout(() => setQuery(text), 250);
     return () => clearTimeout(t);
   }, [text]);
-  const key = `${state}|${query}|${sort}`;
+  const key = `${view}|${state}|${query}|${sort}`;
   useEffect(() => {
-    history.replaceState(null, "", `${base}${q({ state: state === "open" ? "" : state, q: query, sort: sort === "updated" ? "" : sort })}`);
+    history.replaceState(null, "", `${here}${q({ state: state === "open" ? "" : state, q: query, sort: sort === "updated" ? "" : sort })}`);
   }, [key]);
-  const list = useData(() => api(`${repoApi(owner, repo, "pulls")}${q({ state, q: query, sort })}`), `${owner}/${repo}:pulls:${key}`);
+  const list = useData(() => api(`${repoApi(owner, repo, "pulls")}${q({ state, q: query, sort, ...fixed })}`), `${owner}/${repo}:pulls:${key}`);
+  // Review requests leave out your own pulls.
+  const shown = list.data ? (view === "review-requests" ? list.data.pulls.filter((p) => p.author.id !== me.userKey) : list.data.pulls) : [];
+  const fixedState = Boolean(fixed.state || fixed.ready);
   const counts = list.data?.counts;
   return (
     <>
       <div class="code-toolbar">
-        <Toggle
-          label="State"
-          value={state}
-          onChange={setState}
-          options={[
-            ["open", `Open${counts ? ` ${counts.open}` : ""}`],
-            ["merged", `Merged${counts ? ` ${counts.merged}` : ""}`],
-            ["closed", `Closed${counts ? ` ${counts.closed}` : ""}`],
-            ["all", "All"],
-          ]}
-        />
+        {fixedState ? (
+          <span />
+        ) : (
+          <Toggle
+            label="State"
+            value={state}
+            onChange={setState}
+            options={[
+              ["open", `Open${counts && !view ? ` ${counts.open}` : ""}`],
+              ["merged", `Merged${counts && !view ? ` ${counts.merged}` : ""}`],
+              ["closed", `Closed${counts && !view ? ` ${counts.closed}` : ""}`],
+              ["all", "All"],
+            ]}
+          />
+        )}
         <span class="code-actions">
           <Button href={`${base}/new`}>New pull request</Button>
         </span>
@@ -82,17 +116,17 @@ function PullList({ owner, repo, base }) {
         <ErrorState error={list.error} onRetry={list.reload} what="Pull requests" />
       ) : !list.data ? (
         <Loading rows={5} label="Loading pull requests" />
-      ) : list.data.pulls.length === 0 ? (
-        <Empty title={query ? "No pull request matches" : `No ${state === "all" ? "" : state + " "}pull requests`} action={state === "open" && !query ? { label: "New pull request", href: `${base}/new` } : null} />
+      ) : shown.length === 0 ? (
+        <Empty title={view ? PULL_EMPTY[view] : query ? "No pull request matches" : `No ${state === "all" ? "" : state + " "}pull requests`} action={!view && state === "open" && !query ? { label: "New pull request", href: `${base}/new` } : null} />
       ) : (
         <List label="Pull requests">
-          {list.data.pulls.map((p) => (
+          {shown.map((p) => (
             <Row
               key={p.number}
               href={`${base}/${p.number}`}
               mark={<StatusMark status={markOf(p)} />}
               title={p.title}
-              meta={[`#${p.number}`, `${p.base} ← ${p.head}`, ...p.labels, `by ${p.author.name}`, DECISION[p.decision] || null]}
+              meta={[`#${p.number}`, `${p.base} ← ${p.head}`, ...p.labels, `by ${p.author.name}`, DECISION[p.decision] || null, p.checks ? `checks ${p.checks}` : null]}
               end={`${p.comments ? `${p.comments} · ` : ""}${ago(p.updated_at)}`}
             />
           ))}
@@ -302,27 +336,31 @@ function PullView({ owner, repo, info, base, number, tab, me }) {
           ) : null}
         </p>
         <div class="code-toolbar">
-          <nav class="code-subnav" aria-label="Pull request">
+          <nav class="code-subnav code-scroll" aria-label="Pull request">
             {[
               ["conversation", "Conversation", here],
               ["commits", "Commits", `${here}/commits`],
               ["checks", `Checks${p.checks?.length ? ` ${p.checks.length}` : ""}`, `${here}/checks`],
               ["files", "Files", `${here}/files`],
+              ["reviews", `Reviews${p.reviews.length ? ` ${p.reviews.length}` : ""}`, `${here}/reviews`],
             ].map(([id, label, href]) => (
               <a href={href} key={id} aria-current={tab === id ? "page" : undefined}>
                 {label}
               </a>
             ))}
           </nav>
-          {p.state === "open" ? (
-            <span class="code-actions">
-              <Button onClick={() => setReviewing(true)}>{pending.length ? `Finish review (${pending.length})` : "Review"}</Button>
-            </span>
-          ) : null}
+          <span class="code-actions">
+            <Button variant="secondary" href={`${repoPath(owner, repo, "code")}/compare${q({ base: p.pull.base, head: p.pull.head })}`}>
+              Compare
+            </Button>
+            {p.state === "open" ? <Button onClick={() => setReviewing(true)}>{pending.length ? `Finish review (${pending.length})` : "Review"}</Button> : null}
+          </span>
         </div>
       </header>
       {tab === "conversation" ? (
         <Conversation owner={owner} repo={repo} p={p} me={myId} manage={manage} own={own} info={info} call={call} />
+      ) : tab === "reviews" ? (
+        <ReviewSummary p={p} here={here} />
       ) : tab === "checks" ? (
         p.checks?.length ? (
           <List label="Checks">
@@ -352,6 +390,59 @@ function PullView({ owner, repo, info, base, number, tab, me }) {
         />
       ) : null}
     </RepoFrame>
+  );
+}
+
+/** The reviews in one place: each reviewer's latest say, every review in order, and the line threads still open, by file. */
+function ReviewSummary({ p, here }) {
+  const latest = new Map();
+  for (const r of p.reviews) if (r.state !== "comment" || !latest.has(r.author.id)) latest.set(r.author.id, r);
+  const roots = p.reviewComments.filter((c) => !c.reply_to);
+  const open = roots.filter((c) => !c.resolved);
+  const byFile = new Map();
+  for (const c of open) byFile.set(c.path, [...(byFile.get(c.path) || []), c]);
+  const WORDS = { approved: "approved", changes: "requested changes", comment: "commented" };
+  return (
+    <>
+      <Facts items={[["Decision", DECISION[p.decision] || "None yet"], ["Reviews", p.reviews.length], ["Open threads", open.length], ["Resolved", roots.length - open.length]]} />
+      <section class="code-section" aria-label="Reviewers">
+        <h2 class="code-section-title">Reviewers</h2>
+        {latest.size ? (
+          <List label="Reviewers">
+            {[...latest.values()].map((r) => (
+              <Row key={r.author.id} mark={<StatusMark status={r.state === "approved" ? "passed" : r.state === "changes" ? "failed" : "open"} />} title={r.author.name} meta={[WORDS[r.state], r.commit ? `at ${r.commit.slice(0, 7)}` : null]} end={ago(r.at)} />
+            ))}
+          </List>
+        ) : (
+          <Empty title="No reviews yet" />
+        )}
+      </section>
+      {byFile.size ? (
+        <section class="code-section" aria-label="Open threads">
+          <h2 class="code-section-title">Open threads</h2>
+          <List label="Open threads">
+            {[...byFile].flatMap(([path, list]) =>
+              list.map((c) => <Row key={c.id} href={`${here}/files#${encodeURIComponent(path)}`} mark={<span class="code-mono">L{c.line}</span>} title={c.body.split("\n")[0].slice(0, 120)} meta={[path, c.author.name]} end={ago(c.at)} />),
+            )}
+          </List>
+        </section>
+      ) : null}
+      {p.reviews.some((r) => r.body?.trim()) ? (
+        <section class="code-section" aria-label="Summaries">
+          <h2 class="code-section-title">Summaries</h2>
+          {p.reviews
+            .filter((r) => r.body?.trim())
+            .map((r) => (
+              <article class="code-review-note" key={r.id}>
+                <p class="code-mono">
+                  {r.author.name} {WORDS[r.state]} · {ago(r.at)}
+                </p>
+                <Markdown source={r.body} class="prose" />
+              </article>
+            ))}
+        </section>
+      ) : null}
+    </>
   );
 }
 

@@ -2296,3 +2296,18 @@ html[data-code-font="system"] :is(.code-black, .code-lines, .code-diff-table) {
 .code-readme--page {
   max-width: 860px;
 }
+.code-review-note {
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+/* A sub-menu row that may be wider than the screen scrolls inside itself. */
+.code-subnav.code-scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+.code-subnav.code-scroll::-webkit-scrollbar {
+  display: none;
+}
