@@ -211,3 +211,25 @@ test("code: deleting an account hands organizations over first, and takes its ow
   assert.equal(await w.env.DB.prepare("SELECT COUNT(*) AS n FROM code_orgs WHERE name = 'solo'").first().then((r) => r.n), 0);
   assert.equal((await w.lena("GET", "orgs/studio")).body.members.length, 1);
 });
+
+test("code: issues: readers may open and comment, assignees must be people of the repo, labels need write", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "repos", { owner: "studio", name: "site" });
+  await w.max("POST", "orgs/studio/invites", { accountId: "lena" });
+  await w.lena("POST", "invites/studio/accept");
+  assert.equal((await w.lena("POST", "r/studio/site/issues", { title: "x" })).status, 404, "no access yet: not even visible");
+  await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "read" });
+  assert.equal((await w.lena("POST", "r/studio/site/issues", { title: "Broken link" })).status, 200);
+  assert.deepEqual([w.hub.last().path, w.hub.last().headers["x-ksd-access"], w.hub.last().headers["x-ksd-user"]], ["/repos/site/issues", "read", `u${w.people.lena.id}`]);
+  assert.equal((await w.lena("POST", "r/studio/site/issues/1/comments", { body: "here" })).status, 200);
+  assert.equal(w.hub.last().path, "/repos/site/issues/1/comments");
+  assert.equal((await w.lena("POST", "r/studio/site/labels", { name: "bug" })).status, 403);
+  assert.equal((await w.lena("GET", "r/studio/site/issues/x")).status, 404);
+  assert.equal((await w.lena("GET", "r/studio/site/issues/1/comments/2/x")).status, 404);
+  const people = (await w.max("GET", "r/studio/site/people")).body.people.map((p) => p.id).sort();
+  assert.deepEqual(people, [`u${w.people.lena.id}`, `u${w.people.max.id}`].sort(), "Louisa is not a member, so not assignable");
+  assert.equal((await w.max("POST", "r/studio/site/issues/1", { assignees: [{ id: `u${w.people.louisa.id}` }] })).status, 400);
+  assert.equal((await w.max("POST", "r/studio/site/issues/1", { assignees: [{ id: `u${w.people.lena.id}`, name: "spoofed" }] })).status, 200);
+  assert.equal(w.hub.last().body.assignees[0].name, "Lena", "the name comes from the site, not the caller");
+});

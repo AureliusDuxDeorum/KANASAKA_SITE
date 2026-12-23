@@ -801,6 +801,93 @@ a.code-row:hover .code-status {
   color: var(--color-danger);
 }
 
+/* ── issues ── */
+.code-issue-head {
+  margin-bottom: var(--space-4);
+}
+.code-issue-title {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+.code-issue-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+.code-issue-body {
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-border);
+}
+.code-timeline {
+  list-style: none;
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  border-left: 1px solid var(--color-border);
+}
+.code-comment {
+  margin: 0 0 var(--space-4) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+}
+.code-comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+.code-comment-body > :first-child {
+  margin-top: 0;
+}
+.code-event {
+  margin: 0 0 var(--space-3) var(--space-4);
+  overflow-wrap: anywhere;
+}
+.code-linkbtn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.code-mdbox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.code-textarea {
+  width: 100%;
+  min-height: 8rem;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-base);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  resize: vertical;
+}
+.code-textarea:focus {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -1px;
+}
+.code-mdpreview {
+  min-height: 8rem;
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border);
+}
+.code-label {
+  margin: 0 var(--space-1) var(--space-1) 0;
+}
+
 /* ── diffs: black, like all machine output ── */
 .code-diff-file {
   margin-bottom: var(--space-4);

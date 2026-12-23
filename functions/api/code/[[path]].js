@@ -11,6 +11,7 @@
 //   POST   repos                                create {owner, name, description, readme, ignore, license, holder, format, defaultBranch}
 //   *      r/<owner>/<repo>[/<what>]            a repo: info, tree, blob, log, paths, show, compare, commit, merge, branches, exec, settings,
 //                                                move, restore, delete
+//   *      r/<owner>/<repo>/issues[/<n>[/comments[/<id>]]]   issues and comments; r/<owner>/<repo>/labels[/<name>]; GET r/<owner>/<repo>/people
 //   GET    jobs/<owner>[/<id>[/log|/artifacts/<n>]]  POST jobs/<owner>/<id>/kill
 //   POST   orgs                                 create {name, description}
 //   GET    orgs/<org>                           an organization (members)
@@ -21,7 +22,7 @@
 //   GET    orgs/<org>/audit   DELETE orgs/<org>                    (admins; an organization is deleted only when it holds no repos)
 //   GET    invites  POST invites/<org>/accept | decline
 import { errorResponse, jsonResponse } from "../../lib/auth.js";
-import { hubAvailable, hubCall, hubRaw, ownerFrom } from "../../lib/ksd-hub.js";
+import { agentPrefix, hubAvailable, hubCall, hubRaw, ownerFrom } from "../../lib/ksd-hub.js";
 import { requireSameOrigin } from "../../lib/security.js";
 import { LEVELS, accessFor, audit, hubIdentity, membership, orgNameFree, ownersFor, rank, redirectFor, resolveOwner } from "../../lib/code-owners.js";
 import { IGNORE_TEMPLATES, LICENSES, licenseFile, startingFiles } from "../../lib/code-templates.js";
@@ -68,7 +69,7 @@ export async function onRequest({ request, env, params }) {
   }
   const [head, ...rest] = parts;
 
-  if (head === "me" && method === "GET") return jsonResponse({ accountId: me.account_id || null, email: me.email, owners: await ownersFor(env, me) });
+  if (head === "me" && method === "GET") return jsonResponse({ accountId: me.account_id || null, userKey: `u${me.id}`, email: me.email, owners: await ownersFor(env, me) });
 
   if (head === "templates" && method === "GET") {
     return jsonResponse({
@@ -117,11 +118,13 @@ export async function onRequest({ request, env, params }) {
 
   if (head === "r" && rest.length >= 2) {
     const [ownerName, repo, what = "", ...more] = rest;
-    if (!REPO.test(repo) || more.length) return nope();
+    if (!REPO.test(repo)) return nope();
     const owner = await resolveOwner(env, ownerName);
     if (!owner) return nope();
     const acc = await accessFor(env, me, owner, repo);
     if (rank(acc.level) < rank("read")) return nope();
+    if (what === "issues" || what === "labels" || what === "people") return issuesRoute(env, me, owner, repo, acc, method, what, more, url, body);
+    if (more.length) return nope();
     const need = what === "" && method === "DELETE" ? "admin" : needed(method, what);
     if (rank(acc.level) < rank(need)) return forbidden(need === "read" ? undefined : `This needs ${need} access to ${owner.name}/${repo}.`);
     const id = hubIdentity(me, owner, acc);
@@ -210,6 +213,64 @@ async function moveRepo(env, me, from, repo, id, body) {
   }
   if (to.kind === "org" && to.key !== from.key) await audit(env, to.orgId, me.id, "repo.move-in", `${from.name}/${repo} → ${toName}`);
   return jsonResponse({ moved: true, owner: to.name, name: toName });
+}
+
+// ── Issues ──
+
+/** Who may be assigned in a repo: the people with access to it, and (where agents may work there) their connected agents. */
+async function peopleFor(env, owner, repo) {
+  let users;
+  if (owner.kind === "user") users = [await env.DB.prepare("SELECT id, account_id, display_name FROM users WHERE id = ?").bind(owner.userId).first()];
+  else {
+    const { results } = await env.DB.prepare(
+      `SELECT u.id, u.account_id, u.display_name FROM code_org_members m JOIN users u ON u.id = m.user_id WHERE m.org_id = ? AND (
+         m.role = 'admin'
+         OR COALESCE((SELECT level FROM code_repo_access a WHERE a.org_id = m.org_id AND a.repo = ? COLLATE NOCASE AND a.user_id = m.user_id), ?) != 'none')`,
+    )
+      .bind(owner.orgId, repo, owner.org.default_access)
+      .all();
+    users = results;
+  }
+  const people = users.filter(Boolean).map((u) => ({ id: `u${u.id}`, name: u.display_name || u.account_id, account: u.account_id, kind: "person" }));
+  const agentsOk = owner.kind === "user" || owner.org.agents_allowed;
+  if (agentsOk && users.length) {
+    const ids = users.filter(Boolean).map((u) => u.id);
+    const { results } = await env.DB.prepare(
+      `SELECT DISTINCT t.family, t.user_id, c.client_name FROM oauth_mcp_tokens t LEFT JOIN oauth_mcp_clients c ON c.client_id = t.client_id
+       WHERE t.user_id IN (${ids.map(() => "?").join(",")}) AND t.grants LIKE '%repo:%' AND datetime(t.expires_at) > datetime('now')`,
+    )
+      .bind(...ids)
+      .all();
+    for (const a of results || []) {
+      const person = people.find((p) => p.id === `u${a.user_id}`);
+      const id = `agent:${agentPrefix(a.family).slice(17, -1)}`;
+      if (!people.some((p) => p.id === id)) people.push({ id, name: `${a.client_name || "Agent"} (${person?.account || "agent"})`, kind: "agent" });
+    }
+  }
+  return people;
+}
+
+/** Issues, labels and people. Anyone who may read opens issues and comments; the hub decides what else needs write. */
+async function issuesRoute(env, me, owner, repo, acc, method, what, more, url, body) {
+  const id = hubIdentity(me, owner, acc);
+  if (what === "people") return method === "GET" && !more.length ? jsonResponse({ people: await peopleFor(env, owner, repo) }) : nope();
+  if (what === "labels") {
+    if (more.length > 1) return nope();
+    if (method !== "GET" && rank(acc.level) < rank("write")) return forbidden(`This needs write access to ${owner.name}/${repo}.`);
+  } else {
+    const [n, comments, cid, extra] = more;
+    if (extra !== undefined || (n !== undefined && !/^\d{1,9}$/.test(n)) || (comments !== undefined && comments !== "comments") || (cid !== undefined && !/^\d{1,12}$/.test(cid))) return nope();
+    if (method === "DELETE" && !cid) return nope();
+    // Assignees must be people (or their agents) who may be assigned here.
+    if (method === "POST" && Array.isArray(body.assignees)) {
+      const people = await peopleFor(env, owner, repo);
+      const known = new Map(people.map((p) => [p.id, p.name]));
+      if (body.assignees.some((a) => !known.has(a?.id))) return errorResponse("Someone given cannot be assigned in this repo.");
+      body.assignees = body.assignees.map((a) => ({ id: a.id, name: known.get(a.id) }));
+    }
+  }
+  const sub = [what, ...more.map((m) => encodeURIComponent(m))].join("/");
+  return fromHub(await hubCall(env, id, `/repos/${encodeURIComponent(repo)}/${sub}${url.search}`, { method, body: method === "POST" ? body : undefined }));
 }
 
 // ── Organizations ──
