@@ -1,6 +1,8 @@
 /** What several pages share: loading data, the "choose an account id first" state, the workspace frame for organizations. */
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { Button, Empty, Icon } from "../components/ui.jsx";
+import { createPortal } from "preact/compat";
+import { api, repoApi } from "../lib.js";
+import { Button, Dialog, Empty, Icon, toast } from "../components/ui.jsx";
 
 /** Loads when `key` changes; gives { data, error, reload }. */
 export function useData(load, key) {
@@ -97,5 +99,54 @@ export function SaveRow({ busy, label = "Save", onCancel }) {
         </Button>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The X at the end of a repo's row: asks for the repo's name, then moves it to Deleted (kept 14 days, restorable from the owner's page).
+ * Clicking it never opens the repo the row links to; the dialog is drawn outside the row.
+ */
+export function DeleteRepoX({ owner, repo, onDone }) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const stop = (e) => (e.preventDefault(), e.stopPropagation());
+  const remove = () => {
+    setBusy(true);
+    api(repoApi(owner, repo), { method: "DELETE" }).then(
+      () => (toast(`${repo} is in Deleted for 14 days.`), setOpen(false), onDone && onDone()),
+      (err) => (toast(err.message, "error"), setBusy(false)),
+    );
+  };
+  return (
+    <>
+      <button type="button" class="code-iconbtn code-row-x" aria-label={`Delete ${owner}/${repo}`} title={`Delete ${repo}`} onClick={(e) => (stop(e), setTyped(""), setBusy(false), setOpen(true))}>
+        <Icon name="close" size={18} />
+      </button>
+      {open
+        ? createPortal(
+            <Dialog
+              title={`Delete ${owner}/${repo}?`}
+              onClose={() => setOpen(false)}
+              actions={
+                <>
+                  <Button variant="secondary" onClick={() => setOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button disabled={typed !== repo || busy} onClick={remove}>
+                    {busy ? "Deleting" : "Delete"}
+                  </Button>
+                </>
+              }
+            >
+              <p class="code-state-text">Kept in Deleted for 14 days, then erased.</p>
+              <Field label={`Type ${repo} to confirm`} id={`del-${owner}-${repo}`}>
+                <input id={`del-${owner}-${repo}`} class="code-input" value={typed} onInput={(e) => setTyped(e.currentTarget.value)} autoComplete="off" />
+              </Field>
+            </Dialog>,
+            document.body,
+          )
+        : null}
+    </>
   );
 }

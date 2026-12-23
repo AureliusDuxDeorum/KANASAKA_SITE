@@ -4,7 +4,7 @@ import { api, ago, enc, repoApi, repoPath } from "../lib.js";
 import { GlobalPage } from "../components/frame.jsx";
 import { Button, Empty, ErrorState, FilterBar, List, Loading, NotFound, RepoMark, Row, Select, StatusMark, toast } from "../components/ui.jsx";
 import { NeedsAccountId, useData } from "./common.jsx";
-import { allRepos } from "./home.jsx";
+import { allRepos, RowEnd } from "./home.jsx";
 
 export function Repos({ me }) {
   const repos = useData(() => allRepos(me), me.owners.map((o) => o.name).join(","));
@@ -43,7 +43,7 @@ export function Repos({ me }) {
       ) : (
         <List label="Repos">
           {shown.map((r) => (
-            <Row key={`${r.owner}/${r.name}`} href={repoPath(r.owner, r.name)} mark={<RepoMark name={r.name} />} title={r.name} meta={[r.owner, r.kind === "org" ? "organization" : null]} end={ago(r.created_at)} />
+            <Row key={`${r.owner}/${r.name}`} href={repoPath(r.owner, r.name)} mark={<RepoMark name={r.name} />} title={r.name} meta={[r.owner, r.kind === "org" ? "organization" : null]} end={<RowEnd r={r} onDone={repos.reload} />} />
           ))}
         </List>
       )}
@@ -84,7 +84,7 @@ export function Owner({ me, owner }) {
       ) : (
         <List label="Repos">
           {repos.data.repos.map((r) => (
-            <Row key={r.name} href={repoPath(owner, r.name)} mark={<RepoMark name={r.name} />} title={r.name} meta={[repos.data.owner]} end={ago(r.created_at)} />
+            <Row key={r.name} href={repoPath(owner, r.name)} mark={<RepoMark name={r.name} />} title={r.name} meta={[repos.data.owner]} end={<RowEnd r={{ ...r, owner: repos.data.owner, level: repos.data.level }} onDone={repos.reload} />} />
           ))}
         </List>
       )}

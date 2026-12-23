@@ -1864,3 +1864,29 @@ html:not([data-motion="off"]) #code-app input[type="checkbox"]::before {
 html[data-motion="full"] .code-selectbtn[aria-expanded="true"] svg {
   transform: rotate(180deg);
 }
+/* A repo row's X: quiet until the row is pointed at or the X has focus; on touch screens always there. */
+.code-row-tail {
+  align-items: center;
+}
+.code-row-x {
+  min-width: 36px;
+  height: 36px;
+  color: var(--color-text-muted);
+}
+.code-row-x:hover,
+.code-row-x:focus-visible {
+  color: var(--color-danger);
+}
+a.code-row:hover .code-row-x {
+  color: var(--color-base);
+}
+a.code-row:hover .code-row-x:hover {
+  color: var(--color-danger);
+  background: var(--color-base);
+}
+@media (max-width: 560px) {
+  .code-row-x {
+    min-width: 44px;
+    height: 44px;
+  }
+}

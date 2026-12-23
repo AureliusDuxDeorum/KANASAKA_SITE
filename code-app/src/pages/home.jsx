@@ -3,14 +3,14 @@ import { useMemo, useState } from "preact/hooks";
 import { api, ago, enc, recentRepos, repoPath } from "../lib.js";
 import { GlobalPage } from "../components/frame.jsx";
 import { Button, Empty, ErrorState, Facts, FilterBar, List, Loading, RepoMark, Row, StatusMark, toast } from "../components/ui.jsx";
-import { NeedsAccountId, useData } from "./common.jsx";
+import { DeleteRepoX, NeedsAccountId, useData } from "./common.jsx";
 
 const JOB_STATUS = { queued: "running", running: "running", done: "passed", failed: "failed", timeout: "failed", error: "failed", stopped: "closed" };
 
 /** Every repo the person can reach, across their owners. */
 export async function allRepos(me) {
   const lists = await Promise.all(me.owners.map((o) => api(`/api/code/repos?owner=${enc(o.name)}`).catch(() => ({ owner: o.name, repos: [], trash: [] }))));
-  return lists.flatMap((l) => l.repos.map((r) => ({ ...r, owner: l.owner, kind: l.kind })));
+  return lists.flatMap((l) => l.repos.map((r) => ({ ...r, owner: l.owner, kind: l.kind, level: l.level })));
 }
 
 export function Home({ me, refreshMe }) {
@@ -85,7 +85,7 @@ export function Home({ me, refreshMe }) {
           found.length ? (
             <List label="Matching repos">
               {found.map((r) => (
-                <Row key={`${r.owner}/${r.name}`} href={repoPath(r.owner, r.name)} mark={<RepoMark name={r.name} />} title={`${r.owner}/${r.name}`} end={ago(r.created_at)} />
+                <Row key={`${r.owner}/${r.name}`} href={repoPath(r.owner, r.name)} mark={<RepoMark name={r.name} />} title={`${r.owner}/${r.name}`} end={<RowEnd r={r} onDone={repos.reload} />} />
               ))}
             </List>
           ) : (
@@ -126,5 +126,15 @@ export function Home({ me, refreshMe }) {
         )}
       </section>
     </GlobalPage>
+  );
+}
+
+/** A repo row's end: when it was made, and the X to delete it where this person may (their own repos; an organization's as its admin). */
+export function RowEnd({ r, onDone }) {
+  return (
+    <span class="code-actions code-row-tail">
+      <span>{ago(r.created_at)}</span>
+      {r.level === "admin" ? <DeleteRepoX owner={r.owner} repo={r.name} onDone={onDone} /> : null}
+    </span>
   );
 }
