@@ -3,7 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api, ago, bytes, enc, rememberRepo, repoApi, repoPath } from "../lib.js";
 import { navigate } from "../router.js";
 import { GlobalPage, RepoFrame } from "../components/frame.jsx";
-import { Black, Button, Dialog, Empty, ErrorState, List, Loading, NotFound, Row, toast } from "../components/ui.jsx";
+import { Black, Button, Dialog, Empty, ErrorState, List, Loading, NotFound, Row, Select, toast } from "../components/ui.jsx";
 import { Markdown } from "../markdown.jsx";
 import { Field, SaveRow, useData } from "./common.jsx";
 import { CodeSection } from "./code.jsx";
@@ -161,13 +161,13 @@ function Settings({ me, owner, repo, info, reload, refreshMe }) {
           <input id="rs-desc" class="code-input" value={description} onInput={(e) => setDescription(e.currentTarget.value)} maxLength={350} />
         </Field>
         <Field label="Default branch" id="rs-branch">
-          <select id="rs-branch" class="code-select" value={branch} onChange={(e) => setBranch(e.currentTarget.value)}>
+          <Select id="rs-branch" class="code-select" value={branch} onChange={(e) => setBranch(e.currentTarget.value)}>
             {(info.branches.length ? info.branches.map((b) => b.name) : [info.head]).map((b) => (
               <option value={b} key={b}>
                 {b}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <p class="code-fixed">
           {info.format === "sha256" ? "SHA-256" : "SHA-1"} · private · fixed
@@ -208,13 +208,13 @@ function Settings({ me, owner, repo, info, reload, refreshMe }) {
           }
         >
           <Field label="Owner" id="rm-owner">
-            <select id="rm-owner" class="code-select" value={toOwner} onChange={(e) => setToOwner(e.currentTarget.value)}>
+            <Select id="rm-owner" class="code-select" value={toOwner} onChange={(e) => setToOwner(e.currentTarget.value)}>
               {[...new Set(targets)].filter(Boolean).map((o) => (
                 <option value={o} key={o}>
                   {o}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field label="Name" id="rm-name">
             <input id="rm-name" class="code-input" value={toName} onInput={(e) => setToName(e.currentTarget.value.trim())} maxLength={100} />

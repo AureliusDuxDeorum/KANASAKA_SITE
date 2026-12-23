@@ -6,7 +6,7 @@
 import { useState } from "preact/hooks";
 import { api, ago, repoApi, repoPath } from "../lib.js";
 import { RepoFrame } from "../components/frame.jsx";
-import { Button, Empty, ErrorState, List, Loading, Row, StatusMark, Toggle, toast } from "../components/ui.jsx";
+import { Button, Empty, ErrorState, List, Loading, Row, Select, StatusMark, Toggle, toast } from "../components/ui.jsx";
 import { useData } from "./common.jsx";
 
 const LEVELS = ["read", "write", "maintain", "admin"];
@@ -110,14 +110,14 @@ export function SecuritySection({ owner, repo, info }) {
                     write && f.state !== "fixed" ? (
                       <span class="code-actions" onClick={(e) => e.preventDefault()}>
                         {f.state === "open" ? (
-                          <select class="code-select code-select--small" value="" onChange={(e) => e.currentTarget.value && setDep(f.id, { state: "dismissed", reason: e.currentTarget.value })} aria-label={`Dismiss ${f.advisory} in ${f.name}`}>
+                          <Select class="code-select code-select--small" value="" onChange={(e) => e.currentTarget.value && setDep(f.id, { state: "dismissed", reason: e.currentTarget.value })} aria-label={`Dismiss ${f.advisory} in ${f.name}`}>
                             <option value="">Dismiss</option>
                             {DEP_REASONS.map(([k, label]) => (
                               <option key={k} value={k}>
                                 {label}
                               </option>
                             ))}
-                          </select>
+                          </Select>
                         ) : (
                           <button type="button" class="code-linkbtn" onClick={() => setDep(f.id, { state: "open" })}>
                             Reopen
@@ -161,14 +161,14 @@ export function SecuritySection({ owner, repo, info }) {
                     write ? (
                       <span class="code-actions" onClick={(e) => e.preventDefault()}>
                         {f.state === "open" ? (
-                          <select class="code-select code-select--small" value="" onChange={(e) => e.currentTarget.value && set(f.id, { state: "dismissed", reason: e.currentTarget.value })} aria-label={`Dismiss ${f.kind}`}>
+                          <Select class="code-select code-select--small" value="" onChange={(e) => e.currentTarget.value && set(f.id, { state: "dismissed", reason: e.currentTarget.value })} aria-label={`Dismiss ${f.kind}`}>
                             <option value="">Dismiss</option>
                             {REASONS.map(([k, label]) => (
                               <option key={k} value={k}>
                                 {label}
                               </option>
                             ))}
-                          </select>
+                          </Select>
                         ) : (
                           <button type="button" class="code-linkbtn" onClick={() => set(f.id, { state: "open" })}>
                             Reopen

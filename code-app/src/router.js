@@ -5,17 +5,13 @@ import { useEffect, useState } from "preact/hooks";
 export const BASE = "/code";
 const listeners = new Set();
 
+// A page change happens at once: the new page's own entrance animation (code.css, Code motion) is the transition. (Wrapping the change
+// in a View Transition held the old page until the browser had captured it, which could take many seconds.)
 export function navigate(to, { replace = false } = {}) {
-  const go = () => {
-    if (replace) history.replaceState(null, "", to);
-    else history.pushState(null, "", to);
-    window.scrollTo(0, 0);
-    listeners.forEach((f) => f());
-  };
-  // A new page (not a replaced address) changes with the site's page transition when motion is Full (motion.css view-transition rules).
-  if (!replace && document.startViewTransition && document.documentElement.dataset.motion === "full") {
-    document.startViewTransition(() => (go(), new Promise((done) => requestAnimationFrame(() => done()))));
-  } else go();
+  if (replace) history.replaceState(null, "", to);
+  else history.pushState(null, "", to);
+  window.scrollTo(0, 0);
+  listeners.forEach((f) => f());
 }
 
 export function useLocation() {

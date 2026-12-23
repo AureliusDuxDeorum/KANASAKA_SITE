@@ -7,7 +7,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api, ago, repoApi, repoPath } from "../lib.js";
 import { navigate } from "../router.js";
 import { RepoFrame } from "../components/frame.jsx";
-import { Button, Dialog, Empty, ErrorState, FilterBar, List, Loading, NotFound, Row, StatusMark, Toggle, toast } from "../components/ui.jsx";
+import { Button, Dialog, Empty, ErrorState, FilterBar, List, Loading, NotFound, Row, Select, StatusMark, Toggle, toast } from "../components/ui.jsx";
 import { Markdown } from "../markdown.jsx";
 import { Field, useData } from "./common.jsx";
 
@@ -78,22 +78,22 @@ function IssueList({ owner, repo, info, base }) {
       </div>
       <FilterBar query={text} onQuery={setText} placeholder="Search issues" sort={{ value: sort, onChange: setSort, options: [["updated", "Recently updated"], ["created", "Newest"], ["oldest", "Oldest"], ["comments", "Most discussed"]] }} />
       <div class="code-filter">
-        <select class="code-select" value={label} onChange={(e) => setLabel(e.currentTarget.value)} aria-label="Label">
+        <Select class="code-select" value={label} onChange={(e) => setLabel(e.currentTarget.value)} aria-label="Label">
           <option value="">All labels</option>
           {(labels.data?.labels || []).map((l) => (
             <option value={l.name} key={l.name}>
               {l.name}
             </option>
           ))}
-        </select>
-        <select class="code-select" value={assignee} onChange={(e) => setAssignee(e.currentTarget.value)} aria-label="Assignee">
+        </Select>
+        <Select class="code-select" value={assignee} onChange={(e) => setAssignee(e.currentTarget.value)} aria-label="Assignee">
           <option value="">Anyone</option>
           {(people.data?.people || []).map((p) => (
             <option value={p.id} key={p.id}>
               {p.name}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       {list.error ? (
         <ErrorState error={list.error} onRetry={list.reload} what="Issues" />

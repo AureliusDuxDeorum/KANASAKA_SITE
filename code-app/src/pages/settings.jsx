@@ -1,7 +1,7 @@
 /** Code settings, in the void layout: //01 Account · //02 Git tokens · //03 Organizations · //04 Invitations. */
 import { useState } from "preact/hooks";
 import { api, enc } from "../lib.js";
-import { Black, Button, Empty, ErrorState, List, Loading, RepoMark, Row, toast } from "../components/ui.jsx";
+import { Black, Button, Empty, ErrorState, List, Loading, RepoMark, Row, Select, toast } from "../components/ui.jsx";
 import { Field, SectionFrame, useData } from "./common.jsx";
 
 const SECTIONS = [
@@ -53,10 +53,10 @@ function Tokens() {
     <>
       <form class="code-filter" onSubmit={make} aria-label="Make a git token">
         <input class="code-input" value={label} onInput={(e) => setLabel(e.currentTarget.value)} placeholder="Laptop" maxLength={60} aria-label="Name of the token" />
-        <select class="code-select" value={access} onChange={(e) => setAccess(e.currentTarget.value)} aria-label="What the token may do">
+        <Select class="code-select" value={access} onChange={(e) => setAccess(e.currentTarget.value)} aria-label="What the token may do">
           <option value="write">Read and push</option>
           <option value="read">Read only</option>
-        </select>
+        </Select>
         <Button type="submit">Make token</Button>
       </form>
       {made ? (

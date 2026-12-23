@@ -2,7 +2,7 @@
 import { useMemo, useState } from "preact/hooks";
 import { api, ago, enc, repoApi, repoPath } from "../lib.js";
 import { GlobalPage } from "../components/frame.jsx";
-import { Button, Empty, ErrorState, FilterBar, List, Loading, NotFound, RepoMark, Row, StatusMark, toast } from "../components/ui.jsx";
+import { Button, Empty, ErrorState, FilterBar, List, Loading, NotFound, RepoMark, Row, Select, StatusMark, toast } from "../components/ui.jsx";
 import { NeedsAccountId, useData } from "./common.jsx";
 import { allRepos } from "./home.jsx";
 
@@ -23,14 +23,14 @@ export function Repos({ me }) {
     <GlobalPage title="Repos" actions={<Button href="/code/new">New repo</Button>}>
       <div class="code-filter">
         <FilterBar query={q} onQuery={setQ} placeholder="Find a repo" sort={{ value: sort, onChange: setSort, options: [["name", "Name"], ["new", "Newest"]] }} />
-        <select class="code-select" value={owner} onChange={(e) => setOwner(e.currentTarget.value)} aria-label="Owner">
+        <Select class="code-select" value={owner} onChange={(e) => setOwner(e.currentTarget.value)} aria-label="Owner">
           <option value="all">All owners</option>
           {me.owners.map((o) => (
             <option value={o.name} key={o.name}>
               {o.name}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       {repos.error ? (
         <ErrorState error={repos.error} onRetry={repos.reload} what="Your repos" />

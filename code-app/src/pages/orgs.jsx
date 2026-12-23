@@ -6,7 +6,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api, enc } from "../lib.js";
 import { navigate } from "../router.js";
 import { GlobalPage } from "../components/frame.jsx";
-import { Button, Dialog, Empty, ErrorState, List, Loading, NotFound, RepoMark, Row, toast } from "../components/ui.jsx";
+import { Button, Dialog, Empty, ErrorState, List, Loading, NotFound, RepoMark, Row, Select, toast } from "../components/ui.jsx";
 import { Field, NeedsAccountId, SaveRow, SectionFrame, useData } from "./common.jsx";
 
 export const ORG_SECTIONS = [
@@ -135,10 +135,10 @@ function Members({ org, info, reload, me }) {
     <>
       <form class="code-filter" onSubmit={invite} aria-label="Invite a member">
         <input class="code-input" value={invitee} onInput={(e) => setInvitee(e.currentTarget.value)} placeholder="account id" aria-label="Account id to invite" autoComplete="off" />
-        <select class="code-select" value={role} onChange={(e) => setRole(e.currentTarget.value)} aria-label="Role">
+        <Select class="code-select" value={role} onChange={(e) => setRole(e.currentTarget.value)} aria-label="Role">
           <option value="member">Member</option>
           <option value="admin">Admin</option>
-        </select>
+        </Select>
         <Button type="submit" disabled={!invitee.trim()}>
           Invite
         </Button>
@@ -152,10 +152,10 @@ function Members({ org, info, reload, me }) {
             meta={[m.accountId, m.role, m.role === "member" && m.mayCreate ? "may create repos" : null]}
             end={
               <span class="code-actions">
-                <select class="code-select" value={m.role} onChange={(e) => update(m.accountId, { role: e.currentTarget.value })} aria-label={`${m.accountId}'s role`}>
+                <Select class="code-select" value={m.role} onChange={(e) => update(m.accountId, { role: e.currentTarget.value })} aria-label={`${m.accountId}'s role`}>
                   <option value="member">Member</option>
                   <option value="admin">Admin</option>
-                </select>
+                </Select>
                 {m.role === "member" ? (
                   <label class="code-check">
                     <input type="checkbox" checked={m.mayCreate} onChange={(e) => update(m.accountId, { mayCreate: e.currentTarget.checked })} /> Creates repos
@@ -202,13 +202,13 @@ function Access({ org, info, reload }) {
   return (
     <>
       <Field label="Default access for members" id="oa-def" hint="For repos where a member has no access of their own. Admins always have full access.">
-        <select id="oa-def" class="code-select" value={def} onChange={(e) => saveDefault(e.currentTarget.value)}>
+        <Select id="oa-def" class="code-select" value={def} onChange={(e) => saveDefault(e.currentTarget.value)}>
           {LEVELS.map(([v, l]) => (
             <option value={v} key={v}>
               {l}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
       {data.data.repos.length === 0 || members.length === 0 ? (
         <Empty title={data.data.repos.length === 0 ? "No repos yet" : "No members besides admins"} />
@@ -232,14 +232,14 @@ function Access({ org, info, reload }) {
                   {members.map((m) => (
                     <td key={m.account_id}>
                       <span class="code-matrix-who code-mono">{m.account_id}</span>
-                      <select class="code-select" value={level(r, m.account_id)} onChange={(e) => set(r, m.account_id, e.currentTarget.value)} aria-label={`${m.account_id} on ${r}`}>
+                      <Select class="code-select" value={level(r, m.account_id)} onChange={(e) => set(r, m.account_id, e.currentTarget.value)} aria-label={`${m.account_id} on ${r}`}>
                         <option value="">Default</option>
                         {LEVELS.map(([v, l]) => (
                           <option value={v} key={v}>
                             {l}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </td>
                   ))}
                 </tr>
@@ -310,11 +310,11 @@ function Agents({ org, info, reload }) {
         <input type="checkbox" checked={allowed} onChange={(e) => setAllowed(e.currentTarget.checked)} /> Members' agents may work in this organization's repos
       </label>
       <Field label="Highest agent access" id="oag-tier" hint="Never more than the member's own access.">
-        <select id="oag-tier" class="code-select" value={tier} onChange={(e) => setTier(e.currentTarget.value)} disabled={!allowed}>
+        <Select id="oag-tier" class="code-select" value={tier} onChange={(e) => setTier(e.currentTarget.value)} disabled={!allowed}>
           <option value="read">Read</option>
           <option value="write">Change files</option>
           <option value="admin">Run commands</option>
-        </select>
+        </Select>
       </Field>
       <SaveRow />
     </form>

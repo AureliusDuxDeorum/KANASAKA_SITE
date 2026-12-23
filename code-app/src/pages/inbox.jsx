@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api, ago, repoPath } from "../lib.js";
 import { navigate } from "../router.js";
 import { GlobalPage, RepoFrame } from "../components/frame.jsx";
-import { Button, Empty, ErrorState, FilterBar, Loading, StatusMark, Toggle, toast } from "../components/ui.jsx";
+import { Button, Empty, ErrorState, FilterBar, Loading, Select, StatusMark, Toggle, toast } from "../components/ui.jsx";
 import { runMark } from "./actions.jsx";
 
 const FILTERS = [
@@ -145,14 +145,14 @@ export function InboxPage({ me, kind = null, owner = null, repo = null }) {
         <FilterBar query={text} onQuery={setText} placeholder="Filter" sort={{ value: sort, onChange: setSort, options: [["newest", "Newest"], ["oldest", "Oldest"]] }} />
         <div class="code-filter">
           {!(owner && repo) ? (
-            <select class="code-select" value={repoPick} onChange={(e) => setRepoPick(e.currentTarget.value)} aria-label="Repo">
+            <Select class="code-select" value={repoPick} onChange={(e) => setRepoPick(e.currentTarget.value)} aria-label="Repo">
               <option value="">All repos</option>
               {[...new Set([...repos, ...(repoPick ? [repoPick] : [])])].map((r) => (
                 <option key={r} value={r}>
                   {r}
                 </option>
               ))}
-            </select>
+            </Select>
           ) : null}
           <label class="code-check">
             <input type="checkbox" checked={unread} onChange={(e) => setUnread(e.currentTarget.checked)} /> Unread

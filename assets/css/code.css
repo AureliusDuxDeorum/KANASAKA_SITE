@@ -1565,6 +1565,114 @@ a.code-row:hover .code-status {
   }
 }
 
+/* ── Controls: the site's own dropdown (Select in ui.jsx) and checkbox, in place of the browser's ── */
+.code-selectbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  max-width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.code-selectbtn-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.code-selectbtn svg {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+}
+.code-selectbtn[aria-expanded="true"] {
+  border-color: var(--color-border-light);
+}
+.code-selectbtn[disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+.code-listbox {
+  position: fixed;
+  z-index: 450;
+  max-width: calc(100vw - 16px);
+  max-height: min(320px, 60vh);
+  margin: 0;
+  padding: var(--space-1) 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--color-border-light);
+  background: var(--color-base);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+.code-listbox:focus {
+  outline: none;
+}
+.code-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.code-option.is-active {
+  background: var(--color-text);
+  color: var(--color-base);
+}
+.code-option[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+.code-option-mark {
+  flex: 0 0 8px;
+  height: 8px;
+}
+.code-option[aria-selected="true"] .code-option-mark {
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+#code-app input[type="checkbox"],
+.code-listbox input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-content: center;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius);
+  background: var(--color-base);
+  cursor: pointer;
+}
+#code-app input[type="checkbox"]::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: var(--color-base);
+  clip-path: polygon(14% 44%, 0 65%, 40% 100%, 100% 22%, 84% 6%, 39% 64%);
+  transform: scale(0);
+}
+#code-app input[type="checkbox"]:checked {
+  border-color: var(--color-text);
+  background: var(--color-text);
+}
+#code-app input[type="checkbox"]:checked::before {
+  transform: scale(1);
+}
+#code-app input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+#code-app input[type="checkbox"]:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 /* ── Code motion ─────────────────────────────────────────────────────────────────────────────────────────────────────
    Gated like the site's motion.css by data-motion on <html> (motion-boot.js / motion.js): Full moves, Reduced only fades, Off is
    static. Keyframes animate transform, scale and opacity only. Timings are the site's: --duration-fast, --duration-base, --ease. */
@@ -1737,4 +1845,22 @@ html[data-motion="full"] .code-card[draggable="true"]:active {
   .code-skeleton {
     animation: none !important;
   }
+}
+
+html[data-motion="full"] .code-listbox {
+  animation: code-drop var(--duration-fast) var(--ease) both;
+}
+html[data-motion="reduced"] .code-listbox {
+  animation: code-fade var(--duration-fast) var(--ease) both;
+}
+html:not([data-motion="off"]) #code-app input[type="checkbox"],
+html:not([data-motion="off"]) .code-option,
+html:not([data-motion="off"]) .code-selectbtn svg {
+  transition: background-color var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease), transform var(--duration-fast) var(--ease);
+}
+html:not([data-motion="off"]) #code-app input[type="checkbox"]::before {
+  transition: transform var(--duration-fast) var(--ease);
+}
+html[data-motion="full"] .code-selectbtn[aria-expanded="true"] svg {
+  transform: rotate(180deg);
 }

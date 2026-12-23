@@ -6,7 +6,7 @@
 import { useState } from "preact/hooks";
 import { api, ago, repoApi, repoPath } from "../lib.js";
 import { RepoFrame } from "../components/frame.jsx";
-import { Button, Dialog, Empty, ErrorState, List, Loading, Row, StatusMark, toast } from "../components/ui.jsx";
+import { Button, Dialog, Empty, ErrorState, List, Loading, Row, Select, StatusMark, toast } from "../components/ui.jsx";
 import { useData } from "./common.jsx";
 
 const LEVEL_WORDS = { none: "No access", read: "Read", write: "Write own branches", admin: "Write and run" };
@@ -89,13 +89,13 @@ function Agent({ a, d, owner, repo, send, onEnd }) {
       </header>
       {mayChange ? (
         <div class="code-filter">
-          <select class="code-select" value={a.set ?? a.granted ?? "none"} onChange={(e) => send("", { family: a.family, level: e.currentTarget.value })} aria-label={`What ${a.name} may do`}>
+          <Select class="code-select" value={a.set ?? a.granted ?? "none"} onChange={(e) => send("", { family: a.family, level: e.currentTarget.value })} aria-label={`What ${a.name} may do`}>
             {["none", "read", "write", "admin"].map((l) => (
               <option key={l} value={l}>
                 {LEVEL_WORDS[l]}
               </option>
             ))}
-          </select>
+          </Select>
           <Button variant="secondary" onClick={() => send("", { family: a.family, paused: !a.paused })}>
             {a.paused ? "Resume" : "Pause"}
           </Button>

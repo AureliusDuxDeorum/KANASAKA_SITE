@@ -8,7 +8,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api, ago, repoApi, repoPath } from "../lib.js";
 import { navigate } from "../router.js";
 import { RepoFrame } from "../components/frame.jsx";
-import { Button, Dialog, Empty, ErrorState, FilterBar, List, Loading, NotFound, Row, StatusMark, Toggle, toast } from "../components/ui.jsx";
+import { Button, Dialog, Empty, ErrorState, FilterBar, List, Loading, NotFound, Row, Select, StatusMark, Toggle, toast } from "../components/ui.jsx";
 import { Diff } from "../components/diff.jsx";
 import { Markdown } from "../markdown.jsx";
 import { Field, useData } from "./common.jsx";
@@ -106,21 +106,21 @@ function BranchPicks({ info, b, h, onPick }) {
   const names = info.branches.map((x) => x.name);
   return (
     <div class="code-toolbar">
-      <select class="code-select" value={b} onChange={(e) => onPick(e.currentTarget.value, h)} aria-label="Base branch">
+      <Select class="code-select" value={b} onChange={(e) => onPick(e.currentTarget.value, h)} aria-label="Base branch">
         {names.map((n) => (
           <option key={n} value={n}>
             {n}
           </option>
         ))}
-      </select>
+      </Select>
       <span class="code-mono">←</span>
-      <select class="code-select" value={h} onChange={(e) => onPick(b, e.currentTarget.value)} aria-label="Head branch">
+      <Select class="code-select" value={h} onChange={(e) => onPick(b, e.currentTarget.value)} aria-label="Head branch">
         {names.map((n) => (
           <option key={n} value={n}>
             {n}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }
@@ -531,13 +531,13 @@ function MergeBox({ owner, repo, p, info, manage, own, call }) {
           {p.protection?.blocked ? <p class="code-state-text">{p.protection.blocked}</p> : null}
           {mayMerge ? (
             <div class="code-filter">
-              <select class="code-select" value={method} onChange={(e) => pick(e.currentTarget.value)} aria-label="Merge method">
+              <Select class="code-select" value={method} onChange={(e) => pick(e.currentTarget.value)} aria-label="Merge method">
                 {METHODS.map(([m, label]) => (
                   <option key={m} value={m} disabled={m === "rebase" && !st.linear}>
                     {label}
                   </option>
                 ))}
-              </select>
+              </Select>
               <Button disabled={(method === "rebase" && !st.linear) || Boolean(p.protection?.blocked)} onClick={() => (setTitle(""), setConfirm(true))}>
                 {method === "squash" ? "Squash and merge" : method === "rebase" ? "Rebase and merge" : "Merge"}
               </Button>

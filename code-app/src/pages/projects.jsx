@@ -7,7 +7,7 @@ import { useState } from "preact/hooks";
 import { api, ago, repoApi, repoPath } from "../lib.js";
 import { navigate } from "../router.js";
 import { RepoFrame } from "../components/frame.jsx";
-import { Button, Dialog, Empty, ErrorState, List, Loading, NotFound, Row, StatusMark, Toggle, toast } from "../components/ui.jsx";
+import { Button, Dialog, Empty, ErrorState, List, Loading, NotFound, Row, Select, StatusMark, Toggle, toast } from "../components/ui.jsx";
 import { Field, useData } from "./common.jsx";
 
 const LEVELS = ["read", "write", "maintain", "admin"];
@@ -123,13 +123,13 @@ function Board({ owner, repo, info, id }) {
                   </td>
                   <td>
                     {write ? (
-                      <select class="code-select" value={col.id} onChange={(e) => move(c.id, Number(e.currentTarget.value))} aria-label={`Column of ${c.title}`}>
+                      <Select class="code-select" value={col.id} onChange={(e) => move(c.id, Number(e.currentTarget.value))} aria-label={`Column of ${c.title}`}>
                         {b.columns.map((x) => (
                           <option key={x.id} value={x.id}>
                             {x.name}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     ) : (
                       col.name
                     )}
@@ -171,13 +171,13 @@ function Board({ owner, repo, info, id }) {
                         <button type="button" class="code-linkbtn" disabled={i === col.cards.length - 1} onClick={() => move(c.id, col.id, i + 1)} aria-label="Down">
                           ↓
                         </button>
-                        <select class="code-select code-select--small" value={col.id} onChange={(e) => move(c.id, Number(e.currentTarget.value))} aria-label={`Move ${c.title}`}>
+                        <Select class="code-select code-select--small" value={col.id} onChange={(e) => move(c.id, Number(e.currentTarget.value))} aria-label={`Move ${c.title}`}>
                           {b.columns.map((x) => (
                             <option key={x.id} value={x.id}>
                               {x.name}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                         <button type="button" class="code-linkbtn" onClick={() => call(`/cards/${c.id}`, undefined, "DELETE")}>
                           Remove
                         </button>

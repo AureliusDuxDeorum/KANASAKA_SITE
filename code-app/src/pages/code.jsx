@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api, ago, bytes, repoApi, repoPath } from "../lib.js";
 import { navigate } from "../router.js";
 import { RepoFrame } from "../components/frame.jsx";
-import { Black, Button, Dialog, Empty, ErrorState, Icon, List, Loading, NotFound, Row, Toggle, toast } from "../components/ui.jsx";
+import { Black, Button, Dialog, Empty, ErrorState, Icon, List, Loading, NotFound, Row, Select, Toggle, toast } from "../components/ui.jsx";
 import { Diff } from "../components/diff.jsx";
 import { Markdown } from "../markdown.jsx";
 import { Field, useData } from "./common.jsx";
@@ -63,13 +63,13 @@ function Toolbar({ owner, repo, info, ref, path, base, file, children }) {
   const go = (b) => navigate(`${base}${file ? "/blob" : ""}${q({ ref: b, path })}`);
   return (
     <div class="code-toolbar">
-      <select class="code-select" value={ref} onChange={(e) => go(e.currentTarget.value)} aria-label="Branch">
+      <Select class="code-select" value={ref} onChange={(e) => go(e.currentTarget.value)} aria-label="Branch">
         {[...new Set([...(info.branches.length ? info.branches.map((b) => b.name) : [info.head]), ref])].map((b) => (
           <option value={b} key={b}>
             {b}
           </option>
         ))}
-      </select>
+      </Select>
       <nav class="code-crumbs code-mono" aria-label="Path">
         <a href={`${base}${q({ ref: ref === info.head ? "" : ref })}`}>{repo}</a>
         {parts.map((p, i) => (
@@ -533,21 +533,21 @@ function Compare({ owner, repo, info, base }) {
   return (
     <>
       <div class="code-toolbar">
-        <select class="code-select" value={b} onChange={(e) => (setB(e.currentTarget.value), pick(e.currentTarget.value, h))} aria-label="Base branch">
+        <Select class="code-select" value={b} onChange={(e) => (setB(e.currentTarget.value), pick(e.currentTarget.value, h))} aria-label="Base branch">
           {names.map((n) => (
             <option key={n} value={n}>
               {n}
             </option>
           ))}
-        </select>
+        </Select>
         <span class="code-mono">←</span>
-        <select class="code-select" value={h} onChange={(e) => (setH(e.currentTarget.value), pick(b, e.currentTarget.value))} aria-label="Compare branch">
+        <Select class="code-select" value={h} onChange={(e) => (setH(e.currentTarget.value), pick(b, e.currentTarget.value))} aria-label="Compare branch">
           {names.map((n) => (
             <option key={n} value={n}>
               {n}
             </option>
           ))}
-        </select>
+        </Select>
         {cmp.data && cmp.data.ahead > 0 && may(info, "write") ? (
           <Button href={`${repoPath(owner, repo, "pulls")}/new${q({ base: b, head: h })}`}>Open pull request</Button>
         ) : null}

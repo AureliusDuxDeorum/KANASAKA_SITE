@@ -126,3 +126,12 @@ test("code: every animation and transition in code.css is gated by the motion se
   for (const part of [".button", ".code-iconbtn", ".code-linkbtn", ".code-toggle button", ".code-nav a", ".code-menu", ".code-sheet", ".code-dialog", ".code-toast", ".code-mdbox", ".code-thread-box", ".code-row", ".code-check input", ".code-card", ".code-page", ".code-scrim", ".code-input", ".code-textarea", ".code-select", ".code-bottom a", ".code-inbox-filter", ".code-subnav a", ".code-diff-numbtn"])
     assert.ok(motion.includes(part), `${part} is animated`);
 });
+
+test("code: no browser-default dropdowns or checkboxes in the Code app", () => {
+  for (const f of fs.readdirSync(path.join(ROOT, "code-app/src/pages")).map((x) => `code-app/src/pages/${x}`).concat(["code-app/src/components/frame.jsx", "code-app/src/components/diff.jsx"])) {
+    const text = fs.readFileSync(path.join(ROOT, f), "utf8");
+    assert.ok(!/<select[\s>]/.test(text), `${f} uses a native <select>; use Select from ui.jsx`);
+  }
+  const css = fs.readFileSync(path.join(ROOT, "assets/css/code.css"), "utf8");
+  assert.match(css, /#code-app input\[type="checkbox"\][^{]*\{[^}]*appearance: none/);
+});

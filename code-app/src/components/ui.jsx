@@ -3,6 +3,7 @@
  * buttons and badges from the site (.button, .badge). No inline styles (the site's CSP allows none).
  */
 import { useEffect, useRef, useState } from "preact/hooks";
+import { createPortal } from "preact/compat";
 import { iconPath } from "../icons.js";
 
 export function Icon({ name, size = 20, label }) {
@@ -131,13 +132,13 @@ export function FilterBar({ query, onQuery, placeholder = "Filter", toggle, sort
       <input class="code-input" type="search" value={query} onInput={(e) => onQuery(e.currentTarget.value)} placeholder={placeholder} aria-label={placeholder} />
       {toggle ? <Toggle {...toggle} /> : null}
       {sort ? (
-        <select class="code-select" value={sort.value} onChange={(e) => sort.onChange(e.currentTarget.value)} aria-label="Sort">
+        <Select class="code-select" value={sort.value} onChange={(e) => sort.onChange(e.currentTarget.value)} aria-label="Sort">
           {sort.options.map(([v, l]) => (
             <option value={v} key={v}>
               {l}
             </option>
           ))}
-        </select>
+        </Select>
       ) : null}
     </div>
   );
@@ -314,5 +315,143 @@ export function Black({ children, label }) {
     <pre class="code-black" tabIndex={0} aria-label={label}>
       {children}
     </pre>
+  );
+}
+
+/** The options of a Select from <option> children (value, text, disabled), however they are nested in arrays. */
+function optionsFrom(children, out = []) {
+  for (const c of Array.isArray(children) ? children : [children]) {
+    if (Array.isArray(c)) optionsFrom(c, out);
+    else if (c && c.type === "option") {
+      const label = [].concat(c.props.children ?? "").flat().join("");
+      out.push({ value: String(c.props.value ?? label), label, disabled: Boolean(c.props.disabled) });
+    }
+  }
+  return out;
+}
+
+let selectIds = 0;
+
+/**
+ * A dropdown in the site's own look, in place of the browser's <select>: a button with the current choice, and a list that opens over
+ * everything (so a dialog or a scrolling table never clips it). It takes the same <option> children and calls onChange with an event-like
+ * { currentTarget: { value } }, so it drops in where a <select> was. Keys: arrows, Home/End, Enter or Space to pick, Escape to close, a
+ * letter jumps to the next option starting with it.
+ */
+export function Select({ value, onChange, children, class: cls = "code-select", id, disabled = false, "aria-label": ariaLabel }) {
+  const items = optionsFrom(children);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const [place, setPlace] = useState(null);
+  const btn = useRef(null);
+  const list = useRef(null);
+  const [uid] = useState(() => `code-select-${++selectIds}`);
+  const index = Math.max(0, items.findIndex((i) => i.value === String(value ?? "")));
+  const current = items[index];
+  const close = (focus = true) => {
+    setOpen(false);
+    if (focus) btn.current?.focus();
+  };
+  const pick = (it) => {
+    if (!it || it.disabled) return;
+    close();
+    if (it.value !== String(value ?? "")) onChange?.({ currentTarget: { value: it.value }, target: { value: it.value } });
+  };
+  const show = () => {
+    if (disabled || !items.length) return;
+    const r = btn.current.getBoundingClientRect();
+    const below = window.innerHeight - r.bottom;
+    setPlace({ left: Math.max(8, Math.min(r.left, window.innerWidth - Math.max(r.width, 160) - 8)), width: r.width, ...(below < 260 && r.top > below ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }) });
+    setActive(index);
+    setOpen(true);
+  };
+  const step = (from, dir) => {
+    for (let i = from + dir; i >= 0 && i < items.length; i += dir) if (!items[i].disabled) return i;
+    return from;
+  };
+  const onKey = (e) => {
+    if (!open) {
+      if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) (e.preventDefault(), show());
+      return;
+    }
+    // Escape closes only this list, not the dialog or sheet it sits in.
+    if (e.key === "Escape") return (e.preventDefault(), e.stopPropagation(), close());
+    if (e.key === "Tab") return close(false);
+    e.preventDefault();
+    if (e.key === "ArrowDown") setActive((a) => step(a, 1));
+    else if (e.key === "ArrowUp") setActive((a) => step(a, -1));
+    else if (e.key === "Home") setActive(step(-1, 1));
+    else if (e.key === "End") setActive(step(items.length, -1));
+    else if (e.key === "Enter" || e.key === " ") pick(items[active]);
+    else if (e.key.length === 1) {
+      const k = e.key.toLowerCase();
+      const n = items.findIndex((it, i) => i > active && !it.disabled && it.label.toLowerCase().startsWith(k));
+      const m = n >= 0 ? n : items.findIndex((it) => !it.disabled && it.label.toLowerCase().startsWith(k));
+      if (m >= 0) setActive(m);
+    }
+  };
+  // Open: the list gets the keys, the active option stays in view, and a click elsewhere, a scroll of the page or a resize closes it.
+  useEffect(() => {
+    if (!open) return;
+    list.current?.focus();
+    const away = (e) => !list.current?.contains(e.target) && !btn.current?.contains(e.target) && close(false);
+    const gone = (e) => !list.current?.contains(e.target) && close(false);
+    document.addEventListener("pointerdown", away, true);
+    window.addEventListener("scroll", gone, true);
+    window.addEventListener("resize", gone);
+    return () => (document.removeEventListener("pointerdown", away, true), window.removeEventListener("scroll", gone, true), window.removeEventListener("resize", gone));
+  }, [open]);
+  useEffect(() => {
+    if (open) list.current?.querySelector(`#${uid}-o${active}`)?.scrollIntoView({ block: "nearest" });
+  }, [open, active]);
+  return (
+    <>
+      <button
+        type="button"
+        ref={btn}
+        id={id}
+        class={`${cls} code-selectbtn`}
+        aria-haspopup="listbox"
+        aria-expanded={open ? "true" : "false"}
+        aria-label={ariaLabel}
+        disabled={disabled}
+        onClick={() => (open ? close() : show())}
+        onKeyDown={onKey}
+      >
+        <span class="code-selectbtn-label">{current ? current.label : ""}</span>
+        <Icon name="down" size={16} />
+      </button>
+      {open && place
+        ? createPortal(
+            <ul
+              ref={list}
+              class="code-listbox"
+              role="listbox"
+              tabIndex={-1}
+              aria-label={ariaLabel}
+              aria-activedescendant={`${uid}-o${active}`}
+              onKeyDown={onKey}
+              style={{ left: `${place.left}px`, minWidth: `${Math.max(place.width, 160)}px`, ...(place.top !== undefined ? { top: `${place.top}px` } : { bottom: `${place.bottom}px` }) }}
+            >
+              {items.map((it, i) => (
+                <li
+                  key={it.value}
+                  id={`${uid}-o${i}`}
+                  role="option"
+                  aria-selected={i === index ? "true" : "false"}
+                  aria-disabled={it.disabled ? "true" : undefined}
+                  class={`code-option${i === active ? " is-active" : ""}`}
+                  onPointerMove={() => !it.disabled && setActive(i)}
+                  onClick={() => pick(it)}
+                >
+                  <span class="code-option-mark" aria-hidden="true" />
+                  {it.label}
+                </li>
+              ))}
+            </ul>,
+            document.body,
+          )
+        : null}
+    </>
   );
 }

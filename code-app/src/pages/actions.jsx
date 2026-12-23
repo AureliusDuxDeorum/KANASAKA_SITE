@@ -7,7 +7,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api, ago, repoApi, repoPath } from "../lib.js";
 import { navigate } from "../router.js";
 import { RepoFrame } from "../components/frame.jsx";
-import { Black, Button, Dialog, Empty, ErrorState, Facts, List, Loading, NotFound, Row, StatusMark, toast } from "../components/ui.jsx";
+import { Black, Button, Dialog, Empty, ErrorState, Facts, List, Loading, NotFound, Row, Select, StatusMark, toast } from "../components/ui.jsx";
 import { Field, useData } from "./common.jsx";
 
 const LEVELS = ["read", "write", "maintain", "admin"];
@@ -82,22 +82,22 @@ function Runs({ owner, repo, info }) {
     <>
       <div class="code-toolbar">
         <div class="code-filter">
-          <select class="code-select" value={file} onChange={(e) => setFile(e.currentTarget.value)} aria-label="Workflow">
+          <Select class="code-select" value={file} onChange={(e) => setFile(e.currentTarget.value)} aria-label="Workflow">
             <option value="">All workflows</option>
             {workflows.map((w) => (
               <option key={w.file} value={w.file}>
                 {w.name}
               </option>
             ))}
-          </select>
-          <select class="code-select" value={ref} onChange={(e) => setRef(e.currentTarget.value)} aria-label="Branch">
+          </Select>
+          <Select class="code-select" value={ref} onChange={(e) => setRef(e.currentTarget.value)} aria-label="Branch">
             <option value="">All branches</option>
             {info.branches.map((b) => (
               <option key={b.name} value={b.name}>
                 {b.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         {manual.length && may(info, "write") ? (
           <span class="code-actions">
@@ -164,22 +164,22 @@ function StartDialog({ owner, repo, info, workflows, onClose }) {
       }
     >
       <Field label="Workflow" id="ar-file">
-        <select id="ar-file" class="code-select" value={file} onChange={(e) => setFile(e.currentTarget.value)}>
+        <Select id="ar-file" class="code-select" value={file} onChange={(e) => setFile(e.currentTarget.value)}>
           {workflows.map((w) => (
             <option key={w.file} value={w.file}>
               {w.name}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
       <Field label="Branch" id="ar-branch">
-        <select id="ar-branch" class="code-select" value={branch} onChange={(e) => setBranch(e.currentTarget.value)}>
+        <Select id="ar-branch" class="code-select" value={branch} onChange={(e) => setBranch(e.currentTarget.value)}>
           {info.branches.map((b) => (
             <option key={b.name} value={b.name}>
               {b.name}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
     </Dialog>
   );

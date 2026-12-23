@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, enc, repoPath } from "../lib.js";
 import { navigate } from "../router.js";
 import { GlobalPage } from "../components/frame.jsx";
-import { Black, Button, Dialog, Loading, Toggle, toast } from "../components/ui.jsx";
+import { Black, Button, Dialog, Loading, Select, Toggle, toast } from "../components/ui.jsx";
 import { Field, NeedsAccountId, useData } from "./common.jsx";
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
@@ -78,14 +78,14 @@ export function NewRepo({ me }) {
           <h2 class="code-section-title">Identity</h2>
           <div class="code-form-row">
             <Field label="Owner" id="nr-owner" error={show("owner")}>
-              <select id="nr-owner" class="code-select" value={owner} onChange={(e) => setOwner(e.currentTarget.value)}>
+              <Select id="nr-owner" class="code-select" value={owner} onChange={(e) => setOwner(e.currentTarget.value)}>
                 {creators.map((o) => (
                   <option value={o.name} key={o.name}>
                     {o.name}
                     {o.kind === "org" ? " (organization)" : ""}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <span class="code-form-slash" aria-hidden="true">
               /
@@ -109,7 +109,7 @@ export function NewRepo({ me }) {
             <input type="checkbox" checked={readme} onChange={(e) => setReadme(e.currentTarget.checked)} /> README
           </label>
           <Field label=".ksignore" id="nr-ignore">
-            <select id="nr-ignore" class="code-select" value={ignore} onChange={(e) => setIgnore(e.currentTarget.value)}>
+            <Select id="nr-ignore" class="code-select" value={ignore} onChange={(e) => setIgnore(e.currentTarget.value)}>
               <option value="">None</option>
               {templates.data
                 ? Object.entries(templates.data.ignore).map(([k, l]) => (
@@ -118,10 +118,10 @@ export function NewRepo({ me }) {
                     </option>
                   ))
                 : null}
-            </select>
+            </Select>
           </Field>
           <Field label="License" id="nr-license" hint={lic ? lic.summary : null}>
-            <select id="nr-license" class="code-select" value={license} onChange={(e) => setLicense(e.currentTarget.value)}>
+            <Select id="nr-license" class="code-select" value={license} onChange={(e) => setLicense(e.currentTarget.value)}>
               <option value="">None</option>
               {templates.data
                 ? Object.entries(templates.data.licenses).map(([k, l]) => (
@@ -130,7 +130,7 @@ export function NewRepo({ me }) {
                     </option>
                   ))
                 : null}
-            </select>
+            </Select>
           </Field>
           {license ? (
             <div class="code-form-row">
