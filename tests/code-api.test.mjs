@@ -254,3 +254,24 @@ test("code: pull requests: readers open, review and comment; merging needs maint
   assert.equal((await w.lena("POST", "r/studio/site/pulls/1/merge", { method: "squash" })).status, 200);
   assert.deepEqual([w.hub.last().path, w.hub.last().headers["x-ksd-access"]], ["/repos/site/pulls/1/merge", "admin"]);
 });
+
+test("code: actions: readers see runs and logs of this repo only; starting, re-running and cancelling need write", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "repos", { owner: "studio", name: "site" });
+  await w.max("POST", "orgs/studio/invites", { accountId: "lena" });
+  await w.lena("POST", "invites/studio/accept");
+  await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "read" });
+  const run = "c".repeat(32);
+  assert.equal((await w.lena("GET", "r/studio/site/actions")).status, 200);
+  assert.equal(w.hub.last().path, "/repos/site/actions");
+  assert.equal((await w.lena("GET", `r/studio/site/actions/runs/${run}`)).status, 200);
+  assert.equal((await w.lena("POST", "r/studio/site/actions/run", { file: "ci.yml" })).status, 403);
+  assert.equal((await w.lena("POST", `r/studio/site/actions/runs/${run}/rerun`)).status, 403);
+  assert.equal((await w.lena("GET", "r/studio/site/actions/runs/nope")).status, 404);
+  await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "write" });
+  assert.equal((await w.lena("POST", `r/studio/site/actions/runs/${run}/cancel`)).status, 200);
+  assert.equal(w.hub.last().path, `/repos/site/actions/runs/${run}/cancel`);
+  assert.equal((await w.lena("POST", "r/studio/site/actions/run", { file: "ci.yml", branch: "main" })).status, 200);
+  assert.deepEqual(w.hub.last().body, { file: "ci.yml", branch: "main" });
+});

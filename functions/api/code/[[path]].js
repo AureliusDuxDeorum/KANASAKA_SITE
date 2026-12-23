@@ -124,6 +124,7 @@ export async function onRequest({ request, env, params }) {
     if (!owner) return nope();
     const acc = await accessFor(env, me, owner, repo);
     if (rank(acc.level) < rank("read")) return nope();
+    if (what === "actions") return actionsRoute(env, me, owner, repo, acc, method, more, url, body);
     if (what === "agents") return agentsRoute(env, me, owner, repo, acc, method, more, body);
     if (what === "issues" || what === "labels" || what === "people" || what === "pulls") return issuesRoute(env, me, owner, repo, acc, method, what, more, url, body);
     if (more.length) return nope();
@@ -278,6 +279,39 @@ async function issuesRoute(env, me, owner, repo, acc, method, what, more, url, b
   }
   const sub = [what, ...more.map((m) => encodeURIComponent(m))].join("/");
   return fromHub(await hubCall(env, id, `/repos/${encodeURIComponent(repo)}/${sub}${url.search}`, { method, body: method === "POST" ? body : undefined }));
+}
+
+// ── Actions ──
+
+/** Workflows and runs: reading needs read; starting, re-running and cancelling need write. Logs and artifacts only of this repo's runs. */
+async function actionsRoute(env, me, owner, repo, acc, method, more, url, body) {
+  const id = hubIdentity(me, owner, acc);
+  const base = `/repos/${encodeURIComponent(repo)}/actions`;
+  const [a, runId, sub, name, extra] = more;
+  if (extra !== undefined || (runId !== undefined && !JOB.test(runId))) return nope();
+  if (method === "GET" && !a) return fromHub(await hubCall(env, id, `${base}${url.search}`));
+  if (a === "run" && method === "POST" && !runId) {
+    if (rank(acc.level) < rank("write")) return forbidden(`This needs write access to ${owner.name}/${repo}.`);
+    return fromHub(await hubCall(env, id, `${base}/run`, { method: "POST", body: { file: body.file, branch: body.branch } }));
+  }
+  if (a !== "runs" || !runId) return nope();
+  if (method === "POST" && (sub === "rerun" || sub === "cancel") && name === undefined) {
+    if (rank(acc.level) < rank("write")) return forbidden(`This needs write access to ${owner.name}/${repo}.`);
+    return fromHub(await hubCall(env, id, `${base}/runs/${runId}/${sub}`, { method: "POST", body: {} }));
+  }
+  if (method !== "GET") return nope();
+  const run = await hubCall(env, id, `${base}/runs/${runId}`);
+  if (!sub) return fromHub(run);
+  if (run.status !== 200 || !run.body?.job) return nope();
+  if (sub === "log" && name === undefined) {
+    const res = await hubRaw(env, id, `/jobs/${run.body.job}/log`);
+    return new Response(res.body, { status: res.status, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
+  }
+  if (sub === "artifacts" && /^[A-Za-z0-9._-]{1,100}$/.test(name || "")) {
+    const res = await hubRaw(env, id, `/jobs/${run.body.job}/artifacts/${name}`);
+    return new Response(res.body, { status: res.status, headers: { "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename="${name}"`, "X-Content-Type-Options": "nosniff" } });
+  }
+  return nope();
 }
 
 // ── Agents ──

@@ -1275,3 +1275,26 @@ a.code-row:hover .code-status {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+.code-log {
+  margin: 0;
+  padding: var(--space-4);
+  max-height: 80vh;
+  overflow: auto;
+  border: 1px solid var(--code-black-line);
+  background: var(--code-black);
+  color: var(--code-black-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.code-commit-title .code-status {
+  vertical-align: middle;
+}
+.code-check-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-right: var(--space-3);
+}

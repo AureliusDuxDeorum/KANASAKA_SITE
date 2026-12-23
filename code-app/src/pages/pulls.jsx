@@ -13,6 +13,7 @@ import { Diff } from "../components/diff.jsx";
 import { Markdown } from "../markdown.jsx";
 import { Field, useData } from "./common.jsx";
 import { IssueSide, MarkdownBox, Timeline } from "./issues.jsx";
+import { RunRow, runMark } from "./actions.jsx";
 
 const LEVELS = ["read", "write", "maintain", "admin"];
 const may = (info, level) => LEVELS.indexOf(info.level) >= LEVELS.indexOf(level);
@@ -34,7 +35,7 @@ const METHODS = [
 export function PullsSection({ owner, repo, info, rest, me }) {
   const [part, tab] = rest;
   const base = repoPath(owner, repo, "pulls");
-  if (/^\d+$/.test(part || "") && (!tab || tab === "commits" || tab === "files")) return <PullView owner={owner} repo={repo} info={info} base={base} number={Number(part)} tab={tab || "conversation"} me={me} />;
+  if (/^\d+$/.test(part || "") && (!tab || tab === "commits" || tab === "checks" || tab === "files")) return <PullView owner={owner} repo={repo} info={info} base={base} number={Number(part)} tab={tab || "conversation"} me={me} />;
   return (
     <RepoFrame owner={owner} repo={repo} section="pulls">
       {!part ? <PullList owner={owner} repo={repo} base={base} /> : part === "new" ? <NewPull owner={owner} repo={repo} info={info} base={base} /> : <NotFound />}
@@ -305,6 +306,7 @@ function PullView({ owner, repo, info, base, number, tab, me }) {
             {[
               ["conversation", "Conversation", here],
               ["commits", "Commits", `${here}/commits`],
+              ["checks", `Checks${p.checks?.length ? ` ${p.checks.length}` : ""}`, `${here}/checks`],
               ["files", "Files", `${here}/files`],
             ].map(([id, label, href]) => (
               <a href={href} key={id} aria-current={tab === id ? "page" : undefined}>
@@ -321,6 +323,16 @@ function PullView({ owner, repo, info, base, number, tab, me }) {
       </header>
       {tab === "conversation" ? (
         <Conversation owner={owner} repo={repo} p={p} me={myId} manage={manage} own={own} info={info} call={call} />
+      ) : tab === "checks" ? (
+        p.checks?.length ? (
+          <List label="Checks">
+            {p.checks.map((r) => (
+              <RunRow key={r.id} owner={owner} repo={repo} r={r} />
+            ))}
+          </List>
+        ) : (
+          <Empty title="No checks" />
+        )
       ) : (
         <PullChanges owner={owner} repo={repo} p={p} tab={tab} me={myId} manage={manage} call={call} pending={pending} setPending={setPending} />
       )}
@@ -507,6 +519,15 @@ function MergeBox({ owner, repo, p, info, manage, own, call }) {
           <p class="code-mono">
             {st.ahead} ahead · {st.behind} behind {p.pull.base}
           </p>
+          {p.checks?.length ? (
+            <p class="code-mono">
+              {p.checks.map((c) => (
+                <a key={c.id} class="code-check-link" href={`${repoPath(owner, repo, "actions")}/runs/${c.id}`}>
+                  <StatusMark status={runMark(c.status)} /> {c.workflow}
+                </a>
+              ))}
+            </p>
+          ) : null}
           {mayMerge ? (
             <div class="code-filter">
               <select class="code-select" value={method} onChange={(e) => pick(e.currentTarget.value)} aria-label="Merge method">
