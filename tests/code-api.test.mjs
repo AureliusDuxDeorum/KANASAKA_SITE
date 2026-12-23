@@ -293,3 +293,41 @@ test("code: projects, security and insights: read to look, write to change", asy
   assert.equal(w.hub.last().path, "/repos/site/projects/1/cards/2");
   assert.equal((await w.lena("DELETE", "r/studio/site/projects/1/columns/4")).status, 200);
 });
+
+test("code: inbox: mentions are only people of the repo; the inbox shows names and leaves out what you may no longer read", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "repos", { owner: "studio", name: "site" });
+  await w.max("POST", "repos", { owner: "studio", name: "secret" });
+  await w.max("POST", "orgs/studio/invites", { accountId: "lena" });
+  await w.lena("POST", "invites/studio/accept");
+  await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "write" });
+  await w.max("POST", "r/studio/site/issues", { title: "Hi @lena", body: "and @louisa and @nobody", mentions: ["u999"] });
+  assert.deepEqual(w.hub.last().body.mentions, [`u${w.people.lena.id}`], "Louisa has no access; u999 from the browser is dropped");
+  await w.max("POST", "r/studio/site/pulls/1/comments", { body: "no one here" });
+  assert.equal(w.hub.last().body.mentions, undefined);
+  const org = await w.env.DB.prepare("SELECT id FROM code_orgs WHERE name = 'studio'").first();
+  const real = w.hub.fetch.bind(w.hub);
+  const marked = [];
+  let asked = null;
+  w.hub.fetch = async (request) => {
+    const u = new URL(request.url);
+    if (u.pathname === "/inbox") asked = request.headers.get("x-ksd-user");
+    if (u.pathname === "/inbox")
+      return Response.json({
+        items: [
+          { key: "a", owner: `o${org.id}`, repo: "site", kind: "issue", ref: "1", reason: "mentioned", subject: { title: "Hi" } },
+          { key: "b", owner: `o${org.id}`, repo: "secret", kind: "issue", ref: "1", reason: "assigned", subject: { title: "Hidden" } },
+          { key: "c", owner: `o${org.id}`, repo: "old", kind: "pull", ref: "2", reason: "review", gone: true },
+        ],
+        counts: { unread: 3 },
+      });
+    if (u.pathname === "/inbox/mark") return (marked.push(JSON.parse(await request.text())), Response.json({ unread: 0 }));
+    return real(request);
+  };
+  const inbox = (await w.lena("GET", "inbox")).body;
+  assert.deepEqual(inbox.items.map((i) => [i.key, i.owner, i.repo]), [["a", "studio", "site"]]);
+  assert.deepEqual(marked[0], { keys: ["c"], done: true });
+  assert.equal(asked, `u${w.people.lena.id}`);
+  assert.equal((await w.lena("POST", "inbox/mark", { keys: ["a"], read: true })).status, 200);
+});

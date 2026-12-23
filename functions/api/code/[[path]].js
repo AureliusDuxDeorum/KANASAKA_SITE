@@ -165,6 +165,7 @@ export async function onRequest({ request, env, params }) {
     return nope();
   }
 
+  if (head === "inbox") return inboxRoute(env, me, method, rest, url, body);
   if (head === "orgs") return orgs(env, me, method, rest, body);
   if (head === "invites") return invites(env, me, method, rest);
   return nope();
@@ -278,8 +279,72 @@ async function issuesRoute(env, me, owner, repo, acc, method, what, more, url, b
       body.assignees = body.assignees.map((a) => ({ id: a.id, name: known.get(a.id) }));
     }
   }
+  // @mentions: only people with access to this repo, resolved here (whatever the browser sent is dropped).
+  if (method === "POST" && what !== "labels") {
+    delete body.mentions;
+    const text = [body.body, body.title].filter((x) => typeof x === "string").join("\n");
+    const names = [...new Set([...text.matchAll(/(^|[^A-Za-z0-9_.@-])@([A-Za-z0-9][A-Za-z0-9_-]{0,31})/g)].map((m) => m[2].toLowerCase()))];
+    if (names.length) {
+      const people = await peopleFor(env, owner, repo);
+      body.mentions = people.filter((p) => p.kind === "person" && names.includes(String(p.account || "").toLowerCase())).map((p) => p.id);
+    }
+  }
   const sub = [what, ...more.map((m) => encodeURIComponent(m))].join("/");
   return fromHub(await hubCall(env, id, `/repos/${encodeURIComponent(repo)}/${sub}${url.search}`, { method, body: method === "POST" ? body : undefined }));
+}
+
+// ── Inbox ──
+
+/**
+ * The person's inbox (hub /inbox): pointers with what they point at. Owner keys become names, and anything in a repo the person may no
+ * longer read is left out; pointers to repos that are gone are marked done.
+ */
+async function inboxRoute(env, me, method, rest, url, body) {
+  const self = { kind: "user", userId: me.id, key: `u${me.id}`, name: me.account_id || "" };
+  const id = hubIdentity(me, self, { level: "read" });
+  if (method === "GET" && rest[0] === "counts" && rest.length === 1) return fromHub(await hubCall(env, id, "/inbox/counts"));
+  if (method === "POST" && rest[0] === "mark" && rest.length === 1) return fromHub(await hubCall(env, id, "/inbox/mark", { method: "POST", body: { keys: Array.isArray(body.keys) ? body.keys.slice(0, 500).map(String) : [], read: body.read, done: body.done } }));
+  if (method !== "GET" || rest.length) return nope();
+  const q = new URLSearchParams();
+  for (const k of ["kind", "reason", "unread", "done", "sort", "limit", "offset", "repo"]) if (url.searchParams.get(k)) q.set(k, url.searchParams.get(k));
+  // A repo filter comes as owner name and repo; the hub knows owners by key.
+  if (url.searchParams.get("owner")) {
+    const o = await resolveOwner(env, url.searchParams.get("owner"));
+    if (!o) return jsonResponse({ items: [], counts: null });
+    q.set("owner", o.key);
+  }
+  const r = await hubCall(env, id, `/inbox?${q}`);
+  if (r.status !== 200) return fromHub(r);
+  const owners = new Map();
+  const ownerOf = async (key) => {
+    if (owners.has(key)) return owners.get(key);
+    let o = null;
+    if (key.startsWith("u")) {
+      const u = await env.DB.prepare("SELECT id, account_id FROM users WHERE id = ?").bind(Number(key.slice(1))).first();
+      if (u?.account_id) o = { kind: "user", userId: u.id, name: u.account_id, key };
+    } else {
+      const g = await env.DB.prepare("SELECT * FROM code_orgs WHERE id = ?").bind(Number(key.slice(1))).first();
+      if (g) o = { kind: "org", orgId: g.id, name: g.name, key, org: g };
+    }
+    owners.set(key, o);
+    return o;
+  };
+  const allowed = new Map();
+  const items = [];
+  const gone = [];
+  for (const i of r.body.items) {
+    if (i.gone) {
+      gone.push(i.key);
+      continue;
+    }
+    const o = await ownerOf(i.owner);
+    if (!o) continue;
+    const k = `${i.owner}/${i.repo}`;
+    if (!allowed.has(k)) allowed.set(k, rank((await accessFor(env, me, o, i.repo)).level) >= rank("read"));
+    if (allowed.get(k)) items.push({ ...i, owner: o.name, ownerKind: o.kind });
+  }
+  if (gone.length) await hubCall(env, id, "/inbox/mark", { method: "POST", body: { keys: gone, done: true } });
+  return jsonResponse({ items, counts: r.body.counts });
 }
 
 // ── Projects, Security & quality, Insights ──

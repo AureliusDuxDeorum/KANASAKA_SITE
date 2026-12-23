@@ -14,6 +14,7 @@ import { Repo } from "./pages/repo.jsx";
 import { CodeSettings } from "./pages/settings.jsx";
 import { Design } from "./pages/design.jsx";
 import { Empty } from "./components/ui.jsx";
+import { InboxPage, useCounts } from "./pages/inbox.jsx";
 
 const TITLES = { home: "Code", inbox: "Inbox", issues: "Issues", pulls: "Pull requests", repos: "Repos", new: "New repo", search: "Search", settings: "Code settings", design: "Design", "org-new": "New organization", "org-settings": "Organization settings" };
 
@@ -34,6 +35,7 @@ function App() {
     account().then(setMe, setError);
   }, []);
   const refreshMe = () => account(true).then(setMe, () => undefined);
+  const counts = useCounts(loc);
   useEffect(() => {
     const t = route.name === "repo" ? `${route.params.owner}/${route.params.repo}` : route.name === "owner" ? route.params.owner : TITLES[route.name] || "Code";
     document.title = `${t} | KANASAKA`;
@@ -52,13 +54,15 @@ function App() {
   else if (route.name === "org-settings") page = <OrgSettings me={me} org={route.params.org} section={route.params.section} refreshMe={refreshMe} />;
   else if (route.name === "settings") page = <CodeSettings me={me} section={route.params.section} refreshMe={refreshMe} />;
   else if (route.name === "design") page = <Design />;
-  else if (["inbox", "issues", "pulls"].includes(route.name)) page = <Later title={TITLES[route.name]} phase={4} />;
+  else if (route.name === "inbox") page = <InboxPage me={me} />;
+  else if (route.name === "issues") page = <InboxPage me={me} kind="issue" key="issues" />;
+  else if (route.name === "pulls") page = <InboxPage me={me} kind="pull" key="pulls" />;
   else if (route.name === "search") page = <Later title="Search" phase={5} />;
   else page = <GlobalPage title="Not found"><NotFound /></GlobalPage>;
 
   return (
     <>
-      <CodeBar route={route} context={context} />
+      <CodeBar route={route} context={context} counts={counts} />
       {page}
       <Toasts />
     </>

@@ -1403,3 +1403,64 @@ a.code-row:hover .code-status {
   background: currentColor;
   border-right: 1px solid var(--color-base);
 }
+
+/* Inbox: a filter rail beside the list on wide screens; rows with a select box, an unread dot and a Done button. */
+.code-inbox--rail {
+  display: grid;
+  gap: var(--space-6);
+}
+@media (min-width: 1024px) {
+  .code-inbox--rail {
+    grid-template-columns: 11rem minmax(0, 1fr);
+  }
+}
+.code-inbox-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-content: start;
+}
+@media (min-width: 1024px) {
+  .code-inbox-rail {
+    flex-direction: column;
+  }
+}
+.code-inbox-filter {
+  padding: var(--space-1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.code-inbox-filter[aria-current="true"] {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.code-inbox-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.code-inbox-row > .code-row {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.code-inbox-row.is-cursor {
+  outline: 1px solid var(--color-border);
+  outline-offset: -1px;
+}
+.code-inbox-dot {
+  flex: 0 0 0.5rem;
+  height: 0.5rem;
+}
+.code-inbox-row.is-unread .code-inbox-dot {
+  background: var(--color-accent, currentColor);
+}
+.code-inbox-row.is-unread .code-row-title {
+  font-weight: 600;
+}
