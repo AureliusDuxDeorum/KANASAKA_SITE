@@ -1566,6 +1566,88 @@ a.code-row:hover .code-status {
   background: var(--color-base);
   font-size: var(--text-sm);
 }
+/* Roadmap: a card's name and dates beside a track of months; its bar spans its dates. */
+.code-roadmap {
+  display: grid;
+  border: 1px solid var(--color-border);
+}
+.code-roadmap-row {
+  display: grid;
+  grid-template-columns: minmax(12rem, 22rem) minmax(0, 1fr);
+  align-items: center;
+  border-top: 1px solid var(--color-border-light);
+  min-height: 2.5rem;
+}
+.code-roadmap-head {
+  border-top: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+.code-roadmap-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.code-roadmap-head > span:first-child {
+  padding: var(--space-2) var(--space-3);
+}
+.code-roadmap-track {
+  position: relative;
+  display: flex;
+  height: 100%;
+  min-height: 2.5rem;
+  border-left: 1px solid var(--color-border-light);
+}
+.code-roadmap-month {
+  padding: var(--space-2);
+  border-right: 1px solid var(--color-border-light);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.code-roadmap-bar {
+  position: absolute;
+  top: 50%;
+  height: 0.75rem;
+  margin-top: -0.375rem;
+  background: var(--color-text);
+  transform-origin: left center;
+}
+.code-roadmap-bar.is-done {
+  background: var(--color-text-subtle);
+}
+.code-roadmap-dates {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+html[data-motion="full"] .code-roadmap-bar {
+  animation: code-grow var(--duration-base) var(--ease) both;
+}
+html[data-motion="reduced"] .code-roadmap-bar {
+  animation: code-fade var(--duration-base) var(--ease) both;
+}
+@keyframes code-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (max-width: 720px) {
+  .code-roadmap-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .code-roadmap-track {
+    border-left: 0;
+    border-top: 1px solid var(--color-border-light);
+  }
+  .code-roadmap-head > span:first-child {
+    display: none;
+  }
+}
 .code-card[draggable="true"] {
   cursor: grab;
 }

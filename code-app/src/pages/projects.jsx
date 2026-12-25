@@ -1,7 +1,7 @@
 /**
  * A repo's projects (plan Phase 3, redesign R5): boards with columns of cards (issues, pull requests, notes), as a board or a table; closed
  * projects, a project's columns, archived cards, insights and settings on pages of their own.
- *   /code/<o>/<r>/projects[/closed|/new]     /code/<o>/<r>/projects/<id>[?view=table]     /code/<o>/<r>/projects/<id>/columns | archived | insights | settings
+ *   /code/<o>/<r>/projects[/closed|/new]     /code/<o>/<r>/projects/<id>[?view=table|roadmap]     /code/<o>/<r>/projects/<id>/columns | archived | insights | settings
  * Cards move by dragging or with their column menu and arrows. Reading needs read; changing needs write.
  */
 import { useState } from "preact/hooks";
@@ -143,19 +143,24 @@ function Boards({ owner, repo, info, state = "open" }) {
 }
 
 function Board({ owner, repo, info, id, b, call }) {
-  const [view, setView] = useState(new URLSearchParams(location.search).get("view") === "table" ? "table" : "board");
+  const [view, setView] = useState(() => {
+    const v = new URLSearchParams(location.search).get("view");
+    return v === "table" || v === "roadmap" ? v : "board";
+  });
   const [drag, setDrag] = useState(null);
   const write = may(info, "write") && !b.closed;
-  const pick = (v) => (setView(v), history.replaceState(null, "", `${repoPath(owner, repo, "projects")}/${id}${v === "table" ? "?view=table" : ""}`));
+  const pick = (v) => (setView(v), history.replaceState(null, "", `${repoPath(owner, repo, "projects")}/${id}${v === "board" ? "" : `?view=${v}`}`));
   const move = (card, column, index) => call(`/cards/${card}`, { column, index });
   const link = (c) => (c.kind === "note" ? null : `${repoPath(owner, repo, c.kind === "pull" ? "pulls" : "issues")}/${c.number}`);
   return (
     <>
       <div class="code-toolbar">
         <span />
-        <Toggle label="View" value={view} onChange={pick} options={[["board", "Board"], ["table", "Table"]]} />
+        <Toggle label="View" value={view} onChange={pick} options={[["board", "Board"], ["table", "Table"], ["roadmap", "Roadmap"]]} />
       </div>
-      {view === "table" ? (
+      {view === "roadmap" ? (
+        <Roadmap b={b} write={write} call={call} link={link} />
+      ) : view === "table" ? (
         <div class="code-scroll">
         <table class="data-table code-table">
           <thead>
@@ -245,6 +250,91 @@ function Board({ owner, repo, info, id, b, call }) {
           {write ? <AddColumn call={call} /> : null}
         </div>
       )}
+    </>
+  );
+}
+
+const DAY_MS = 86_400_000;
+const dayOf = (d) => Date.parse(`${d}T00:00:00Z`);
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Roadmap: dated cards as bars across the months they span (a card with one date is a single day); undated cards below, to be dated. */
+function Roadmap({ b, write, call, link }) {
+  const cards = b.columns.flatMap((col) => col.cards.map((c) => ({ ...c, column: col.name })));
+  const dated = cards.filter((c) => c.start || c.due).map((c) => ({ ...c, from: dayOf(c.start || c.due), to: dayOf(c.due || c.start) }));
+  const undated = cards.filter((c) => !c.start && !c.due);
+  const setDate = (c, k, v) => call(`/cards/${c.id}`, { [k]: v || null });
+  const dates = (c) =>
+    write ? (
+      <span class="code-roadmap-dates">
+        <input type="date" class="code-input code-input--short" value={c.start || ""} onChange={(e) => setDate(c, "start", e.currentTarget.value)} aria-label={`Start of ${c.title}`} />
+        <input type="date" class="code-input code-input--short" value={c.due && !c.milestone ? c.due : ""} placeholder={c.milestone ? c.due : ""} onChange={(e) => setDate(c, "due", e.currentTarget.value)} aria-label={`Target of ${c.title}`} />
+      </span>
+    ) : (
+      <span class="code-mono">{[c.start, c.due].filter(Boolean).join(" → ")}</span>
+    );
+  if (!cards.length) return <Empty title="No cards" />;
+  let months = [];
+  let start = 0;
+  let span = 1;
+  if (dated.length) {
+    const lo = new Date(Math.min(...dated.map((c) => c.from)));
+    const hi = new Date(Math.max(...dated.map((c) => c.to)));
+    start = Date.UTC(lo.getUTCFullYear(), lo.getUTCMonth(), 1);
+    const end = Date.UTC(hi.getUTCFullYear(), hi.getUTCMonth() + 1, 1);
+    span = end - start;
+    for (let t = start; t < end; ) {
+      const d = new Date(t);
+      const next = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
+      months.push({ label: `${MONTHS[d.getUTCMonth()]}${d.getUTCMonth() === 0 || !months.length ? ` ${d.getUTCFullYear()}` : ""}`, width: ((next - t) / span) * 100 });
+      t = next;
+    }
+  }
+  return (
+    <>
+      {dated.length ? (
+        <div class="code-roadmap" role="table" aria-label="Roadmap">
+          <div class="code-roadmap-row code-roadmap-head" role="row">
+            <span role="columnheader">Card</span>
+            <span class="code-roadmap-track" role="columnheader">
+              {months.map((m) => (
+                <span key={m.label} class="code-roadmap-month" style={{ width: `${m.width}%` }}>
+                  {m.label}
+                </span>
+              ))}
+            </span>
+          </div>
+          {dated
+            .sort((x, y) => x.from - y.from || x.to - y.to)
+            .map((c) => (
+              <div key={c.id} class="code-roadmap-row" role="row">
+                <span class="code-roadmap-name" role="cell">
+                  <StatusMark status={markOf(c)} /> {link(c) ? <a href={link(c)}>{c.title}</a> : c.title}
+                  {dates(c)}
+                </span>
+                <span class="code-roadmap-track" role="cell">
+                  <span
+                    class={`code-roadmap-bar${c.state === "closed" || c.state === "merged" ? " is-done" : ""}`}
+                    style={{ left: `${((c.from - start) / span) * 100}%`, width: `${Math.max(((c.to - c.from + DAY_MS) / span) * 100, 1)}%` }}
+                    title={`${c.title}: ${[c.start, c.due].filter(Boolean).join(" → ")}${c.milestone && !c.start ? ` (${c.milestone})` : ""}`}
+                  />
+                </span>
+              </div>
+            ))}
+        </div>
+      ) : (
+        <Empty title="No dates yet" />
+      )}
+      {undated.length ? (
+        <section class="code-section" aria-label="No dates">
+          <h2 class="code-section-title">No dates</h2>
+          <List label="Cards without dates">
+            {undated.map((c) => (
+              <Row key={c.id} href={write ? null : link(c)} mark={<StatusMark status={markOf(c)} />} title={c.title} meta={[c.column, c.number ? `#${c.number}` : null]} end={write ? dates(c) : null} />
+            ))}
+          </List>
+        </section>
+      ) : null}
     </>
   );
 }
