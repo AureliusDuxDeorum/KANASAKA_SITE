@@ -347,7 +347,7 @@ test("code: every repo route is a plain 404 for people without access (never 403
   const parts = ["", "tree", "blob?path=a", "log", "commits", "branches", "paths", "show?sha=" + "a".repeat(40), "compare?base=main&head=x", "settings", "move",
     "issues", "issues/1", "issues/1/comments", "labels", "people", "pulls", "pulls/1", "pulls/1/reviews", "pulls/1/lines", "pulls/1/merge",
     "agents", "actions", "actions/run", "actions/runs/" + "c".repeat(32), "actions/runs/" + "c".repeat(32) + "/log", "projects", "projects/1/cards",
-    "security", "security/1", "insights", "protection", "rulesets", "rulesets/1", "commit", "merge", "exec"];
+    "security", "security/1", "insights", "protection", "rulesets", "rulesets/1", "environments", "environments/production", "environments/production/secrets", "commit", "merge", "exec"];
   const before = w.hub.calls.length;
   for (const [who, repo] of [["louisa", "studio/site"], ["lena", "studio/site"], ["lena", "max/own"], ["louisa", "max/own"]]) {
     for (const p of parts) {
@@ -693,4 +693,29 @@ test("code: rulesets: everyone who reads sees them; only admins change them", as
   assert.equal((await w.max("POST", "r/studio/site/rulesets", { name: "x", target: "tag", patterns: ["v*"] })).status, 200);
   assert.equal((await w.lena("GET", "r/studio/site/rulesets/x")).status, 404);
   assert.ok(w.hub.calls.some((c) => c.path === "/repos/site/rulesets" && c.method === "POST"));
+});
+
+test("code: environments: readers see them, admins change them; approving a waiting run needs maintain", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "repos", { owner: "studio", name: "site" });
+  for (const p of ["lena", "louisa"]) {
+    await w.max("POST", "orgs/studio/invites", { accountId: p });
+    await w[p]("POST", "invites/studio/accept");
+  }
+  await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "maintain" });
+  await w.max("POST", "orgs/studio/access", { accountId: "louisa", repo: "site", level: "write" });
+  const run = "a".repeat(32);
+  assert.equal((await w.louisa("GET", "r/studio/site/environments")).status, 200);
+  assert.equal((await w.louisa("GET", "r/studio/site/environments/production")).status, 200);
+  assert.equal((await w.lena("POST", "r/studio/site/environments", { name: "production" })).status, 403);
+  assert.equal((await w.lena("POST", "r/studio/site/environments/production/secrets", { name: "K", value: "v" })).status, 403);
+  assert.equal((await w.max("POST", "r/studio/site/environments", { name: "production" })).status, 200);
+  assert.equal((await w.max("POST", "r/studio/site/environments/production/secrets", { name: "K", value: "v" })).status, 200);
+  assert.equal((await w.max("DELETE", "r/studio/site/environments/production/secrets/K")).status, 200);
+  assert.equal((await w.max("GET", "r/studio/site/environments/no%20way")).status, 404);
+  assert.equal((await w.louisa("POST", `r/studio/site/actions/runs/${run}/approve`, {})).status, 403);
+  assert.equal((await w.lena("POST", `r/studio/site/actions/runs/${run}/approve`, {})).status, 200);
+  assert.equal((await w.lena("POST", `r/studio/site/actions/runs/${run}/reject`, {})).status, 200);
+  assert.ok(w.hub.calls.some((c) => c.path === `/repos/site/actions/runs/${run}/approve`));
 });

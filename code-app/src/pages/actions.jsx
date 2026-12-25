@@ -17,8 +17,8 @@ import { enc } from "../lib.js";
 const LEVELS = ["read", "write", "maintain", "admin"];
 const may = (info, level) => LEVELS.indexOf(info.level) >= LEVELS.indexOf(level);
 const FINAL = new Set(["done", "failed", "stopped", "timeout", "error", "refused"]);
-export const runMark = (s) => ({ done: "passed", failed: "failed", error: "failed", timeout: "failed", running: "running", queued: "running", waiting: "draft" })[s] || "closed";
-const WORDS = { done: "Passed", failed: "Failed", error: "Could not run", timeout: "Timed out", running: "Running", queued: "Starting", waiting: "Waiting", stopped: "Cancelled", refused: "Not run" };
+export const runMark = (s) => ({ done: "passed", failed: "failed", error: "failed", timeout: "failed", running: "running", queued: "running", waiting: "draft", pending: "draft" })[s] || "closed";
+const WORDS = { done: "Passed", failed: "Failed", error: "Could not run", timeout: "Timed out", running: "Running", queued: "Starting", waiting: "Waiting", pending: "Waiting for approval", stopped: "Cancelled", refused: "Not run" };
 const EVENT_WORDS = { push: "push", pull_request: "pull request", manual: "by hand", schedule: "schedule" };
 const q = (o) => {
   const p = new URLSearchParams();
@@ -46,7 +46,7 @@ const ACTION_PAGES = [
   ["usage", "Usage"],
   ["new", "New workflow"],
 ];
-const VIEW_STATUS = { waiting: "waiting,queued,running", failed: "failed,error,timeout" };
+const VIEW_STATUS = { waiting: "pending,waiting,queued,running", failed: "failed,error,timeout" };
 
 export function ActionsSection({ owner, repo, info, rest }) {
   const [part, id, sub] = rest;
@@ -260,11 +260,21 @@ function RunView({ owner, repo, info, id }) {
             ["Branch", r.ref],
             ["Commit", <a href={`${repoPath(owner, repo, "code")}/commit/${r.sha}`}>{r.sha.slice(0, 7)}</a>],
             ...(r.pull ? [["Pull request", <a href={`${repoPath(owner, repo, "pulls")}/${r.pull}`}>#{r.pull}</a>]] : []),
+            ...(r.environment ? [["Environment", r.environment]] : []),
+            ...(r.approved_by ? [[r.status === "refused" ? "Rejected by" : "Approved by", r.approved_by]] : []),
             ["Time", r.seconds ? took(r.seconds) : "—"],
             ["Attempt", String(r.attempt)],
           ]}
         />
         {r.reason || r.job?.error ? <p class="code-state-text">{r.reason || r.job.error}</p> : null}
+        {r.status === "pending" && may(info, "maintain") ? (
+          <p class="code-actions">
+            <Button onClick={() => act("approve")}>Approve</Button>
+            <Button variant="secondary" onClick={() => act("reject")}>
+              Reject
+            </Button>
+          </p>
+        ) : null}
         {write ? (
           <p class="code-actions">
             {final ? (

@@ -148,6 +148,13 @@ export async function onRequest({ request, env, params }) {
     if (what === "issues" || what === "labels" || what === "people" || what === "pulls") return issuesRoute(env, me, owner, repo, acc, method, what, more, url, body);
     if (what === "deploy-keys") return deployKeysRoute(env, me, owner, repo, acc, method, more, body);
     if (["tags", "releases", "milestones", "hooks", "secrets"].includes(what)) return extrasRoute(env, me, owner, repo, acc, method, what, more, url, body);
+    if (what === "environments") {
+      const [envName, part, secret, extra] = more;
+      const ENV = /^[A-Za-z0-9._-]{1,50}$/;
+      if (extra !== undefined || (envName !== undefined && !ENV.test(envName)) || (part !== undefined && part !== "secrets") || (secret !== undefined && !/^[A-Z_][A-Z0-9_]{0,63}$/.test(secret))) return nope();
+      if (method !== "GET" && acc.level !== "admin") return forbidden(`This needs admin access to ${owner.name}/${repo}.`);
+      return fromHub(await hubCall(env, hubIdentity(me, owner, acc), `/repos/${encodeURIComponent(repo)}/environments${more.map((m) => `/${encodeURIComponent(m)}`).join("")}`, { method, body: method === "POST" ? body : undefined }));
+    }
     if (what === "rulesets") {
       if (more.length > 1 || (more.length && !/^\d{1,9}$/.test(more[0]))) return nope();
       if (method !== "GET" && acc.level !== "admin") return forbidden(`This needs admin access to ${owner.name}/${repo}.`);
@@ -668,6 +675,10 @@ async function actionsRoute(env, me, owner, repo, acc, method, more, url, body) 
     return fromHub(await hubCall(env, id, `${base}/run`, { method: "POST", body: { file: body.file, branch: body.branch } }));
   }
   if (a !== "runs" || !runId) return nope();
+  if (method === "POST" && (sub === "approve" || sub === "reject") && name === undefined) {
+    if (rank(acc.level) < rank("maintain")) return forbidden(`Approving runs needs maintain access to ${owner.name}/${repo}.`);
+    return fromHub(await hubCall(env, id, `${base}/runs/${runId}/${sub}`, { method: "POST", body: {} }));
+  }
   if (method === "POST" && (sub === "rerun" || sub === "cancel") && name === undefined) {
     if (rank(acc.level) < rank("write")) return forbidden(`This needs write access to ${owner.name}/${repo}.`);
     return fromHub(await hubCall(env, id, `${base}/runs/${runId}/${sub}`, { method: "POST", body: {} }));

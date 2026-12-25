@@ -23,6 +23,7 @@ const PAGES = [
   ["rules", "Rules", "filter"],
   ["actions", "Actions", "play"],
   ["secrets", "Secrets", "key"],
+  ["environments", "Environments", "web"],
   ["deploy-keys", "Deploy keys", "ssh"],
   ["webhooks", "Webhooks", "send"],
   ["agents", "Agents", "plugins"],
@@ -46,8 +47,9 @@ export function RepoSettings({ me, owner, repo, info, reload, refreshMe, rest = 
   const props = { me, owner, repo, info, reload, refreshMe, base, settings };
   let body;
   if (info.level !== "admin") body = <Empty title="Only admins change a repo's settings" />;
-  else if (!known || (sub && page !== "branches" && page !== "webhooks" && page !== "rules") || rest.length > 2) body = <NotFound />;
+  else if (!known || (sub && page !== "branches" && page !== "webhooks" && page !== "rules" && page !== "environments") || rest.length > 2) body = <NotFound />;
   else if (page === "branches" && sub) body = <BranchRule {...props} pattern={sub} />;
+  else if (page === "environments" && sub) body = /^[A-Za-z0-9._-]{1,50}$/.test(sub) ? <Environment {...props} name={sub} key={sub} /> : <NotFound />;
   else if (page === "rules" && sub) body = sub === "new" || /^\d{1,9}$/.test(sub) ? <Ruleset {...props} id={sub === "new" ? null : Number(sub)} key={sub} /> : <NotFound />;
   else if (page === "webhooks" && sub) body = sub === "new" ? <NewWebhook {...props} /> : /^\d{1,9}$/.test(sub) ? <Webhook {...props} id={Number(sub)} /> : <NotFound />;
   else {
@@ -712,6 +714,121 @@ function Secrets({ owner, repo }) {
   );
 }
 
+/** Environments: where workflows run (environment: <name> in the file), each with its branches, approval and own secrets. */
+function Environments({ owner, repo, base }) {
+  const list = useData(() => api(repoApi(owner, repo, "environments")), `${owner}/${repo}:environments`);
+  const [name, setName] = useState("");
+  if (list.error) return <ErrorState error={list.error} onRetry={list.reload} what="Environments" />;
+  if (!list.data) return <Loading rows={2} />;
+  const create = (e) => {
+    e.preventDefault();
+    api(repoApi(owner, repo, "environments"), { method: "POST", body: { name: name.trim() } }).then(
+      (r) => navigate(`${base}/environments/${enc(r.environment.name)}`),
+      (err) => toast(err.message, "error"),
+    );
+  };
+  return (
+    <>
+      <form class="code-filter" onSubmit={create} aria-label="New environment">
+        <input class="code-input code-mono" value={name} onInput={(e) => setName(e.currentTarget.value)} placeholder="production" aria-label="Environment name" maxLength={50} autoComplete="off" spellcheck={false} />
+        <Button type="submit" disabled={!name.trim()}>
+          New environment
+        </Button>
+      </form>
+      {!list.data.environments.length ? (
+        <Empty title="No environments" />
+      ) : (
+        <List label="Environments">
+          {list.data.environments.map((x) => (
+            <Row
+              key={x.name}
+              href={`${base}/environments/${enc(x.name)}`}
+              mark={<Icon name="web" size={16} />}
+              title={x.name}
+              meta={[x.branches.length ? x.branches.join(", ") : "any branch", x.approval ? "approval" : null, `${x.secrets.length} ${x.secrets.length === 1 ? "secret" : "secrets"}`]}
+            />
+          ))}
+        </List>
+      )}
+    </>
+  );
+}
+
+function Environment({ owner, repo, base, name }) {
+  const one = useData(() => api(repoApi(owner, repo, `environments/${enc(name)}`)), `${owner}/${repo}:env:${name}`);
+  const [edit, setEdit] = useState(null);
+  const [secret, setSecret] = useState("");
+  const [value, setValue] = useState("");
+  const fail = (e) => toast(e.message, "error");
+  if (one.error) return one.error.status === 404 ? <Empty title="There is no such environment" action={{ label: "Environments", href: `${base}/environments` }} /> : <ErrorState error={one.error} onRetry={one.reload} what="The environment" />;
+  if (!one.data) return <Loading rows={3} />;
+  const e = one.data.environment;
+  const f = edit || { branches: e.branches.join("\n"), approval: e.approval };
+  const url = repoApi(owner, repo, `environments/${enc(name)}`);
+  const save = (ev) => {
+    ev.preventDefault();
+    api(url, { method: "POST", body: { branches: f.branches.split(/[\n,]/).map((b) => b.trim()).filter(Boolean), approval: f.approval } }).then(() => (toast("Saved."), setEdit(null), one.reload()), fail);
+  };
+  const addSecret = (ev) => {
+    ev.preventDefault();
+    api(`${url}/secrets`, { method: "POST", body: { name: secret.trim(), value } }).then(() => (toast(`Saved ${secret.trim()}.`), setSecret(""), setValue(""), one.reload()), fail);
+  };
+  return (
+    <>
+      <h2 class="code-section-title code-mono">{e.name}</h2>
+      <form class="code-form" onSubmit={save}>
+        <Field label="Branches" id="env-branches">
+          <textarea id="env-branches" class="code-input code-textarea code-mono" rows={3} value={f.branches} onInput={(ev) => setEdit({ ...f, branches: ev.currentTarget.value })} placeholder="Any branch" />
+        </Field>
+        <label class="code-check">
+          <input type="checkbox" checked={f.approval} onChange={(ev) => setEdit({ ...f, approval: ev.currentTarget.checked })} /> Runs wait for approval
+        </label>
+        <SaveRow />
+      </form>
+      <section class="code-section" aria-label="Environment secrets">
+        <h2 class="code-section-title">Secrets</h2>
+        <form class="code-form" onSubmit={addSecret} aria-label="Add a secret">
+          <Field label="Name" id="env-sc-name">
+            <input id="env-sc-name" class="code-input code-mono" value={secret} onInput={(ev) => setSecret(ev.currentTarget.value.toUpperCase())} maxLength={64} placeholder="DEPLOY_KEY" autoComplete="off" spellcheck={false} />
+          </Field>
+          <Field label="Value" id="env-sc-value">
+            <textarea id="env-sc-value" class="code-input code-textarea code-mono" rows={3} value={value} onInput={(ev) => setValue(ev.currentTarget.value)} autoComplete="off" spellcheck={false} />
+          </Field>
+          <div class="code-form-actions">
+            <Button type="submit" disabled={!secret.trim() || !value}>
+              Save secret
+            </Button>
+          </div>
+        </form>
+        {e.secrets.length ? (
+          <List label={`${e.name} secrets`}>
+            {e.secrets.map((x) => (
+              <Row
+                key={x.name}
+                mark={<Icon name="lock" size={16} />}
+                title={x.name}
+                meta={[x.updated_by ? `by ${x.updated_by}` : null]}
+                end={
+                  <button type="button" class="code-iconbtn" aria-label={`Remove ${x.name}`} title="Remove" onClick={() => api(`${url}/secrets/${encodeURIComponent(x.name)}`, { method: "DELETE" }).then(() => one.reload(), fail)}>
+                    <Icon name="delete" />
+                  </button>
+                }
+              />
+            ))}
+          </List>
+        ) : (
+          <Empty title="No secrets" />
+        )}
+      </section>
+      <p>
+        <Button variant="secondary" onClick={() => api(url, { method: "DELETE" }).then(() => (toast("Deleted."), navigate(`${base}/environments`)), fail)}>
+          Delete environment
+        </Button>
+      </p>
+    </>
+  );
+}
+
 const EVENT_WORDS = { push: "Pushes", issues: "Issues", pull_request: "Pull requests", release: "Releases", workflow_run: "Runs" };
 
 function Webhooks({ owner, repo, base }) {
@@ -860,6 +977,7 @@ const PAGE_VIEWS = {
   rules: Rules,
   actions: Actions,
   secrets: Secrets,
+  environments: Environments,
   "deploy-keys": ({ owner, repo }) => <KeyList api={repoApi(owner, repo, "deploy-keys")} label="Deploy keys" withWrite />,
   webhooks: Webhooks,
   agents: Agents,
