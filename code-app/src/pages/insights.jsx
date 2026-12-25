@@ -10,6 +10,7 @@ import { RepoFrame } from "../components/frame.jsx";
 import { Button, Empty, ErrorState, Facts, List, Loading, NotFound, Row, StatusMark, Toggle } from "../components/ui.jsx";
 import { useData } from "./common.jsx";
 import { Graph } from "./code-more.jsx";
+import { Forks } from "./forks.jsx";
 
 const WEEK = 7 * 24 * 3600 * 1000;
 const day = (t) => new Date(t).toISOString().slice(0, 10);
@@ -60,6 +61,9 @@ const PAGES = [
   ["network", "Network"],
   ["runners", "Runner time"],
   ["agents", "Agents"],
+  ["forks", "Forks"],
+  ["stargazers", "Stargazers"],
+  ["watchers", "Watchers"],
 ];
 const NEEDS_STATS = new Set(["contributors", "commits", "frequency", "languages", "runners"]);
 
@@ -73,6 +77,8 @@ export function InsightsSection({ owner, repo, info, rest = [] }) {
   else if (page === "") body = <Pulse owner={owner} repo={repo} />;
   else if (page === "community") body = <Community owner={owner} repo={repo} info={info} />;
   else if (page === "dependencies") body = <DependencyGraph owner={owner} repo={repo} />;
+  else if (page === "forks") body = <Forks owner={owner} repo={repo} />;
+  else if (page === "stargazers" || page === "watchers") body = <People owner={owner} repo={repo} what={page} key={page} />;
   else if (page === "network") body = <Graph owner={owner} repo={repo} base={repoPath(owner, repo, "code")} />;
   else body = <AgentInsights owner={owner} repo={repo} />;
   return (
@@ -364,5 +370,21 @@ function AgentInsights({ owner, repo }) {
         </Button>
       </p>
     </>
+  );
+}
+
+/** Who starred the repo, or who watches all its activity. */
+function People({ owner, repo, what }) {
+  const d = useData(() => api(repoApi(owner, repo, what)), `${owner}/${repo}:${what}`);
+  if (d.error) return <ErrorState error={d.error} onRetry={d.reload} what={what === "stargazers" ? "Stargazers" : "Watchers"} />;
+  if (!d.data) return <Loading rows={3} />;
+  const list = what === "stargazers" ? d.data.people : d.data.watchers;
+  if (!list.length) return <Empty title={what === "stargazers" ? "No stars yet" : "Nobody watches all activity"} />;
+  return (
+    <List label={what === "stargazers" ? "Stargazers" : "Watchers"}>
+      {list.map((p) => (
+        <Row key={p.accountId} href={`/code/${encodeURIComponent(p.accountId)}`} mark={<span class="code-mono">{p.accountId.slice(0, 2).toUpperCase()}</span>} title={p.name} meta={[p.accountId]} />
+      ))}
+    </List>
   );
 }

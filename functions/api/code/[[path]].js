@@ -38,6 +38,7 @@ import { IGNORE_TEMPLATES, LICENSES, licenseFile, startingFiles } from "../../li
 import { MAX_BIO, cleanPrefs, inboxAllows, logActivity, readPrefs, savePrefs } from "../../lib/code-prefs.js";
 import { deleteAppSessionById, listAppSessions } from "../../lib/app-sessions.js";
 import { MAX_KEYS, fingerprintTaken, parsePublicKey } from "../../lib/ssh-keys.js";
+import { readGpgKey, verifyCommit } from "../../lib/code-signatures.js";
 
 const REPO = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const JOB = /^[a-f0-9]{32}$/;
@@ -137,6 +138,8 @@ export async function onRequest({ request, env, params }) {
     if (!owner) return nope();
     const acc = await accessFor(env, me, owner, repo);
     if (rank(acc.level) < rank("read")) return nope();
+    if (what === "fork" || what === "forks" || what === "contribute") return forkRoute(env, me, owner, repo, acc, method, what, more, body);
+    if (what === "star" || what === "stargazers" || what === "watchers") return socialRoute(env, me, owner, repo, acc, method, what, more, body);
     if (what === "projects" || what === "security" || what === "insights") return workspaceRoute(env, me, owner, repo, acc, method, what, more, url, body);
     if (what === "actions") return actionsRoute(env, me, owner, repo, acc, method, more, url, body);
     if (what === "agents") return agentsRoute(env, me, owner, repo, acc, method, more, body);
@@ -161,8 +164,19 @@ export async function onRequest({ request, env, params }) {
       }
       return jsonResponse({ pushes: r.body.pushes.map(({ actor, ...p }) => ({ ...p, by: names.get(actor) ?? null })) });
     }
+    // A commit's page says whether it is verified (signed with a key of the committer's account); the signed text is not sent on.
+    if (what === "show" && method === "GET" && r.status === 200 && r.body) {
+      const verification = await verifyCommit(env, r.body);
+      const { signature, ...rest } = r.body;
+      return jsonResponse({ ...rest, signed: signature ? signature.kind : null, verification });
+    }
     // The repo's own page also learns what this person may do in it, so it offers only what will work.
-    if (!what && method === "GET" && r.status === 200 && r.body) return jsonResponse({ ...r.body, owner: owner.name, ownerKind: owner.kind, level: acc.level });
+    if (!what && method === "GET" && r.status === 200 && r.body) {
+      const stars = (await env.DB.prepare("SELECT COUNT(*) AS n FROM code_stars WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(owner.key, repo).first()).n;
+      const starred = Boolean(await env.DB.prepare("SELECT 1 FROM code_stars WHERE user_id = ? AND owner_key = ? AND repo = ? COLLATE NOCASE").bind(me.id, owner.key, repo).first());
+      const forkedFrom = r.body.forkedFrom ? await forkSource(env, me, r.body.forkedFrom) : null;
+      return jsonResponse({ ...r.body, owner: owner.name, ownerKind: owner.kind, level: acc.level, stars, starred, forkedFrom });
+    }
     return fromHub(r);
   }
 
@@ -193,7 +207,7 @@ export async function onRequest({ request, env, params }) {
   if (head === "inbox") return inboxRoute(env, me, method, rest, url, body);
   if (head === "orgs") return orgs(env, me, method, rest, body);
   if (head === "invites") return invites(env, me, method, rest);
-  if (["prefs", "activity", "connections", "sessions", "leave-orgs", "ssh-keys"].includes(head)) return settingsRoute(env, me, method, head, rest, url, body);
+  if (["prefs", "activity", "connections", "sessions", "leave-orgs", "ssh-keys", "stars", "gpg-keys"].includes(head)) return settingsRoute(env, me, method, head, rest, url, body);
   return nope();
 }
 
@@ -242,7 +256,10 @@ async function moveRepo(env, me, from, repo, id, body) {
   // Agents follow a rename; a move to another owner starts with none (they are added again there).
   if (to.key === from.key) await env.DB.prepare("UPDATE code_agent_access SET repo = ? WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(toName, from.key, repo).run();
   else await env.DB.prepare("DELETE FROM code_agent_access WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(from.key, repo).run();
-  // Deploy keys go with the repo (renamed or moved to another owner).
+  // Stars and deploy keys go with the repo (renamed or moved to another owner).
+  await env.DB.prepare("UPDATE code_forks SET source_key = ?, source_repo = ? WHERE source_key = ? AND source_repo = ? COLLATE NOCASE").bind(to.key, toName, from.key, repo).run();
+  await env.DB.prepare("UPDATE OR IGNORE code_forks SET fork_key = ?, fork_repo = ? WHERE fork_key = ? AND fork_repo = ? COLLATE NOCASE").bind(to.key, toName, from.key, repo).run();
+  await env.DB.prepare("UPDATE OR IGNORE code_stars SET owner_key = ?, repo = ? WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(to.key, toName, from.key, repo).run();
   await env.DB.prepare("UPDATE code_deploy_keys SET owner_key = ?, repo = ? WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(to.key, toName, from.key, repo).run();
   if (from.kind === "org") {
     await env.DB.prepare("DELETE FROM code_repo_access WHERE org_id = ? AND repo = ? COLLATE NOCASE").bind(from.orgId, repo).run();
@@ -320,6 +337,107 @@ async function issuesRoute(env, me, owner, repo, acc, method, what, more, url, b
   }
   const sub = [what, ...more.map((m) => encodeURIComponent(m))].join("/");
   return fromHub(await hubCall(env, id, `/repos/${encodeURIComponent(repo)}/${sub}${url.search}`, { method, body: method === "POST" ? body : undefined }));
+}
+
+// ── Forks ──
+
+/** An owner key (u<id> / o<id>) as an owner. */
+async function ownerOfKey(env, key) {
+  if (/^u\d+$/.test(key)) {
+    const u = await env.DB.prepare("SELECT id, account_id FROM users WHERE id = ?").bind(Number(key.slice(1))).first();
+    return u?.account_id ? { kind: "user", userId: u.id, key, name: u.account_id } : null;
+  }
+  if (/^o\d+$/.test(key)) {
+    const g = await env.DB.prepare("SELECT * FROM code_orgs WHERE id = ?").bind(Number(key.slice(1))).first();
+    return g ? { kind: "org", orgId: g.id, key, name: g.name, org: g } : null;
+  }
+  return null;
+}
+
+/** Where a fork came from, as names, and whether this person can open it. */
+async function forkSource(env, me, from) {
+  const o = await ownerOfKey(env, String(from.account || ""));
+  if (!o) return { owner: null, name: from.name, readable: false };
+  return { owner: o.name, name: from.name, readable: rank((await accessFor(env, me, o, from.name)).level) >= rank("read") };
+}
+
+/** Forking (read the source, create in the target owner, and an organization's repo leaves it only if it allows), the list, contributing. */
+async function forkRoute(env, me, owner, repo, acc, method, what, more, body) {
+  if (more.length) return nope();
+  if (what === "forks" && method === "GET") {
+    const { results } = await env.DB.prepare("SELECT fork_key, fork_repo, created_at FROM code_forks WHERE source_key = ? AND source_repo = ? COLLATE NOCASE ORDER BY created_at DESC").bind(owner.key, repo).all();
+    const forks = [];
+    for (const f of results || []) {
+      const o = await ownerOfKey(env, f.fork_key);
+      if (o && rank((await accessFor(env, me, o, f.fork_repo)).level) >= rank("read")) forks.push({ owner: o.name, name: f.fork_repo, at: f.created_at });
+    }
+    return jsonResponse({ forks });
+  }
+  if (what === "fork" && method === "POST") {
+    const target = await resolveOwner(env, String(body.owner || me.account_id || ""));
+    if (!target) return nope();
+    const tAcc = await accessFor(env, me, target);
+    if (!(tAcc.level === "admin" || tAcc.mayCreate)) return forbidden("You may not create repos there.");
+    if (owner.kind === "org" && target.key !== owner.key && !owner.org.allow_forks) return forbidden(`${owner.name} does not allow forking its repos out of it.`);
+    const name = String(body.name || repo);
+    if (!REPO.test(name)) return errorResponse("A repo name is letters, digits, dot, dash and underscore, starting with a letter or digit.");
+    const r = await hubCall(env, hubIdentity(me, owner, { level: "read" }), `/repos/${encodeURIComponent(repo)}/fork`, { method: "POST", body: { toAccount: target.key, toName: name } });
+    if (r.status >= 300) return fromHub(r);
+    await env.DB.prepare("INSERT OR REPLACE INTO code_forks (source_key, source_repo, fork_key, fork_repo, created_by) VALUES (?, ?, ?, ?, ?)").bind(owner.key, repo, target.key, name, me.id).run();
+    if (target.kind === "org") await audit(env, target.orgId, me.id, "repo.fork", `${owner.name}/${repo} → ${name}`);
+    await logActivity(env, me.id, "repo.fork", `${owner.name}/${repo} → ${target.name}/${name}`);
+    return jsonResponse({ owner: target.name, name }, 201);
+  }
+  if (what === "contribute" && method === "POST") {
+    // From a fork: its branch goes to the repo it came from as a pull request (needs read there; the hub brings the branch in).
+    const info = await hubCall(env, hubIdentity(me, owner, acc), `/repos/${encodeURIComponent(repo)}`);
+    const from = info.body?.forkedFrom;
+    if (!from) return errorResponse("This repo is not a fork.", 400);
+    const upstream = await ownerOfKey(env, from.account);
+    if (!upstream) return nope();
+    const uAcc = await accessFor(env, me, upstream, from.name);
+    if (rank(uAcc.level) < rank("read")) return nope();
+    const r = await hubCall(env, hubIdentity(me, upstream, uAcc), `/repos/${encodeURIComponent(from.name)}/fork-pull`, {
+      method: "POST",
+      body: { fromAccount: owner.key, fromName: repo, branch: String(body.branch || ""), as: owner.name, title: String(body.title || "").slice(0, 256), body: String(body.body || "").slice(0, 65536) },
+    });
+    if (r.status >= 300 || !r.body) return fromHub(r);
+    return jsonResponse({ owner: upstream.name, repo: from.name, number: r.body.number });
+  }
+  return nope();
+}
+
+// ── Stars and watching ──
+
+/** Star or unstar (anyone who reads), who starred it, and watching (kept by the hub, as the person). */
+async function socialRoute(env, me, owner, repo, acc, method, what, more, body) {
+  if (more.length) return nope();
+  if (what === "star") {
+    if (method === "POST") await env.DB.prepare("INSERT OR IGNORE INTO code_stars (user_id, owner_key, repo) VALUES (?, ?, ?)").bind(me.id, owner.key, repo).run();
+    else if (method === "DELETE") await env.DB.prepare("DELETE FROM code_stars WHERE user_id = ? AND owner_key = ? AND repo = ? COLLATE NOCASE").bind(me.id, owner.key, repo).run();
+    else return nope();
+    const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM code_stars WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(owner.key, repo).first()).n;
+    return jsonResponse({ stars: n, starred: method === "POST" });
+  }
+  if (what === "stargazers") {
+    if (method !== "GET") return nope();
+    const { results } = await env.DB.prepare(
+      "SELECT u.account_id, u.display_name, s.at FROM code_stars s JOIN users u ON u.id = s.user_id WHERE s.owner_key = ? AND s.repo = ? COLLATE NOCASE ORDER BY s.at DESC LIMIT 500",
+    )
+      .bind(owner.key, repo)
+      .all();
+    return jsonResponse({ people: (results || []).map((p) => ({ accountId: p.account_id, name: p.display_name || p.account_id, at: p.at })) });
+  }
+  // Watching: the hub keeps who watches; names are added here.
+  if (method !== "GET" && method !== "POST") return nope();
+  const r = await hubCall(env, hubIdentity(me, owner, { level: "read" }), `/repos/${encodeURIComponent(repo)}/watchers`, { method, body: method === "POST" ? { level: body.level } : undefined });
+  if (r.status !== 200 || !r.body) return fromHub(r);
+  const people = [];
+  for (const w of r.body.watchers || []) {
+    const u = /^u\d+$/.test(w.id) ? await env.DB.prepare("SELECT account_id, display_name FROM users WHERE id = ?").bind(Number(w.id.slice(1))).first() : null;
+    if (u?.account_id) people.push({ accountId: u.account_id, name: u.display_name || u.account_id, at: w.at });
+  }
+  return jsonResponse({ watchers: people, mine: r.body.mine, count: r.body.count });
 }
 
 // ── Deploy keys: one repo's SSH keys (admins) ──
@@ -625,7 +743,7 @@ async function orgs(env, me, method, rest, body) {
       mayCreate: admin || Boolean(o.m.may_create),
       members: members.map((m) => ({ accountId: m.account_id, name: m.display_name || m.account_id, role: m.role, ...(admin ? { mayCreate: Boolean(m.may_create), runnerCapSeconds: m.runner_cap_seconds, joined: m.joined_at } : {}) })),
       ...(admin
-        ? { invites: pending, settings: { defaultAccess: org.default_access, runnerMonthSeconds: org.runner_month_seconds, agentsAllowed: Boolean(org.agents_allowed), agentTier: org.agent_tier } }
+        ? { invites: pending, settings: { defaultAccess: org.default_access, runnerMonthSeconds: org.runner_month_seconds, agentsAllowed: Boolean(org.agents_allowed), agentTier: org.agent_tier, allowForks: Boolean(org.allow_forks) } }
         : {}),
     });
   }
@@ -655,8 +773,9 @@ async function orgs(env, me, method, rest, body) {
     const agentsAllowed = body.agentsAllowed === undefined ? org.agents_allowed : body.agentsAllowed ? 1 : 0;
     const agentTier = body.agentTier === undefined ? org.agent_tier : body.agentTier;
     if (!["read", "write", "admin"].includes(agentTier)) return errorResponse("Agent access is read, write or admin.");
-    await env.DB.prepare("UPDATE code_orgs SET description = ?, default_access = ?, runner_month_seconds = ?, agents_allowed = ?, agent_tier = ? WHERE id = ?")
-      .bind(description, defaultAccess, runner, agentsAllowed, agentTier, orgId)
+    const allowForks = body.allowForks === undefined ? org.allow_forks : body.allowForks ? 1 : 0;
+    await env.DB.prepare("UPDATE code_orgs SET description = ?, default_access = ?, runner_month_seconds = ?, agents_allowed = ?, agent_tier = ?, allow_forks = ? WHERE id = ?")
+      .bind(description, defaultAccess, runner, agentsAllowed, agentTier, allowForks, orgId)
       .run();
     await audit(env, orgId, me.id, "org.settings", "");
     return jsonResponse({ saved: true });
@@ -829,6 +948,41 @@ async function settingsRoute(env, me, method, head, rest, url, body) {
       return jsonResponse({ ended: rest[0] });
     }
     return nope();
+  }
+  if (head === "gpg-keys") {
+    const list = async () =>
+      jsonResponse({
+        keys: ((await env.DB.prepare("SELECT id, key_id, fingerprint, emails, created_at FROM code_gpg_keys WHERE user_id = ? ORDER BY id").bind(me.id).all()).results || []).map((k) => ({ ...k, emails: JSON.parse(k.emails || "[]") })),
+      });
+    if (method === "GET" && !rest.length) return list();
+    if (method === "POST" && !rest.length) {
+      const k = await readGpgKey(body.key);
+      if (k.error) return errorResponse(k.error, 400);
+      if (await env.DB.prepare("SELECT 1 FROM code_gpg_keys WHERE fingerprint = ?").bind(k.fingerprint).first()) return errorResponse("That key is already in use.", 409);
+      if ((await env.DB.prepare("SELECT COUNT(*) AS n FROM code_gpg_keys WHERE user_id = ?").bind(me.id).first()).n >= MAX_KEYS) return errorResponse(`At most ${MAX_KEYS} keys.`, 409);
+      await env.DB.prepare("INSERT INTO code_gpg_keys (user_id, key_id, fingerprint, armored, emails) VALUES (?, ?, ?, ?, ?)").bind(me.id, k.keyId, k.fingerprint, k.armored, JSON.stringify(k.emails)).run();
+      await logActivity(env, me.id, "gpg.add", k.keyId);
+      return list();
+    }
+    if (method === "DELETE" && rest.length === 1 && /^\d{1,12}$/.test(rest[0])) {
+      await env.DB.prepare("DELETE FROM code_gpg_keys WHERE id = ? AND user_id = ?").bind(Number(rest[0]), me.id).run();
+      await logActivity(env, me.id, "gpg.remove", rest[0]);
+      return list();
+    }
+    return nope();
+  }
+  if (head === "stars" && method === "GET" && !rest.length) {
+    // Your stars, newest first, keeping only repos you can still open.
+    const { results } = await env.DB.prepare("SELECT owner_key, repo, at FROM code_stars WHERE user_id = ? ORDER BY at DESC LIMIT 500").bind(me.id).all();
+    const repos = [];
+    for (const r of results || []) {
+      const owner = r.owner_key.startsWith("u")
+        ? await env.DB.prepare("SELECT id, account_id FROM users WHERE id = ?").bind(Number(r.owner_key.slice(1))).first().then((u) => (u?.account_id ? { kind: "user", userId: u.id, key: r.owner_key, name: u.account_id } : null))
+        : await env.DB.prepare("SELECT * FROM code_orgs WHERE id = ?").bind(Number(r.owner_key.slice(1))).first().then((g) => (g ? { kind: "org", orgId: g.id, key: r.owner_key, name: g.name, org: g } : null));
+      if (!owner || rank((await accessFor(env, me, owner, r.repo)).level) < rank("read")) continue;
+      repos.push({ owner: owner.name, name: r.repo, starred_at: r.at });
+    }
+    return jsonResponse({ repos });
   }
   if (head === "ssh-keys") {
     const list = async () =>

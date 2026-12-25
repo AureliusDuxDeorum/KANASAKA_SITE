@@ -116,6 +116,9 @@ function General({ org, info, reload }) {
         <input id="og-desc" class="code-input" value={description} onInput={(e) => setDescription(e.currentTarget.value)} maxLength={350} />
       </Field>
       <SaveRow busy={busy} />
+      <label class="code-check">
+        <input type="checkbox" checked={Boolean(info.settings?.allowForks)} onChange={(e) => post(org, "settings", { allowForks: e.currentTarget.checked }).then(() => reload(), (err) => toast(err.message, "error"))} /> Repos may be forked out of {org}
+      </label>
     </form>
   );
 }

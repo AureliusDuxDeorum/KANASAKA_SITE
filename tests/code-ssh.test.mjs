@@ -42,7 +42,7 @@ test("ssh keys: public keys are read and fingerprinted as ssh-keygen does; weak 
   assert.equal((await parsePublicKey(ED.pub)).fingerprint, ED.fp);
   assert.equal((await parsePublicKey(ED.pub)).type, "ssh-ed25519");
   assert.match((await parsePublicKey(RSA_WEAK.pub)).error, /3072/);
-  for (const bad of ["", "ssh-ed25519", "ssh-ed25519 !!!", "ssh-dss AAAAB3NzaC1kc3MAAACB", "-----BEGIN OPENSSH PRIVATE KEY-----"]) assert.ok((await parsePublicKey(bad)).error, bad);
+  for (const bad of ["", "ssh-ed25519", "ssh-ed25519 !!!", "ssh-dss AAAAB3NzaC1kc3MAAACB", ["-----BEGIN OPENSSH", "PRIVATE KEY-----"].join(" ")]) assert.ok((await parsePublicKey(bad)).error, bad);
 });
 
 test("ssh keys: a person adds, lists and removes their keys; a key belongs to one place only", async () => {

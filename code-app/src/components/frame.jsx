@@ -9,8 +9,8 @@
  */
 import { useEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
-import { allRepos, enc, infoOf, rankedRepos, recentRepos } from "../lib.js";
-import { Icon, Menu, Sheet } from "./ui.jsx";
+import { allRepos, api, enc, infoOf, rankedRepos, recentRepos, rememberInfo, repoApi } from "../lib.js";
+import { Icon, Menu, Sheet, toast } from "./ui.jsx";
 
 export const SECTIONS = [
   ["overview", "Overview", "overview"],
@@ -206,6 +206,7 @@ function AccountMenu({ me, onClose }) {
   const items = [
     ...(me.accountId ? [{ href: `/code/${enc(me.accountId)}`, label: "Your Code profile", icon: "account" }] : []),
     { href: "/code/repos", label: "Your repositories", icon: "repo" },
+    { href: "/code/stars", label: "Your stars", icon: "bookmark" },
     { href: "/code/settings/organizations", label: "Your organizations", icon: "account" },
     { href: "/code/settings", label: "Code settings", icon: "settings" },
     { href: "/account/settings/", label: "Account Settings", icon: "external" },
@@ -292,6 +293,57 @@ export function GlobalPage({ title, actions, children }) {
 }
 
 /** A repo: owner / repo (with the switcher) and its tab bar, then the section's content. */
+const WATCH = [
+  ["participating", "Participating"],
+  ["all", "All activity"],
+  ["ignore", "Ignore"],
+];
+
+/** Star (with the count) and Watch, at the end of the repo's name line. */
+function RepoSocial({ owner, repo }) {
+  const info = infoOf(owner, repo);
+  const [star, setStar] = useState(info ? { stars: info.stars || 0, starred: Boolean(info.starred) } : null);
+  const [watch, setWatch] = useState(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => setStar(info ? { stars: info.stars || 0, starred: Boolean(info.starred) } : null), [owner, repo, info?.stars, info?.starred]);
+  if (!star) return null;
+  const toggleStar = () =>
+    api(repoApi(owner, repo, "star"), { method: star.starred ? "DELETE" : "POST", body: star.starred ? undefined : {} }).then(
+      (r) => (setStar(r), info && rememberInfo(owner, repo, { ...info, ...r })),
+      (e) => toast(e.message, "error"),
+    );
+  const openWatch = () => {
+    setOpen(!open);
+    if (!watch) api(repoApi(owner, repo, "watchers")).then((r) => setWatch(r.mine), () => setWatch("participating"));
+  };
+  const pick = (level) =>
+    api(repoApi(owner, repo, "watchers"), { method: "POST", body: { level } }).then(
+      (r) => (setWatch(r.mine), setOpen(false)),
+      (e) => toast(e.message, "error"),
+    );
+  return (
+    <span class="code-repohead-social">
+      <button type="button" class="code-chip" aria-pressed={star.starred ? "true" : "false"} aria-label={star.starred ? "Starred" : "Star"} onClick={toggleStar}>
+        <Icon name="bookmark" size={14} /> <span class="code-chip-label">{star.starred ? "Starred" : "Star"}</span> <span class="code-tabs-count">{star.stars}</span>
+      </button>
+      <a class="code-chip" href={`/code/${enc(owner)}/${enc(repo)}/code/fork`} aria-label="Fork">
+        <Icon name="source" size={14} /> <span class="code-chip-label">Fork</span>
+      </a>
+      <span class="code-menu-anchor">
+        <button type="button" class="code-chip" aria-haspopup="menu" aria-expanded={open ? "true" : "false"} aria-label="Watch" onClick={openWatch}>
+          <Icon name="watch" size={14} /> <span class="code-chip-label">{watch && watch !== "participating" ? WATCH.find((w) => w[0] === watch)[1] : "Watch"}</span>
+        </button>
+        {open ? (
+          <Menu
+            onClose={() => setOpen(false)}
+            items={WATCH.map(([id, label]) => ({ label: `${watch === id ? "● " : ""}${label}`, onClick: () => pick(id) }))}
+          />
+        ) : null}
+      </span>
+    </span>
+  );
+}
+
 export function RepoFrame({ owner, repo, section, counts = {}, side, children }) {
   const [switching, setSwitching] = useState(false);
   const [sections, setSections] = useState(false);
@@ -321,6 +373,20 @@ export function RepoFrame({ owner, repo, section, counts = {}, side, children })
             {switching ? <RepoSwitcher onClose={() => setSwitching(false)} /> : null}
           </span>
           <span class="badge">Private</span>
+          {infoOf(owner, repo)?.settings?.archived ? <span class="badge">Archived</span> : null}
+          {infoOf(owner, repo)?.forkedFrom?.owner ? (
+            <span class="code-mono code-repohead-fork">
+              forked from{" "}
+              {infoOf(owner, repo).forkedFrom.readable ? (
+                <a href={`/code/${enc(infoOf(owner, repo).forkedFrom.owner)}/${enc(infoOf(owner, repo).forkedFrom.name)}`}>
+                  {infoOf(owner, repo).forkedFrom.owner}/{infoOf(owner, repo).forkedFrom.name}
+                </a>
+              ) : (
+                `${infoOf(owner, repo).forkedFrom.owner}/${infoOf(owner, repo).forkedFrom.name}`
+              )}
+            </span>
+          ) : null}
+          <RepoSocial owner={owner} repo={repo} />
         </p>
         <nav class="code-tabs" aria-label={`${repo} sections`} ref={tabs}>
           {SECTIONS.filter(([id]) => shown(id)).map(([id, label, icon]) => (

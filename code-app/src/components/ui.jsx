@@ -260,12 +260,19 @@ export function Menu({ items, onClose }) {
     <>
       <div class="code-scrim code-scrim--clear" onClick={onClose} />
       <div class="code-menu" role="menu">
-        {items.map((it) => (
-          <a href={it.href} role="menuitem" key={it.href} onClick={onClose}>
-            {it.icon ? <Icon name={it.icon} size={18} /> : null}
-            {it.label}
-          </a>
-        ))}
+        {items.map((it) =>
+          it.onClick ? (
+            <button type="button" role="menuitem" key={it.label} onClick={it.onClick}>
+              {it.icon ? <Icon name={it.icon} size={18} /> : null}
+              {it.label}
+            </button>
+          ) : (
+            <a href={it.href} role="menuitem" key={it.href} onClick={onClose}>
+              {it.icon ? <Icon name={it.icon} size={18} /> : null}
+              {it.label}
+            </a>
+          ),
+        )}
       </div>
     </>
   );

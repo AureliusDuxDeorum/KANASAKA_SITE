@@ -18,6 +18,7 @@ export const SETTINGS_SECTIONS = [
   ["rules", "Inbox rules", "filter"],
   ["tokens", "Git tokens", "key"],
   ["ssh-keys", "SSH keys", "ssh"],
+  ["gpg-keys", "GPG keys", "keyCert"],
   ["connections", "Agents & connections", "plugins"],
   ["agent-log", "Agent activity", "timeline"],
   ["organizations", "Organizations", "repo"],
@@ -128,6 +129,7 @@ const REASONS = [
   ["state", "Opened, closed, merged"],
   ["run", "Runs"],
   ["agent", "Agents"],
+  ["watching", "Watched repos"],
 ];
 
 function Notifications() {
@@ -314,6 +316,54 @@ export function KeyList({ api: path, label, withWrite = false }) {
   );
 }
 
+/** GPG keys to verify signed commits: paste the public key (gpg --armor --export). */
+function GpgKeys() {
+  const list = useData(() => api("/api/code/gpg-keys"), "gpg-keys");
+  const [key, setKey] = useState("");
+  const add = (e) => {
+    e.preventDefault();
+    api("/api/code/gpg-keys", { method: "POST", body: { key } }).then(() => (setKey(""), list.reload(), toast("Added.")), fail);
+  };
+  const remove = (id) => api(`/api/code/gpg-keys/${id}`, { method: "DELETE" }).then(() => list.reload(), fail);
+  return (
+    <>
+      <form class="code-form" onSubmit={add} aria-label="Add a GPG key">
+        <Field label="Public key" id="gk-key">
+          <textarea id="gk-key" class="code-input code-textarea code-mono" rows={6} value={key} onInput={(e) => setKey(e.currentTarget.value)} placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----" spellcheck={false} />
+        </Field>
+        <div class="code-form-actions">
+          <Button type="submit" disabled={!key.trim()}>
+            Add key
+          </Button>
+        </div>
+      </form>
+      {list.error ? (
+        <ErrorState error={list.error} onRetry={list.reload} what="GPG keys" />
+      ) : !list.data ? (
+        <Loading rows={2} />
+      ) : !list.data.keys.length ? (
+        <Empty title="No GPG keys" />
+      ) : (
+        <List label="GPG keys">
+          {list.data.keys.map((k) => (
+            <Row
+              key={k.id}
+              mark={<RepoMark name={k.key_id} />}
+              title={k.key_id}
+              meta={[k.fingerprint, ...k.emails]}
+              end={
+                <Button variant="secondary" onClick={() => remove(k.id)}>
+                  Remove
+                </Button>
+              }
+            />
+          ))}
+        </List>
+      )}
+    </>
+  );
+}
+
 const grantWords = (grants) =>
   Object.entries(grants)
     .map(([k, v]) => `${k.replace(/^repo:\*$/, "all repos").replace(/^repo:/, "").replace(/^db:\*$/, "all databases").replace(/^db:/, "database ")} ${v}`)
@@ -400,6 +450,9 @@ const ACTIONS = {
   "repo.deploy-key": "Changed a deploy key",
   "ssh.add": "Added an SSH key",
   "ssh.remove": "Removed an SSH key",
+  "gpg.add": "Added a GPG key",
+  "gpg.remove": "Removed a GPG key",
+  "repo.fork": "Forked a repo",
 };
 
 function Log({ agent }) {
@@ -605,6 +658,7 @@ const PAGES = {
   rules: Rules,
   tokens: Tokens,
   "ssh-keys": () => <KeyList api="/api/code/ssh-keys" label="SSH keys" />,
+  "gpg-keys": GpgKeys,
   connections: () => <Connections repos />,
   "agent-log": () => <Log agent />,
   organizations: Organizations,

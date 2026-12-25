@@ -28,7 +28,7 @@ export function useLocation() {
 /** Turns a /code/ path into a route: { name, params }. */
 export function match(pathname) {
   const p = pathname.replace(/\/+$/, "").slice(BASE.length).split("/").filter(Boolean).map(decodeURIComponent);
-  const GLOBAL = { "": "home", inbox: "inbox", issues: "issues", pulls: "pulls", repos: "repos", new: "new", search: "search", settings: "settings", design: "design", projects: "projects", organizations: "organizations" };
+  const GLOBAL = { "": "home", inbox: "inbox", issues: "issues", pulls: "pulls", repos: "repos", new: "new", search: "search", settings: "settings", design: "design", projects: "projects", organizations: "organizations", stars: "stars" };
   if (p.length === 0) return { name: "home", params: {} };
   if (p.length === 1 && GLOBAL[p[0]] && p[0] !== "") return { name: GLOBAL[p[0]], params: {} };
   // The global pages' views: /code/inbox/mentions, /code/issues/assigned, /code/pulls/merged, /code/search/issues.

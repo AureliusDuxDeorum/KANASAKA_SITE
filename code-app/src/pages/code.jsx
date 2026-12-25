@@ -17,6 +17,7 @@ import { Diff } from "../components/diff.jsx";
 import { Markdown } from "../markdown.jsx";
 import { Field, useData } from "./common.jsx";
 import { ReleaseForm, ReleaseView, Releases, Tags } from "./releases.jsx";
+import { Contribute, ForkPage } from "./forks.jsx";
 import { Activity, Blame, BranchViews, Clone, CodeNav, CommitFiles, CommitTabs, ComparePicker, Contributors, DeleteFile, FindPage, Graph, NewBranch, Raw, ReadmePage, Upload } from "./code-more.jsx";
 
 export const q = (o) => {
@@ -55,6 +56,8 @@ export function CodeSection({ owner, repo, info, rest }) {
   else if (view === "activity" && one) body = <Activity {...props} />;
   else if (view === "graph" && one) body = <Graph {...props} />;
   else if (view === "contributors" && one) body = <Contributors {...props} />;
+  else if (view === "fork" && one) body = <ForkPage {...props} />;
+  else if (view === "contribute" && one) body = <Contribute {...props} />;
   else if (view === "tags" && one) body = <Tags {...props} />;
   else if (view === "releases" && one) body = <Releases {...props} />;
   else if (view === "releases" && sha === "new" && rest.length === 2) body = <ReleaseForm {...props} />;
@@ -473,7 +476,18 @@ function CommitView({ owner, repo, sha, base }) {
     <>
       <CommitTabs base={base} sha={sha} current="changes" />
       <header class="code-commit-head">
-        <h2 class="code-commit-title">{subject}</h2>
+        <h2 class="code-commit-title">
+          {subject}{" "}
+          {c.data.verification?.verified ? (
+            <span class="badge" title={`Signed with ${c.data.verification.kind === "gpg" ? "a GPG" : "an SSH"} key of ${c.data.verification.signer}`}>
+              Verified
+            </span>
+          ) : c.data.signed ? (
+            <span class="badge" title={c.data.verification?.reason === "unknown_key" ? "Signed with a key no account here registered" : "The signature does not match"}>
+              Unverified
+            </span>
+          ) : null}
+        </h2>
         {body.join("\n").trim() ? <pre class="code-commit-body">{body.join("\n").trim()}</pre> : null}
         <p class="code-mono">
           {c.data.author} · {new Date(c.data.at).toISOString().slice(0, 16).replace("T", " ")} · {c.data.oid.slice(0, 12)}

@@ -1942,7 +1942,7 @@ html[data-motion="reduced"] .code-global > :not(.code-head) {
 }
 
 /* Everything that can be pressed answers: colour and border ease, and a press sinks in. */
-html:not([data-motion="off"]) :is(.button, .code-iconbtn, .code-linkbtn, .code-toggle button, .code-bottom a, .code-bottom button, .code-leftmenu a, .code-leftmenu-account, .code-tabs a, .code-submenu a, .code-subnav a, .code-drop, .code-graph-rows a, .code-inbox-filter, .code-menu a, .code-menu button, .code-sheet a, .code-repohead-switch, .code-diff-numbtn, .code-diff-head, .code-repohead-name a, .code-check-link, .code-card, .code-menu-open) {
+html:not([data-motion="off"]) :is(.button, .code-iconbtn, .code-linkbtn, .code-toggle button, .code-bottom a, .code-bottom button, .code-leftmenu a, .code-leftmenu-account, .code-tabs a, .code-submenu a, .code-subnav a, .code-drop, .code-graph-rows a, .code-chip, .code-inbox-filter, .code-menu a, .code-menu button, .code-sheet a, .code-repohead-switch, .code-diff-numbtn, .code-diff-head, .code-repohead-name a, .code-check-link, .code-card, .code-menu-open) {
   transition:
     transform var(--duration-fast) var(--ease),
     opacity var(--duration-fast) var(--ease),
@@ -1950,7 +1950,7 @@ html:not([data-motion="off"]) :is(.button, .code-iconbtn, .code-linkbtn, .code-t
     color var(--duration-fast) var(--ease),
     border-color var(--duration-fast) var(--ease);
 }
-html[data-motion="full"] :is(.button, .code-iconbtn, .code-toggle button, .code-bottom a, .code-bottom button, .code-leftmenu-account, .code-inbox-filter, .code-menu a, .code-sheet a, .code-repohead-switch, .code-diff-numbtn, .code-diff-head, .code-menu-open):not([disabled]):active {
+html[data-motion="full"] :is(.button, .code-iconbtn, .code-chip, .code-toggle button, .code-bottom a, .code-bottom button, .code-leftmenu-account, .code-inbox-filter, .code-menu a, .code-sheet a, .code-repohead-switch, .code-diff-numbtn, .code-diff-head, .code-menu-open):not([disabled]):active {
   transform: scale(0.96);
 }
 html[data-motion="full"] :is(.code-linkbtn, .code-subnav a, .code-submenu a, .code-tabs a, .code-repohead-name a, .code-check-link):active {
@@ -2350,4 +2350,43 @@ html[data-code-font="system"] :is(.code-black, .code-lines, .code-diff-table) {
 .code-row-meta > span {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* Star and Watch, at the end of the repo's name line. */
+.code-repohead-social {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+.code-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+.code-chip:hover,
+.code-chip[aria-pressed="true"] {
+  border-color: var(--color-text);
+}
+@media (max-width: 560px) {
+  .code-chip {
+    min-height: 44px;
+  }
+}
+.code-repohead-fork {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+@media (max-width: 560px) {
+  .code-chip-label {
+    display: none;
+  }
 }

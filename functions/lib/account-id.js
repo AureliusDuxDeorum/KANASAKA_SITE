@@ -31,6 +31,7 @@ const RESERVED_ACCOUNT_IDS = {
   // Code's global pages (kanasaka.com/code/projects, /code/organizations) share the address space with owners.
   projects: true,
   organizations: true,
+  stars: true,
   organizations: true,
   git: true,
 };

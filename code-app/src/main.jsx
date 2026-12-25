@@ -15,10 +15,10 @@ import { CodeSettings } from "./pages/settings.jsx";
 import { Design } from "./pages/design.jsx";
 import { InboxPage, useCounts } from "./pages/inbox.jsx";
 import { offerReposToConsole } from "./pages/search.jsx";
-import { AcrossPage, AllProjects, Organizations, SearchPage } from "./pages/global.jsx";
+import { AcrossPage, AllProjects, Organizations, SearchPage, Stars } from "./pages/global.jsx";
 import { loadPrefs } from "./prefs.js";
 
-const TITLES = { home: "Code", inbox: "Inbox", issues: "Issues", pulls: "Pull requests", repos: "Repos", new: "New repo", search: "Search", projects: "Projects", organizations: "Organizations", settings: "Code settings", design: "Design", "org-new": "New organization", "org-settings": "Organization settings" };
+const TITLES = { home: "Code", inbox: "Inbox", issues: "Issues", pulls: "Pull requests", repos: "Repos", new: "New repo", search: "Search", projects: "Projects", organizations: "Organizations", stars: "Your stars", settings: "Code settings", design: "Design", "org-new": "New organization", "org-settings": "Organization settings" };
 
 function App() {
   const loc = useLocation();
@@ -54,6 +54,7 @@ function App() {
   else if (route.name === "search") page = <SearchPage me={me} view={route.params.view || ""} key={`search:${route.params.view || ""}`} />;
   else if (route.name === "projects") page = <AllProjects me={me} />;
   else if (route.name === "organizations") page = <Organizations me={me} />;
+  else if (route.name === "stars") page = <Stars />;
   else page = <GlobalPage title="Not found"><NotFound /></GlobalPage>;
 
   return (

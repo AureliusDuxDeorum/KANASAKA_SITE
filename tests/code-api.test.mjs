@@ -539,3 +539,83 @@ test("code: tags, releases and milestones: read to look, write to change; webhoo
   const log = (await w.max("GET", "activity")).body.events.map((e) => e.action);
   assert.ok(log.includes("repo.secret") && log.includes("repo.release"), JSON.stringify(log));
 });
+
+test("code: stars: anyone who reads a repo stars it; the repo shows its count; your stars list only what you can still open", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "repos", { owner: "studio", name: "site" });
+  await w.max("POST", "orgs/studio/invites", { accountId: "lena" });
+  await w.lena("POST", "invites/studio/accept");
+  await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "read" });
+  assert.equal((await w.lena("POST", "r/studio/site/star", {})).status, 200);
+  assert.equal((await w.max("POST", "r/studio/site/star", {})).status, 200);
+  assert.equal((await w.louisa("POST", "r/studio/site/star", {})).status, 404);
+  const info = (await w.lena("GET", "r/studio/site")).body;
+  assert.deepEqual([info.stars, info.starred], [2, true]);
+  assert.deepEqual((await w.lena("GET", "r/studio/site/stargazers")).body.people.map((p) => p.accountId).sort(), ["lena", "max"]);
+  assert.deepEqual((await w.lena("GET", "stars")).body.repos.map((r) => `${r.owner}/${r.name}`), ["studio/site"]);
+  await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "none" });
+  assert.deepEqual((await w.lena("GET", "stars")).body.repos, [], "a repo you can no longer open leaves your list");
+  assert.equal((await w.max("DELETE", "r/studio/site/star")).status, 200);
+  assert.equal((await w.max("GET", "r/studio/site")).body.stars, 1);
+});
+
+test("code: watching goes to the hub as the person; the list shows names", async () => {
+  const w = await world();
+  await w.max("POST", "repos", { name: "lab" });
+  const real = w.hub.fetch.bind(w.hub);
+  w.hub.fetch = async (request) =>
+    new URL(request.url).pathname.endsWith("/watchers")
+      ? Response.json({ watchers: [{ id: `u${w.people.max.id}`, at: 1 }], mine: "all", count: 1, asked: request.headers.get("x-ksd-user"), body: request.method === "POST" ? await request.json() : null })
+      : real(request);
+  const r = await w.max("POST", "r/max/lab/watchers", { level: "all" });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.watchers.map((x) => x.accountId), ["max"]);
+  assert.equal((await w.lena("POST", "r/max/lab/watchers", { level: "all" })).status, 404);
+});
+
+test("code: forks: into an owner where you create repos; out of an organization only when it allows; listed; contributed back", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "repos", { owner: "studio", name: "site" });
+  await w.max("POST", "repos", { name: "lab" });
+  await w.max("POST", "orgs/studio/invites", { accountId: "lena" });
+  await w.lena("POST", "invites/studio/accept");
+  await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "read" });
+  assert.equal((await w.lena("POST", "r/max/lab/fork", { owner: "lena" })).status, 404, "no access to the source");
+  assert.equal((await w.lena("POST", "r/studio/site/fork", { owner: "lena" })).status, 403, "the organization does not allow forking out");
+  assert.equal((await w.lena("POST", "r/studio/site/fork", { owner: "max" })).status, 403, "only into owners where you create repos");
+  assert.equal((await w.max("POST", "orgs/studio/settings", { allowForks: true })).status, 200);
+  const f = await w.lena("POST", "r/studio/site/fork", { owner: "lena", name: "site-fork" });
+  assert.equal(f.status, 201, JSON.stringify(f.body));
+  const call = w.hub.calls.find((c) => c.path === "/repos/site/fork");
+  assert.deepEqual([call.body.toAccount, call.body.toName], [`u${w.people.lena.id}`, "site-fork"]);
+  assert.deepEqual((await w.max("GET", "r/studio/site/forks")).body.forks, [], "max cannot open lena's fork");
+  assert.deepEqual((await w.lena("GET", "r/studio/site/forks")).body.forks.map((x) => `${x.owner}/${x.name}`), ["lena/site-fork"]);
+  const real = w.hub.fetch.bind(w.hub);
+  w.hub.fetch = async (request) => (new URL(request.url).pathname === "/repos/site-fork" ? Response.json({ name: "site-fork", branches: [], forkedFrom: { account: `o1`, name: "site" } }) : real(request));
+  const org = await w.env.DB.prepare("SELECT id FROM code_orgs WHERE name = 'studio'").first();
+  w.hub.fetch = async (request) => (new URL(request.url).pathname === "/repos/site-fork" ? Response.json({ name: "site-fork", branches: [], forkedFrom: { account: `o${org.id}`, name: "site" } }) : real(request));
+  assert.deepEqual((await w.lena("GET", "r/lena/site-fork")).body.forkedFrom, { owner: "studio", name: "site", readable: true });
+  const pr = await w.lena("POST", "r/lena/site-fork/contribute", { branch: "idea", title: "An idea" });
+  assert.equal(pr.status, 200, JSON.stringify(pr.body));
+  const fp = w.hub.calls.find((c) => c.path === "/repos/site/fork-pull");
+  assert.deepEqual([fp.headers["x-ksd-account"], fp.body.fromAccount, fp.body.fromName, fp.body.branch, fp.body.as], [`o${org.id}`, `u${w.people.lena.id}`, "site-fork", "idea", "lena"]);
+});
+
+test("code: GPG keys are added and listed by fingerprint; a commit's page says whether it is verified", async () => {
+  const w = await world();
+  const openpgp = await import("../functions/vendor/openpgp/openpgp.min.mjs");
+  const k = await openpgp.generateKey({ type: "ecc", curve: "curve25519Legacy", userIDs: [{ name: "Max", email: "max@example.com" }], format: "armored" });
+  const add = await w.max("POST", "gpg-keys", { key: k.publicKey });
+  assert.equal(add.status, 200, JSON.stringify(add.body));
+  assert.deepEqual(add.body.keys[0].emails, ["max@example.com"]);
+  assert.equal((await w.lena("POST", "gpg-keys", { key: k.publicKey })).status, 409);
+  assert.equal((await w.max("POST", "gpg-keys", { key: k.privateKey })).status, 400);
+  await w.max("POST", "repos", { name: "lab" });
+  const real = w.hub.fetch.bind(w.hub);
+  w.hub.fetch = async (request) => (new URL(request.url).pathname === "/repos/lab/show" ? Response.json({ oid: "a".repeat(40), message: "x", email: "max@example.com", committerEmail: "max@example.com", signature: null, files: [] }) : real(request));
+  const shown = (await w.max("GET", "r/max/lab/show?sha=" + "a".repeat(40))).body;
+  assert.deepEqual(shown.verification, { verified: false, reason: "unsigned" });
+  assert.equal((await w.max("DELETE", `gpg-keys/${add.body.keys[0].id}`)).status, 200);
+});

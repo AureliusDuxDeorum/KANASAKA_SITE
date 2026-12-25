@@ -497,12 +497,25 @@ function Move({ me, owner, repo, refreshMe, transfer }) {
   );
 }
 
-function Danger({ owner, repo }) {
+function Danger({ owner, repo, info, reload }) {
   const [asking, setAsking] = useState(false);
+  const archived = Boolean(info.settings?.archived);
+  const archive = () =>
+    api(repoApi(owner, repo, "settings"), { method: "POST", body: { archived: !archived } }).then(
+      () => (toast(archived ? "Unarchived." : "Archived."), reload()),
+      (e) => toast(e.message, "error"),
+    );
   const [typed, setTyped] = useState("");
   const remove = () => api(repoApi(owner, repo), { method: "DELETE" }).then(() => (toast(`${repo} is in Deleted for 14 days.`), navigate(`/code/${enc(owner)}`)), (err) => toast(err.message, "error"));
   return (
     <>
+      <div class="callout code-danger">
+        <p class="code-state-title">{archived ? "Unarchive" : "Archive"}</p>
+        <p class="code-state-text">{archived ? "It takes changes again." : "Read only: no pushes, issues, runs or other changes until unarchived."}</p>
+        <Button variant="secondary" onClick={archive}>
+          {archived ? `Unarchive ${repo}` : `Archive ${repo}`}
+        </Button>
+      </div>
       <div class="callout code-danger">
         <p class="code-state-title">Delete</p>
         <p class="code-state-text">Kept in Deleted for 14 days, then erased.</p>

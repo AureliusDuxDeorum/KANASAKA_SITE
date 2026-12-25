@@ -3,7 +3,7 @@
 
 const REPO = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const OWNER = /^[a-z0-9][a-z0-9_-]{1,38}$/i;
-export const INBOX_REASONS = ["assigned", "mentioned", "author", "comment", "review", "state", "run", "agent"];
+export const INBOX_REASONS = ["assigned", "mentioned", "author", "comment", "review", "state", "run", "agent", "watching"];
 const CHOICES = {
   theme: ["site", "light", "dark"],
   motion: ["site", "full", "reduced", "off"],

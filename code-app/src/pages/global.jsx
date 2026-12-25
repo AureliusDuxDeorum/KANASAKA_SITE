@@ -216,3 +216,25 @@ export function Organizations({ me }) {
     </GlobalPage>
   );
 }
+
+/** /code/stars: the repos you starred and can still open, newest star first. */
+export function Stars() {
+  const data = useData(() => api("/api/code/stars"), "stars");
+  return (
+    <GlobalPage title="Your stars">
+      {data.error ? (
+        <ErrorState error={data.error} onRetry={data.reload} what="Your stars" />
+      ) : !data.data ? (
+        <Loading rows={4} />
+      ) : !data.data.repos.length ? (
+        <Empty title="No stars yet" />
+      ) : (
+        <List label="Your stars">
+          {data.data.repos.map((r) => (
+            <Row key={`${r.owner}/${r.name}`} href={repoPath(r.owner, r.name)} mark={<RepoMark name={r.name} />} title={`${r.owner}/${r.name}`} end={ago(Date.parse(r.starred_at.replace(" ", "T") + "Z"))} />
+          ))}
+        </List>
+      )}
+    </GlobalPage>
+  );
+}

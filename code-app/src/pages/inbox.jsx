@@ -20,7 +20,7 @@ const FILTERS = [
   ["actions", "Actions", { kind: "run" }],
   ["agents", "Agents", { reason: "agent" }],
 ];
-const REASON_WORDS = { assigned: "assigned", mentioned: "mentioned", author: "yours", comment: "comment", review: "review", state: "state", run: "run", agent: "agent" };
+const REASON_WORDS = { assigned: "assigned", mentioned: "mentioned", author: "yours", comment: "comment", review: "review", state: "state", run: "run", agent: "agent", watching: "watching" };
 
 /** Tells the Code bar to count again (after reading or clearing items). */
 export const countsChanged = () => window.dispatchEvent(new Event("code-counts"));
