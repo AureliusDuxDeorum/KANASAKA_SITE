@@ -8,6 +8,7 @@ import { resolveBearer } from "../lib/oauth-mcp.js";
 import { hubAvailable, hubGit, resolveAppGitPassword, resolveGitToken, validRepoName } from "../lib/ksd-hub.js";
 import { agentAccess } from "../lib/code-agents.js";
 import { accessFor, hubIdentity, rank, resolveOwner } from "../lib/code-owners.js";
+import { countVisit } from "../lib/code-traffic.js";
 import { gatewayOk, keyOwner } from "../lib/ssh-keys.js";
 import { logEvent, tooManyRecentEvents } from "../lib/throttle.js";
 import { clientIp } from "../lib/security.js";
@@ -29,6 +30,11 @@ function password(request) {
   } catch {
     return null;
   }
+}
+
+/** A fetch's first step (the ref list for git-upload-pack) counts once toward the repo's traffic (code-traffic.js). */
+async function countClone(env, id, repo, service, pushing, res) {
+  if (service === "info/refs" && !pushing && res.status === 200) await countVisit(env, id.account, repo, "clone", id.user);
 }
 
 export async function onRequest({ request, env, params }) {
@@ -73,6 +79,7 @@ export async function onRequest({ request, env, params }) {
       await env.DB.prepare("UPDATE code_deploy_keys SET last_used_at = datetime('now') WHERE id = ?").bind(d.id).run();
     }
     const res = await hubGit(env, id, request, `${repo}.git/${service}`);
+    await countClone(env, id, repo, service, pushing, res);
     const out = new Response(res.body, res);
     out.headers.set("Cache-Control", "no-store");
     out.headers.set("X-Content-Type-Options", "nosniff");
@@ -107,6 +114,7 @@ export async function onRequest({ request, env, params }) {
     return askForSignIn();
   }
   const res = await hubGit(env, id, request, `${repo}.git/${service}`);
+  await countClone(env, id, repo, service, pushing, res);
   const out = new Response(res.body, res);
   out.headers.set("Cache-Control", "no-store");
   out.headers.set("X-Content-Type-Options", "nosniff");

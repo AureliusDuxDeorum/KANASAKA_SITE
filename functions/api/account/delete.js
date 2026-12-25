@@ -73,6 +73,9 @@ export async function onRequestPost(context) {
   // KS_D repos are erased with the account, now, not after the trash's 14 days.
   if (hubAvailable(env)) await hubCall(env, ownerIdentity(user, "write"), "/account", { method: "DELETE" });
   await env.DB.prepare("DELETE FROM ksd_git_tokens WHERE user_id = ?").bind(user.id).run();
+  // Their part of repos' traffic: the counts stay, who it was goes; their own repos' traffic goes with the repos.
+  await env.DB.prepare("DELETE FROM code_traffic_people WHERE who = ? OR owner_key = ?").bind(`u${user.id}`, `u${user.id}`).run();
+  await env.DB.prepare("DELETE FROM code_traffic WHERE owner_key = ?").bind(`u${user.id}`).run();
   await env.DB.prepare("DELETE FROM email_tokens WHERE user_id = ?").bind(user.id).run();
   await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id).run();
   await deleteAllAppSessions(env, user.id);

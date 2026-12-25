@@ -34,6 +34,7 @@ import { CURRENT_TOS_VERSION } from "../../lib/terms.js";
 import { agentPrefix, hubAvailable, hubCall, hubRaw, ownerFrom, repoTierFor } from "../../lib/ksd-hub.js";
 import { AGENT_LEVELS, agentAccess, agentIdOf, agentsOf, saveAccess } from "../../lib/code-agents.js";
 import { requireSameOrigin } from "../../lib/security.js";
+import { countVisit, trafficFor } from "../../lib/code-traffic.js";
 import { LEVELS, accessFor, audit, hubIdentity, membership, orgNameFree, ownersFor, rank, redirectFor, resolveOwner } from "../../lib/code-owners.js";
 import { IGNORE_TEMPLATES, LICENSES, licenseFile, startingFiles } from "../../lib/code-templates.js";
 import { MAX_BIO, cleanPrefs, inboxAllows, logActivity, readPrefs, savePrefs } from "../../lib/code-prefs.js";
@@ -148,6 +149,11 @@ export async function onRequest({ request, env, params }) {
     if (what === "issues" || what === "labels" || what === "people" || what === "pulls") return issuesRoute(env, me, owner, repo, acc, method, what, more, url, body);
     if (what === "deploy-keys") return deployKeysRoute(env, me, owner, repo, acc, method, more, body);
     if (["tags", "releases", "milestones", "hooks", "secrets"].includes(what)) return extrasRoute(env, me, owner, repo, acc, method, what, more, url, body);
+    if (what === "traffic") {
+      if (more.length || method !== "GET") return nope();
+      if (rank(acc.level) < rank("write")) return forbidden(`Traffic needs write access to ${owner.name}/${repo}.`);
+      return jsonResponse(await trafficFor(env, owner.key, repo));
+    }
     if (what === "environments") {
       const [envName, part, secret, extra] = more;
       const ENV = /^[A-Za-z0-9._-]{1,50}$/;
@@ -189,6 +195,7 @@ export async function onRequest({ request, env, params }) {
       const stars = (await env.DB.prepare("SELECT COUNT(*) AS n FROM code_stars WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(owner.key, repo).first()).n;
       const starred = Boolean(await env.DB.prepare("SELECT 1 FROM code_stars WHERE user_id = ? AND owner_key = ? AND repo = ? COLLATE NOCASE").bind(me.id, owner.key, repo).first());
       const forkedFrom = r.body.forkedFrom ? await forkSource(env, me, r.body.forkedFrom) : null;
+      await countVisit(env, owner.key, r.body.name || repo, "view", `u${me.id}`);
       return jsonResponse({ ...r.body, owner: owner.name, ownerKind: owner.kind, level: acc.level, stars, starred, forkedFrom });
     }
     return fromHub(r);
@@ -271,11 +278,13 @@ async function moveRepo(env, me, from, repo, id, body) {
   // Agents follow a rename; a move to another owner starts with none (they are added again there).
   if (to.key === from.key) await env.DB.prepare("UPDATE code_agent_access SET repo = ? WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(toName, from.key, repo).run();
   else await env.DB.prepare("DELETE FROM code_agent_access WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(from.key, repo).run();
-  // Stars and deploy keys go with the repo (renamed or moved to another owner).
+  // Stars, deploy keys and traffic go with the repo (renamed or moved to another owner).
   await env.DB.prepare("UPDATE code_forks SET source_key = ?, source_repo = ? WHERE source_key = ? AND source_repo = ? COLLATE NOCASE").bind(to.key, toName, from.key, repo).run();
   await env.DB.prepare("UPDATE OR IGNORE code_forks SET fork_key = ?, fork_repo = ? WHERE fork_key = ? AND fork_repo = ? COLLATE NOCASE").bind(to.key, toName, from.key, repo).run();
   await env.DB.prepare("UPDATE OR IGNORE code_stars SET owner_key = ?, repo = ? WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(to.key, toName, from.key, repo).run();
   await env.DB.prepare("UPDATE code_deploy_keys SET owner_key = ?, repo = ? WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(to.key, toName, from.key, repo).run();
+  await env.DB.prepare("UPDATE OR IGNORE code_traffic SET owner_key = ?, repo = ? WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(to.key, toName, from.key, repo).run();
+  await env.DB.prepare("UPDATE OR IGNORE code_traffic_people SET owner_key = ?, repo = ? WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(to.key, toName, from.key, repo).run();
   if (from.kind === "org") {
     await env.DB.prepare("DELETE FROM code_repo_access WHERE org_id = ? AND repo = ? COLLATE NOCASE").bind(from.orgId, repo).run();
     // Teams keep a rename; a move out of the organization ends their access.

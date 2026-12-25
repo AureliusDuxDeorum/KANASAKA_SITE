@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { onRequest as code } from "../functions/api/code/[[path]].js";
+import { onRequest as gitDoor } from "../functions/git/[[path]].js";
+import { onRequestPost as gitTokens } from "../functions/api/account/git-tokens.js";
 import { onRequestPost as deleteAccount } from "../functions/api/account/delete.js";
 import { onRequestPatch as saveProfile } from "../functions/api/account/profile.js";
 import { hashPassword } from "../functions/lib/auth.js";
@@ -36,6 +38,7 @@ function fakeHub() {
         return J({ name: body.name, format: body.format, defaultBranch: body.defaultBranch }, 201);
       }
       if (p[0] === "jobs") return J({ jobs: [], usage: { seconds: 0, running: 0, limit: 36000 } });
+      if (p[0] === "git") return new Response("001e# service=git-upload-pack\n0000", { status: 200 });
       const r = o.repos.get(p[1]);
       if (!r) return J({ error: "There is no such repo." }, 404);
       if (p.length === 2 && request.method === "GET") return J({ name: r.name, format: r.format, branches: [] });
@@ -735,4 +738,34 @@ test("code: merge queue: maintainers add pull requests; anyone who reads sees th
   assert.equal((await w.lena("POST", "r/studio/site/pulls/1/queue", { method: "squash" })).status, 200);
   assert.equal((await w.louisa("DELETE", "r/studio/site/pulls/1/queue")).status, 200, "the hub decides: their own pull may leave");
   assert.ok(w.hub.calls.some((c) => c.path === "/repos/site/pulls/1/queue" && c.method === "POST"));
+});
+
+test("code: traffic: repo page views and git fetches per day, with distinct people; writers see it; kept 14 days", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "repos", { owner: "studio", name: "site" });
+  for (const p of ["lena", "louisa"]) {
+    await w.max("POST", "orgs/studio/invites", { accountId: p });
+    await w[p]("POST", "invites/studio/accept");
+  }
+  await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "write" });
+  await w.max("POST", "orgs/studio/access", { accountId: "louisa", repo: "site", level: "read" });
+  for (const who of ["max", "max", "lena", "louisa"]) assert.equal((await w[who]("GET", "r/studio/site")).status, 200);
+  // A clone (git fetch) with a git token.
+  const t = await gitTokens({ request: req("/api/account/git-tokens", { method: "POST", headers: { Cookie: w.people.lena.cookie }, body: { label: "Laptop", access: "read" } }), env: w.env });
+  const token = (await json(t)).token;
+  const auth = { Authorization: "Basic " + Buffer.from("x:" + token).toString("base64") };
+  const fetchRefs = () => gitDoor({ request: req("/git/studio/site.git/info/refs?service=git-upload-pack", { headers: auth, origin: null }), env: w.env, params: { path: ["studio", "site.git", "info", "refs"] } });
+  assert.equal((await fetchRefs()).status, 200);
+  assert.equal((await fetchRefs()).status, 200);
+  // An old day is left out and cleared.
+  await w.env.DB.prepare("INSERT INTO code_traffic (owner_key, repo, day, kind, count) VALUES ((SELECT 'o' || id FROM code_orgs WHERE name = 'studio'), 'site', '2020-01-01', 'view', 99)").run();
+  assert.equal((await w.louisa("GET", "r/studio/site/traffic")).status, 403);
+  const r = await w.lena("GET", "r/studio/site/traffic");
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.views.count, r.body.views.uniques], [4, 3]);
+  assert.deepEqual([r.body.clones.count, r.body.clones.uniques], [2, 1]);
+  assert.equal(r.body.views.days.length, 14);
+  assert.equal(r.body.views.days.at(-1).count, 4);
+  assert.equal((await w.env.DB.prepare("SELECT COUNT(*) AS n FROM code_traffic WHERE day = '2020-01-01'").first()).n, 0);
 });

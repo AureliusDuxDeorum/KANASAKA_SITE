@@ -1,8 +1,8 @@
 /**
  * Insights (plan Phase 3, redesign R6), each on its own page: Pulse (the last week or month), contributors, the community files, commits,
  * lines added and removed, languages over the default branch's last 52 weeks, the dependency graph (packages by lockfile), the network of
- * branches, runner time and what agents did. Each chart has its numbers in a table beside it.
- *   /code/<o>/<r>/insights[/contributors|/community|/commits|/frequency|/languages|/dependencies|/network|/runners|/agents]
+ * branches, runner time, what agents did, and (for writers) traffic: views and clones over 14 days. Each chart has its numbers beside it.
+ *   /code/<o>/<r>/insights[/contributors|/community|/commits|/frequency|/languages|/dependencies|/network|/runners|/agents|/traffic]
  */
 import { useMemo, useState } from "preact/hooks";
 import { api, ago, bytes, repoApi, repoPath } from "../lib.js";
@@ -15,8 +15,8 @@ import { Forks } from "./forks.jsx";
 const WEEK = 7 * 24 * 3600 * 1000;
 const day = (t) => new Date(t).toISOString().slice(0, 10);
 
-/** 52 weekly bars; `down` draws a second series below the line (removed lines). */
-function Bars({ label, up, down, since, unit }) {
+/** Bars, weekly unless `step` says otherwise; `down` draws a second series below the line (removed lines). */
+function Bars({ label, up, down, since, unit, step = WEEK }) {
   const max = Math.max(1, ...up, ...(down || []));
   const W = 520;
   const H = down ? 120 : 80;
@@ -29,7 +29,7 @@ function Bars({ label, up, down, since, unit }) {
           const h = (v / max) * (mid - 2);
           return v ? (
             <rect key={`u${i}`} x={i * bw + 1} y={mid - h} width={bw - 2} height={h} class="code-chart-bar">
-              <title>{`${day(since + i * WEEK)}: ${v}${unit ? ` ${unit}` : ""}`}</title>
+              <title>{`${day(since + i * step)}: ${v}${unit ? ` ${unit}` : ""}`}</title>
             </rect>
           ) : null;
         })}
@@ -37,14 +37,14 @@ function Bars({ label, up, down, since, unit }) {
           const h = (v / max) * (mid - 2);
           return v ? (
             <rect key={`d${i}`} x={i * bw + 1} y={mid} width={bw - 2} height={h} class="code-chart-bar code-chart-bar--down">
-              <title>{`${day(since + i * WEEK)}: −${v}`}</title>
+              <title>{`${day(since + i * step)}: −${v}`}</title>
             </rect>
           ) : null;
         })}
         <line x1="0" x2={W} y1={mid} y2={mid} class="code-chart-axis" />
       </svg>
       <figcaption class="code-mono">
-        {day(since)} — {day(since + 52 * WEEK)}
+        {day(since)} — {day(since + (up.length - (step === WEEK ? 0 : 1)) * step)}
       </figcaption>
     </figure>
   );
@@ -64,12 +64,15 @@ const PAGES = [
   ["forks", "Forks"],
   ["stargazers", "Stargazers"],
   ["watchers", "Watchers"],
+  ["traffic", "Traffic"],
 ];
+const WRITE = new Set(["write", "maintain", "admin"]);
 const NEEDS_STATS = new Set(["contributors", "commits", "frequency", "languages", "runners"]);
 
 export function InsightsSection({ owner, repo, info, rest = [] }) {
   const [part, more] = rest;
-  const page = PAGES.some(([p]) => p === (part || "")) && !more ? part || "" : null;
+  const shown = PAGES.filter(([p]) => p !== "traffic" || WRITE.has(info.level));
+  const page = shown.some(([p]) => p === (part || "")) && !more ? part || "" : null;
   const base = repoPath(owner, repo, "insights");
   let body;
   if (page === null) body = <NotFound />;
@@ -79,12 +82,13 @@ export function InsightsSection({ owner, repo, info, rest = [] }) {
   else if (page === "dependencies") body = <DependencyGraph owner={owner} repo={repo} />;
   else if (page === "forks") body = <Forks owner={owner} repo={repo} />;
   else if (page === "stargazers" || page === "watchers") body = <People owner={owner} repo={repo} what={page} key={page} />;
+  else if (page === "traffic") body = <Traffic owner={owner} repo={repo} />;
   else if (page === "network") body = <Graph owner={owner} repo={repo} base={repoPath(owner, repo, "code")} />;
   else body = <AgentInsights owner={owner} repo={repo} />;
   return (
     <RepoFrame owner={owner} repo={repo} section="insights">
       <nav class="code-subnav code-scroll" aria-label="Insights">
-        {PAGES.map(([p, label]) => (
+        {shown.map(([p, label]) => (
           <a key={p} href={`${base}${p ? `/${p}` : ""}`} aria-current={p === page ? "page" : undefined}>
             {label}
           </a>
@@ -92,6 +96,26 @@ export function InsightsSection({ owner, repo, info, rest = [] }) {
       </nav>
       {body}
     </RepoFrame>
+  );
+}
+
+/** Traffic: the repo's page opened, and git fetches, per day over 14 days, with how many different people. */
+function Traffic({ owner, repo }) {
+  const d = useData(() => api(repoApi(owner, repo, "traffic")), `${owner}/${repo}:traffic`);
+  if (d.error) return <ErrorState error={d.error} onRetry={d.reload} what="Traffic" />;
+  if (!d.data) return <Loading rows={4} label="Counting" />;
+  const part = (title, x, unit) => (
+    <section class="code-section" aria-label={title}>
+      <h2 class="code-section-title">{title}</h2>
+      <Facts items={[["Total", String(x.count)], ["People", String(x.uniques)]]} />
+      <Bars label={`${title} per day`} up={x.days.map((v) => v.count)} since={Date.parse(`${x.days[0].day}T00:00:00Z`)} step={DAY} unit={unit} />
+    </section>
+  );
+  return (
+    <>
+      {part("Views", d.data.views, "views")}
+      {part("Clones", d.data.clones, "clones")}
+    </>
   );
 }
 
