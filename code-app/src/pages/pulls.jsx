@@ -42,6 +42,7 @@ const PULL_VIEWS = [
   ["assigned", "Assigned to you"],
   ["drafts", "Drafts"],
   ["ready", "Ready to merge"],
+  ["queue", "Merge queue"],
 ];
 const pullFixed = (view, me) =>
   ({ "review-requests": { state: "open", draft: "0", decision: "none" }, created: { author: me.userKey }, assigned: { assignee: me.userKey }, drafts: { state: "open", draft: "1" }, ready: { ready: "1" } })[view] || {};
@@ -63,8 +64,23 @@ export function PullsSection({ owner, repo, info, rest, me }) {
           ))}
         </nav>
       ) : null}
-      {view !== null ? <PullList owner={owner} repo={repo} base={base} view={view} me={me} key={view} /> : part === "new" && !tab ? <NewPull owner={owner} repo={repo} info={info} base={base} /> : <NotFound />}
+      {view === "queue" ? <QueueList owner={owner} repo={repo} base={base} /> : view !== null ? <PullList owner={owner} repo={repo} base={base} view={view} me={me} key={view} /> : part === "new" && !tab ? <NewPull owner={owner} repo={repo} info={info} base={base} /> : <NotFound />}
     </RepoFrame>
+  );
+}
+
+/** The merge queue: each branch's line, in the order its pull requests will land. */
+function QueueList({ owner, repo, base }) {
+  const data = useData(() => api(repoApi(owner, repo, "merge-queue")), `${owner}/${repo}:merge-queue`);
+  if (data.error) return <ErrorState error={data.error} onRetry={data.reload} what="The merge queue" />;
+  if (!data.data) return <Loading rows={3} />;
+  if (!data.data.queue.length) return <Empty title="The merge queue is empty" />;
+  return (
+    <List label="Merge queue">
+      {data.data.queue.map((e) => (
+        <Row key={e.number} href={`${base}/${e.number}`} mark={<span class="code-mono">{e.position}</span>} title={e.title || `#${e.number}`} meta={[`#${e.number}`, `into ${e.base}`, e.method, `by ${e.by}`]} end={ago(e.added_at)} />
+      ))}
+    </List>
   );
 }
 
@@ -620,7 +636,18 @@ function MergeBox({ owner, repo, p, info, manage, own, call }) {
             </p>
           ) : null}
           {p.protection?.blocked ? <p class="code-state-text">{p.protection.blocked}</p> : null}
-          {mayMerge ? (
+          {p.queue ? (
+            <div class="code-filter">
+              <p class="code-mono">
+                Merge queue · {p.queue.position} of {p.pull.base}
+              </p>
+              {mayMerge || own ? (
+                <Button variant="secondary" onClick={() => call("/queue", undefined, "DELETE").then(() => toast("Taken out of the queue."), () => undefined)}>
+                  Remove from queue
+                </Button>
+              ) : null}
+            </div>
+          ) : mayMerge ? (
             <div class="code-filter">
               <Select class="code-select" value={method} onChange={(e) => pick(e.currentTarget.value)} aria-label="Merge method">
                 {METHODS.map(([m, label]) => (
@@ -631,6 +658,9 @@ function MergeBox({ owner, repo, p, info, manage, own, call }) {
               </Select>
               <Button disabled={(method === "rebase" && !st.linear) || Boolean(p.protection?.blocked)} onClick={() => (setTitle(""), setConfirm(true))}>
                 {method === "squash" ? "Squash and merge" : method === "rebase" ? "Rebase and merge" : "Merge"}
+              </Button>
+              <Button variant="secondary" disabled={method === "rebase" && !st.linear} onClick={() => call("/queue", { method }).then(() => toast("Added to the merge queue."), () => undefined)}>
+                Add to queue
               </Button>
             </div>
           ) : null}

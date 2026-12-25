@@ -165,7 +165,7 @@ export async function onRequest({ request, env, params }) {
     if (rank(acc.level) < rank(need)) return forbidden(need === "read" ? undefined : `This needs ${need} access to ${owner.name}/${repo}.`);
     const id = hubIdentity(me, owner, acc);
     if (what === "move" && method === "POST") return moveRepo(env, me, owner, repo, id, body);
-    const allowed = ["", "tree", "blob", "log", "blame", "graph", "activity", "commit", "merge", "branches", "exec", "settings", "restore", "paths", "show", "compare", "protection"];
+    const allowed = ["", "tree", "blob", "log", "blame", "graph", "activity", "commit", "merge", "branches", "exec", "settings", "restore", "paths", "show", "compare", "protection", "merge-queue"];
     if (!allowed.includes(what)) return nope();
     const r = await hubCall(env, id, `/repos/${encodeURIComponent(repo)}${what ? "/" + what : ""}${url.search}`, { method, body: method === "POST" ? body : undefined });
     if (r.status < 300 && ((!what && method === "DELETE") || what === "restore" || what === "settings")) await logActivity(env, me.id, what ? `repo.${what}` : "repo.delete", `${owner.name}/${repo}`);
@@ -333,9 +333,11 @@ async function issuesRoute(env, me, owner, repo, acc, method, what, more, url, b
     if (method !== "GET" && rank(acc.level) < rank("write")) return forbidden(`This needs write access to ${owner.name}/${repo}.`);
   } else {
     const [n, comments, cid, extra] = more;
-    const subs = what === "pulls" ? ["comments", "reviews", "lines", "merge"] : ["comments"];
+    const subs = what === "pulls" ? ["comments", "reviews", "lines", "merge", "queue"] : ["comments"];
     if (extra !== undefined || (n !== undefined && !/^\d{1,9}$/.test(n)) || (comments !== undefined && !subs.includes(comments)) || (cid !== undefined && !/^\d{1,12}$/.test(cid))) return nope();
-    if (method === "DELETE" && !cid) return nope();
+    if (method === "DELETE" && !cid && comments !== "queue") return nope();
+    if (comments === "queue" && cid !== undefined) return nope();
+    if (comments === "queue" && method === "POST" && rank(acc.level) < rank("maintain")) return forbidden(`Adding to the merge queue needs maintain access to ${owner.name}/${repo}.`);
     if (comments === "merge" && rank(acc.level) < rank("maintain")) return forbidden(`Merging needs maintain access to ${owner.name}/${repo}.`);
     // Assignees must be people (or their agents) who may be assigned here.
     if (method === "POST" && Array.isArray(body.assignees)) {

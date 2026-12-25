@@ -347,7 +347,7 @@ test("code: every repo route is a plain 404 for people without access (never 403
   const parts = ["", "tree", "blob?path=a", "log", "commits", "branches", "paths", "show?sha=" + "a".repeat(40), "compare?base=main&head=x", "settings", "move",
     "issues", "issues/1", "issues/1/comments", "labels", "people", "pulls", "pulls/1", "pulls/1/reviews", "pulls/1/lines", "pulls/1/merge",
     "agents", "actions", "actions/run", "actions/runs/" + "c".repeat(32), "actions/runs/" + "c".repeat(32) + "/log", "projects", "projects/1/cards",
-    "security", "security/1", "insights", "protection", "rulesets", "rulesets/1", "environments", "environments/production", "environments/production/secrets", "commit", "merge", "exec"];
+    "security", "security/1", "insights", "protection", "rulesets", "rulesets/1", "environments", "environments/production", "environments/production/secrets", "merge-queue", "pulls/1/queue", "commit", "merge", "exec"];
   const before = w.hub.calls.length;
   for (const [who, repo] of [["louisa", "studio/site"], ["lena", "studio/site"], ["lena", "max/own"], ["louisa", "max/own"]]) {
     for (const p of parts) {
@@ -718,4 +718,21 @@ test("code: environments: readers see them, admins change them; approving a wait
   assert.equal((await w.lena("POST", `r/studio/site/actions/runs/${run}/approve`, {})).status, 200);
   assert.equal((await w.lena("POST", `r/studio/site/actions/runs/${run}/reject`, {})).status, 200);
   assert.ok(w.hub.calls.some((c) => c.path === `/repos/site/actions/runs/${run}/approve`));
+});
+
+test("code: merge queue: maintainers add pull requests; anyone who reads sees the queue", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "repos", { owner: "studio", name: "site" });
+  for (const p of ["lena", "louisa"]) {
+    await w.max("POST", "orgs/studio/invites", { accountId: p });
+    await w[p]("POST", "invites/studio/accept");
+  }
+  await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "maintain" });
+  await w.max("POST", "orgs/studio/access", { accountId: "louisa", repo: "site", level: "write" });
+  assert.equal((await w.louisa("GET", "r/studio/site/merge-queue")).status, 200);
+  assert.equal((await w.louisa("POST", "r/studio/site/pulls/1/queue", {})).status, 403);
+  assert.equal((await w.lena("POST", "r/studio/site/pulls/1/queue", { method: "squash" })).status, 200);
+  assert.equal((await w.louisa("DELETE", "r/studio/site/pulls/1/queue")).status, 200, "the hub decides: their own pull may leave");
+  assert.ok(w.hub.calls.some((c) => c.path === "/repos/site/pulls/1/queue" && c.method === "POST"));
 });

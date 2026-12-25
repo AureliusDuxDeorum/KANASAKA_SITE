@@ -322,6 +322,10 @@ const EVENTS = {
   unpinned: () => "unpinned this",
   milestoned: (d) => `added this to ${d}`,
   demilestoned: (d) => `took this off ${d}`,
+  queued: (d) => `added this to the merge queue${d ? ` (${d})` : ""}`,
+  unqueued: (d) => (d ? `took this out of the merge queue: ${d}` : "took this out of the merge queue"),
+  answered: () => "marked an answer",
+  unanswered: () => "cleared the answer",
 };
 const REVIEW_WORDS = { approved: "approved these changes", changes: "requested changes", comment: "reviewed" };
 
