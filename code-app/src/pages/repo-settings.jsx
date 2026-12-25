@@ -1,9 +1,9 @@
 /**
  * A repo's Settings (plan docs/plans/2026-12-23-code-redesign.md, Phase R7), each on its own page beside a sub-menu: general, access,
- * features, pull requests (merge methods, deleting branches), branches and one branch rule, actions (on or off, which workflows, a monthly
+ * features, pull requests (merge methods, deleting branches), branches and one branch rule, rulesets and one ruleset, actions (on or off, which workflows, a monthly
  * limit), agents, secret scanning, the dependency audit, labels, issue templates, your notifications for the repo, integrations,
  * visibility, rename, transfer and the danger zone. Changing them needs admin.
- *   /code/<o>/<r>/settings[/<page>]     /code/<o>/<r>/settings/branches/<pattern>
+ *   /code/<o>/<r>/settings[/<page>]     /code/<o>/<r>/settings/branches/<pattern>     /code/<o>/<r>/settings/rules/<id|new>
  */
 import { useState } from "preact/hooks";
 import { api, enc, repoApi, repoPath } from "../lib.js";
@@ -20,6 +20,7 @@ const PAGES = [
   ["features", "Features", "list"],
   ["pull-requests", "Pull requests", "pull"],
   ["branches", "Branches", "source"],
+  ["rules", "Rules", "filter"],
   ["actions", "Actions", "play"],
   ["secrets", "Secrets", "key"],
   ["deploy-keys", "Deploy keys", "ssh"],
@@ -45,8 +46,9 @@ export function RepoSettings({ me, owner, repo, info, reload, refreshMe, rest = 
   const props = { me, owner, repo, info, reload, refreshMe, base, settings };
   let body;
   if (info.level !== "admin") body = <Empty title="Only admins change a repo's settings" />;
-  else if (!known || (sub && page !== "branches" && page !== "webhooks") || rest.length > 2) body = <NotFound />;
+  else if (!known || (sub && page !== "branches" && page !== "webhooks" && page !== "rules") || rest.length > 2) body = <NotFound />;
   else if (page === "branches" && sub) body = <BranchRule {...props} pattern={sub} />;
+  else if (page === "rules" && sub) body = sub === "new" || /^\d{1,9}$/.test(sub) ? <Ruleset {...props} id={sub === "new" ? null : Number(sub)} key={sub} /> : <NotFound />;
   else if (page === "webhooks" && sub) body = sub === "new" ? <NewWebhook {...props} /> : /^\d{1,9}$/.test(sub) ? <Webhook {...props} id={Number(sub)} /> : <NotFound />;
   else {
     const View = PAGE_VIEWS[page || ""] || General;
@@ -244,6 +246,106 @@ function BranchRule({ owner, repo, info, base, pattern }) {
         {!fresh ? (
           <Button variant="secondary" onClick={remove}>
             Delete rule
+          </Button>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+const rulesetWords = (r) =>
+  [
+    r.enforcement === "disabled" ? "disabled" : null,
+    r.target === "tag" ? "tags" : "branches",
+    r.patterns.join(", "),
+    ...(r.target === "branch" ? ruleWords(r.rules) : [r.rules.keep ? "not deleted" : null, r.rules.history ? "not moved" : null]),
+    r.rules.create ? "admins create" : null,
+  ].filter(Boolean);
+
+/** Rulesets: named rules over branch or tag patterns, each active or disabled; each opens on its own page. */
+function Rules({ owner, repo, base }) {
+  const list = useData(() => api(repoApi(owner, repo, "rulesets")), `${owner}/${repo}:rulesets`);
+  if (list.error) return <ErrorState error={list.error} onRetry={list.reload} what="Rulesets" />;
+  if (!list.data) return <Loading rows={2} />;
+  return (
+    <>
+      <p>
+        <Button href={`${base}/rules/new`}>New ruleset</Button>
+      </p>
+      {!list.data.rulesets.length ? (
+        <Empty title="No rulesets" />
+      ) : (
+        <List label="Rulesets">
+          {list.data.rulesets.map((r) => (
+            <Row key={r.id} href={`${base}/rules/${r.id}`} mark={<Icon name={r.target === "tag" ? "bookmark" : "source"} size={16} />} title={r.name} meta={rulesetWords(r)} />
+          ))}
+        </List>
+      )}
+    </>
+  );
+}
+
+/** One ruleset, or a new one. */
+function Ruleset({ owner, repo, base, id }) {
+  const one = useData(() => (id ? api(`${repoApi(owner, repo, "rulesets")}/${id}`) : Promise.resolve({ ruleset: null })), `${owner}/${repo}:ruleset:${id}`);
+  const [edit, setEdit] = useState(null);
+  if (one.error) return one.error.status === 404 ? <Empty title="There is no such ruleset" action={{ label: "Rules", href: `${base}/rules` }} /> : <ErrorState error={one.error} onRetry={one.reload} what="The ruleset" />;
+  if (!one.data) return <Loading rows={3} />;
+  const start = one.data.ruleset ? { ...one.data.ruleset, patterns: one.data.ruleset.patterns.join("\n") } : { name: "", target: "branch", patterns: "", enforcement: "active", rules: { pull: true, approvals: 0, checks: false, history: true, keep: true, create: false } };
+  const r = edit || start;
+  const set = (k, v) => setEdit({ ...r, [k]: v });
+  const rule = (k, v) => setEdit({ ...r, rules: { ...r.rules, [k]: v } });
+  const save = (e) => {
+    e.preventDefault();
+    const body = { ...r, patterns: r.patterns.split(/[\n,]/).map((p) => p.trim()).filter(Boolean), rules: { ...r.rules, approvals: Number(r.rules.approvals) || 0 } };
+    api(`${repoApi(owner, repo, "rulesets")}${id ? `/${id}` : ""}`, { method: "POST", body }).then(
+      () => (toast("Saved."), navigate(`${base}/rules`)),
+      (err) => toast(err.message, "error"),
+    );
+  };
+  const remove = () => api(`${repoApi(owner, repo, "rulesets")}/${id}`, { method: "DELETE" }).then(() => (toast("Deleted."), navigate(`${base}/rules`)), (err) => toast(err.message, "error"));
+  const check = (key, label) => (
+    <label class="code-check">
+      <input type="checkbox" checked={r.rules[key]} onChange={(e) => rule(key, e.currentTarget.checked)} /> {label}
+    </label>
+  );
+  const branch = r.target === "branch";
+  return (
+    <form class="code-form" onSubmit={save}>
+      <Field label="Name" id="rs-name">
+        <input id="rs-name" class="code-input" value={r.name} onInput={(e) => set("name", e.currentTarget.value)} maxLength={100} />
+      </Field>
+      <Field label="For" id="rs-target">
+        <Select id="rs-target" class="code-select" value={r.target} onChange={(e) => set("target", e.currentTarget.value)}>
+          <option value="branch">Branches</option>
+          <option value="tag">Tags</option>
+        </Select>
+      </Field>
+      <Field label="Names or patterns" id="rs-patterns">
+        <textarea id="rs-patterns" class="code-input code-textarea code-mono" rows={3} value={r.patterns} onInput={(e) => set("patterns", e.currentTarget.value)} placeholder={branch ? "release/*" : "v*"} />
+      </Field>
+      <fieldset class="code-checks">
+        {branch ? check("pull", "Pull requests only") : null}
+        {branch ? check("checks", "Checks must pass") : null}
+        {check("history", branch ? "No force pushes" : "Cannot be moved")}
+        {check("keep", "Cannot be deleted")}
+        {check("create", "Only admins create")}
+      </fieldset>
+      {branch ? (
+        <Field label="Approvals" id="rs-approvals">
+          <input id="rs-approvals" class="code-input" type="number" min="0" max="10" value={r.rules.approvals} onInput={(e) => rule("approvals", e.currentTarget.value)} />
+        </Field>
+      ) : null}
+      <label class="code-check">
+        <input type="checkbox" checked={r.enforcement === "active"} onChange={(e) => set("enforcement", e.currentTarget.checked ? "active" : "disabled")} /> Active
+      </label>
+      <div class="code-form-actions">
+        <Button type="submit" disabled={!r.name.trim() || !r.patterns.trim()}>
+          Save
+        </Button>
+        {id ? (
+          <Button variant="secondary" onClick={remove}>
+            Delete ruleset
           </Button>
         ) : null}
       </div>
@@ -755,6 +857,7 @@ const PAGE_VIEWS = {
   features: Features,
   "pull-requests": PullRequests,
   branches: Branches,
+  rules: Rules,
   actions: Actions,
   secrets: Secrets,
   "deploy-keys": ({ owner, repo }) => <KeyList api={repoApi(owner, repo, "deploy-keys")} label="Deploy keys" withWrite />,

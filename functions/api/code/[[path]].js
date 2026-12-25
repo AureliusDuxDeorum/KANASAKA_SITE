@@ -148,6 +148,11 @@ export async function onRequest({ request, env, params }) {
     if (what === "issues" || what === "labels" || what === "people" || what === "pulls") return issuesRoute(env, me, owner, repo, acc, method, what, more, url, body);
     if (what === "deploy-keys") return deployKeysRoute(env, me, owner, repo, acc, method, more, body);
     if (["tags", "releases", "milestones", "hooks", "secrets"].includes(what)) return extrasRoute(env, me, owner, repo, acc, method, what, more, url, body);
+    if (what === "rulesets") {
+      if (more.length > 1 || (more.length && !/^\d{1,9}$/.test(more[0]))) return nope();
+      if (method !== "GET" && acc.level !== "admin") return forbidden(`This needs admin access to ${owner.name}/${repo}.`);
+      return fromHub(await hubCall(env, hubIdentity(me, owner, acc), `/repos/${encodeURIComponent(repo)}/rulesets${more.length ? `/${more[0]}` : ""}`, { method, body: method === "POST" ? body : undefined }));
+    }
     if (more.length) return nope();
     const need = what === "" && method === "DELETE" ? "admin" : needed(method, what);
     if (rank(acc.level) < rank(need)) return forbidden(need === "read" ? undefined : `This needs ${need} access to ${owner.name}/${repo}.`);

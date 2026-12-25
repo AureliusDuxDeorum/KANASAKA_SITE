@@ -347,7 +347,7 @@ test("code: every repo route is a plain 404 for people without access (never 403
   const parts = ["", "tree", "blob?path=a", "log", "commits", "branches", "paths", "show?sha=" + "a".repeat(40), "compare?base=main&head=x", "settings", "move",
     "issues", "issues/1", "issues/1/comments", "labels", "people", "pulls", "pulls/1", "pulls/1/reviews", "pulls/1/lines", "pulls/1/merge",
     "agents", "actions", "actions/run", "actions/runs/" + "c".repeat(32), "actions/runs/" + "c".repeat(32) + "/log", "projects", "projects/1/cards",
-    "security", "security/1", "insights", "protection", "commit", "merge", "exec"];
+    "security", "security/1", "insights", "protection", "rulesets", "rulesets/1", "commit", "merge", "exec"];
   const before = w.hub.calls.length;
   for (const [who, repo] of [["louisa", "studio/site"], ["lena", "studio/site"], ["lena", "max/own"], ["louisa", "max/own"]]) {
     for (const p of parts) {
@@ -677,4 +677,20 @@ test("code: teams: admins make them; a team's grant raises its members' access; 
   await w.lena("DELETE", `orgs/studio/members/lena`);
   assert.deepEqual((await w.max("GET", "orgs/studio/teams")).body.teams[0].members, [], "leaving the organization leaves its teams");
   assert.equal((await w.max("DELETE", `orgs/studio/teams/${id}`)).status, 200);
+});
+
+test("code: rulesets: everyone who reads sees them; only admins change them", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "repos", { owner: "studio", name: "site" });
+  await w.max("POST", "orgs/studio/invites", { accountId: "lena" });
+  await w.lena("POST", "invites/studio/accept");
+  await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "maintain" });
+  assert.equal((await w.lena("GET", "r/studio/site/rulesets")).status, 200);
+  assert.equal((await w.lena("GET", "r/studio/site/rulesets/1")).status, 200);
+  assert.equal((await w.lena("POST", "r/studio/site/rulesets", { name: "x" })).status, 403);
+  assert.equal((await w.lena("DELETE", "r/studio/site/rulesets/1")).status, 403);
+  assert.equal((await w.max("POST", "r/studio/site/rulesets", { name: "x", target: "tag", patterns: ["v*"] })).status, 200);
+  assert.equal((await w.lena("GET", "r/studio/site/rulesets/x")).status, 404);
+  assert.ok(w.hub.calls.some((c) => c.path === "/repos/site/rulesets" && c.method === "POST"));
 });
