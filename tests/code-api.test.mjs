@@ -350,7 +350,7 @@ test("code: every repo route is a plain 404 for people without access (never 403
   const parts = ["", "tree", "blob?path=a", "log", "commits", "branches", "paths", "show?sha=" + "a".repeat(40), "compare?base=main&head=x", "settings", "move",
     "issues", "issues/1", "issues/1/comments", "labels", "people", "pulls", "pulls/1", "pulls/1/reviews", "pulls/1/lines", "pulls/1/merge",
     "agents", "actions", "actions/run", "actions/runs/" + "c".repeat(32), "actions/runs/" + "c".repeat(32) + "/log", "projects", "projects/1/cards",
-    "security", "security/1", "insights", "protection", "rulesets", "rulesets/1", "environments", "environments/production", "environments/production/secrets", "merge-queue", "pulls/1/queue", "commit", "merge", "exec"];
+    "security", "security/1", "insights", "protection", "rulesets", "rulesets/1", "environments", "environments/production", "environments/production/secrets", "merge-queue", "pulls/1/queue", "search?q=x", "traffic", "commit", "merge", "exec"];
   const before = w.hub.calls.length;
   for (const [who, repo] of [["louisa", "studio/site"], ["lena", "studio/site"], ["lena", "max/own"], ["louisa", "max/own"]]) {
     for (const p of parts) {
@@ -768,4 +768,16 @@ test("code: traffic: repo page views and git fetches per day, with distinct peop
   assert.equal(r.body.views.days.length, 14);
   assert.equal(r.body.views.days.at(-1).count, 4);
   assert.equal((await w.env.DB.prepare("SELECT COUNT(*) AS n FROM code_traffic WHERE day = '2020-01-01'").first()).n, 0);
+});
+
+test("code: code search: anyone who reads searches a repo; the query goes to the hub as given", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "repos", { owner: "studio", name: "site" });
+  await w.max("POST", "orgs/studio/invites", { accountId: "louisa" });
+  await w.louisa("POST", "invites/studio/accept");
+  await w.max("POST", "orgs/studio/access", { accountId: "louisa", repo: "site", level: "read" });
+  assert.equal((await w.louisa("GET", "r/studio/site/search?q=" + encodeURIComponent("hello ext:js"))).status, 200);
+  assert.ok(w.hub.calls.some((c) => c.path === "/repos/site/search" && c.method === "GET"));
+  assert.equal((await w.louisa("POST", "r/studio/site/search", {})).status, 403);
 });

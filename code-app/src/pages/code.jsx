@@ -18,7 +18,7 @@ import { Markdown } from "../markdown.jsx";
 import { Field, useData } from "./common.jsx";
 import { ReleaseForm, ReleaseView, Releases, Tags } from "./releases.jsx";
 import { Contribute, ForkPage } from "./forks.jsx";
-import { Activity, Blame, BranchViews, Clone, CodeNav, CommitFiles, CommitTabs, ComparePicker, Contributors, DeleteFile, FindPage, Graph, NewBranch, Raw, ReadmePage, Upload } from "./code-more.jsx";
+import { Activity, Blame, BranchViews, Clone, CodeNav, CodeSearch, CommitFiles, CommitTabs, ComparePicker, Contributors, DeleteFile, FindPage, Graph, NewBranch, Raw, ReadmePage, Upload } from "./code-more.jsx";
 
 export const q = (o) => {
   const p = new URLSearchParams();
@@ -51,6 +51,7 @@ export function CodeSection({ owner, repo, info, rest }) {
   else if (view === "upload" && one) body = <Upload {...props} />;
   else if (view === "delete" && one && path) body = <DeleteFile {...props} />;
   else if (view === "find" && one) body = <FindPage {...props} />;
+  else if (view === "search" && one) body = <CodeSearch {...props} />;
   else if (view === "readme" && one) body = <ReadmePage {...props} />;
   else if (view === "clone" && one) body = <Clone {...props} />;
   else if (view === "activity" && one) body = <Activity {...props} />;
@@ -107,8 +108,11 @@ export function Toolbar({ owner, repo, info, ref, path, base, file, children }) 
       </nav>
       <span class="code-actions">
         <button type="button" class="code-iconbtn" aria-label="Go to file" title="Go to file (t)" onClick={() => setFinding(true)}>
-          <Icon name="search" />
+          <Icon name="file" />
         </button>
+        <a class="code-iconbtn" href={`${base}/search`} aria-label="Search code" title="Search code">
+          <Icon name="search" />
+        </a>
         {children}
       </span>
       {finding ? <FindFile owner={owner} repo={repo} ref_={ref} base={base} onClose={() => setFinding(false)} /> : null}

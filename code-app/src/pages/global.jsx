@@ -3,7 +3,7 @@
  * you can open (created by you, assigned to you, mentioning you, closed or merged, review requests), search in issues and pull requests,
  * every project, and your organizations. Lists across repos read the first 30 repos, newest change first.
  *   /code/issues[/created|/assigned|/mentioned|/closed]     /code/pulls[/created|/assigned|/review-requests|/mentioned|/merged]
- *   /code/search[/issues|/pulls]?q=     /code/projects     /code/organizations
+ *   /code/search[/code|/issues|/pulls]?q=     /code/projects     /code/organizations
  */
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { ago, api, enc, repoApi, repoPath } from "../lib.js";
@@ -13,6 +13,7 @@ import { useData } from "./common.jsx";
 import { allRepos } from "./home.jsx";
 import { InboxPage } from "./inbox.jsx";
 import { Search } from "./search.jsx";
+import { SearchHits } from "./code-more.jsx";
 
 const REPO_LIMIT = 30;
 
@@ -33,6 +34,7 @@ export const PULL_VIEWS = [
 ];
 const SEARCH_VIEWS = [
   ["", "Repos"],
+  ["code", "Code"],
   ["issues", "Issues"],
   ["pulls", "Pull requests"],
 ];
@@ -128,7 +130,44 @@ function AcrossView({ me, kind, view, base, views }) {
 /** /code/search[/issues|/pulls]: repos (the existing page), or text in issues and pull requests across every repo. */
 export function SearchPage({ me, view = "" }) {
   if (!view) return <Search nav={<ViewNav base="/code/search" views={SEARCH_VIEWS} view="" label="Search" />} />;
+  if (view === "code") return <SearchCodeAcross me={me} />;
   return <SearchAcross me={me} kind={view === "pulls" ? "pull" : "issue"} key={view} view={view} />;
+}
+
+/** Code across every repo you can open (each repo's default branch), one query each, repos in order. */
+function SearchCodeAcross({ me }) {
+  const [text, setText] = useState(new URLSearchParams(location.search).get("q") || "");
+  const [q, setQ] = useState(text);
+  useEffect(() => {
+    const t = setTimeout(() => setQ(text.trim()), 300);
+    return () => clearTimeout(t);
+  }, [text]);
+  useEffect(() => {
+    history.replaceState(null, "", `/code/search/code${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+  }, [q]);
+  const data = useData(async () => {
+    if (!q) return [];
+    const repos = (await allRepos(me)).slice(0, REPO_LIMIT);
+    const lists = await Promise.all(repos.map((r) => api(`${repoApi(r.owner, r.name, "search")}?q=${encodeURIComponent(q)}`).then((d) => d.results.map((f) => ({ ...f, owner: r.owner, repo: r.name, key: `${r.owner}/${r.name}/${f.path}`, label: `${r.owner}/${r.name} · ${f.path}` })), () => [])));
+    return lists.flat();
+  }, `search:code:${q}`);
+  return (
+    <GlobalPage title="Search">
+      <ViewNav base="/code/search" views={SEARCH_VIEWS} view="code" label="Search" />
+      <FilterBar query={text} onQuery={setText} placeholder="Search code · path: ext:" />
+      {!q ? (
+        <Empty title="Type to search" />
+      ) : data.error ? (
+        <ErrorState error={data.error} onRetry={data.reload} what="Search" />
+      ) : !data.data ? (
+        <Loading rows={5} label="Searching" />
+      ) : !data.data.length ? (
+        <Empty title="Nothing matches" />
+      ) : (
+        <SearchHits hits={data.data} href={(f) => `${repoPath(f.owner, f.repo, "code")}/blob?path=${encodeURIComponent(f.path)}`} />
+      )}
+    </GlobalPage>
+  );
 }
 
 function SearchAcross({ me, kind, view }) {

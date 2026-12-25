@@ -171,7 +171,7 @@ export async function onRequest({ request, env, params }) {
     if (rank(acc.level) < rank(need)) return forbidden(need === "read" ? undefined : `This needs ${need} access to ${owner.name}/${repo}.`);
     const id = hubIdentity(me, owner, acc);
     if (what === "move" && method === "POST") return moveRepo(env, me, owner, repo, id, body);
-    const allowed = ["", "tree", "blob", "log", "blame", "graph", "activity", "commit", "merge", "branches", "exec", "settings", "restore", "paths", "show", "compare", "protection", "merge-queue"];
+    const allowed = ["", "tree", "blob", "log", "blame", "graph", "activity", "commit", "merge", "branches", "exec", "settings", "restore", "paths", "show", "compare", "protection", "merge-queue", "search"];
     if (!allowed.includes(what)) return nope();
     const r = await hubCall(env, id, `/repos/${encodeURIComponent(repo)}${what ? "/" + what : ""}${url.search}`, { method, body: method === "POST" ? body : undefined });
     if (r.status < 300 && ((!what && method === "DELETE") || what === "restore" || what === "settings")) await logActivity(env, me.id, what ? `repo.${what}` : "repo.delete", `${owner.name}/${repo}`);

@@ -5,7 +5,7 @@
  *   blame|raw|upload|delete ?ref=&path=     find ?ref=      clone      activity      graph      contributors ?ref=&path=      readme ?ref=
  *   branches[/yours|active|stale|all]        new-branch ?from=           commit/<sha>/files
  */
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, ago, bytes, repoApi, repoPath } from "../lib.js";
 import { navigate } from "../router.js";
 import { Black, Button, Empty, ErrorState, Facts, Icon, List, Loading, NotFound, Row, Select, Toggle, toast } from "../components/ui.jsx";
@@ -259,6 +259,63 @@ export function FindPage({ owner, repo, info, ref, base }) {
             <Row key={p} href={`${base}/blob${q({ ref, path: p })}`} mark={<Icon name="file" size={18} />} title={p} />
           ))}
         </List>
+      )}
+    </>
+  );
+}
+
+/** Matching lines of one file, each linked to its line. */
+export function SearchHits({ hits, href }) {
+  return (
+    <List label="Matches">
+      {hits.map((f) => (
+        <li key={f.key || f.path} class="code-search-hit">
+          <a class="code-search-path code-mono" href={href(f)}>
+            {f.label || f.path}
+          </a>
+          {f.lines.length ? (
+            <ol class="code-search-lines code-mono">
+              {f.lines.map((l) => (
+                <li key={l.n}>
+                  <a href={`${href(f)}#L${l.n}`}>
+                    <span class="code-search-n">{l.n}</span>
+                    <span>{l.text}</span>
+                  </a>
+                </li>
+              ))}
+              {f.more ? <li class="code-search-more">+{f.more}</li> : null}
+            </ol>
+          ) : null}
+        </li>
+      ))}
+    </List>
+  );
+}
+
+/** Search code: text in the default branch's files (path: and ext: narrow it). */
+export function CodeSearch({ owner, repo, info, base }) {
+  const [text, setText] = useState(new URLSearchParams(location.search).get("q") || "");
+  const [query, setQuery] = useState(text.trim());
+  useEffect(() => {
+    const t = setTimeout(() => setQuery(text.trim()), 300);
+    return () => clearTimeout(t);
+  }, [text]);
+  useEffect(() => {
+    history.replaceState(null, "", `${base}/search${q({ q: query })}`);
+  }, [query]);
+  const data = useData(() => (query ? api(`${repoApi(owner, repo, "search")}${q({ q: query })}`) : Promise.resolve(null)), `${owner}/${repo}:search:${query}`);
+  return (
+    <>
+      <Toolbar owner={owner} repo={repo} info={info} ref={info.head} path="" base={base} />
+      <input class="code-input code-input--full" value={text} onInput={(e) => setText(e.currentTarget.value)} placeholder="Search code · path: ext:" aria-label="Search code" autoFocus />
+      {!query ? null : data.error ? (
+        <ErrorState error={data.error} onRetry={data.reload} what="Search" />
+      ) : !data.data ? (
+        <Loading rows={4} label="Searching" />
+      ) : !data.data.results.length ? (
+        <Empty title="Nothing matches" />
+      ) : (
+        <SearchHits hits={data.data.results} href={(f) => `${base}/blob${q({ path: f.path })}`} />
       )}
     </>
   );
