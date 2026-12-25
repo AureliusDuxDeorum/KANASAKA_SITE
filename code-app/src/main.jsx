@@ -14,10 +14,11 @@ import { Repo } from "./pages/repo.jsx";
 import { CodeSettings } from "./pages/settings.jsx";
 import { Design } from "./pages/design.jsx";
 import { InboxPage, useCounts } from "./pages/inbox.jsx";
-import { Search, offerReposToConsole } from "./pages/search.jsx";
+import { offerReposToConsole } from "./pages/search.jsx";
+import { AcrossPage, AllProjects, Organizations, SearchPage } from "./pages/global.jsx";
 import { loadPrefs } from "./prefs.js";
 
-const TITLES = { home: "Code", inbox: "Inbox", issues: "Issues", pulls: "Pull requests", repos: "Repos", new: "New repo", search: "Search", settings: "Code settings", design: "Design", "org-new": "New organization", "org-settings": "Organization settings" };
+const TITLES = { home: "Code", inbox: "Inbox", issues: "Issues", pulls: "Pull requests", repos: "Repos", new: "New repo", search: "Search", projects: "Projects", organizations: "Organizations", settings: "Code settings", design: "Design", "org-new": "New organization", "org-settings": "Organization settings" };
 
 function App() {
   const loc = useLocation();
@@ -47,10 +48,12 @@ function App() {
   else if (route.name === "org-settings") page = <OrgSettings me={me} org={route.params.org} section={route.params.section} refreshMe={refreshMe} />;
   else if (route.name === "settings") page = <CodeSettings me={me} section={route.params.section} refreshMe={refreshMe} />;
   else if (route.name === "design") page = <Design />;
-  else if (route.name === "inbox") page = <InboxPage me={me} />;
-  else if (route.name === "issues") page = <InboxPage me={me} kind="issue" key="issues" />;
-  else if (route.name === "pulls") page = <InboxPage me={me} kind="pull" key="pulls" />;
-  else if (route.name === "search") page = <Search />;
+  else if (route.name === "inbox") page = <InboxPage me={me} view={route.params.view || ""} key={`inbox:${route.params.view || ""}`} />;
+  else if (route.name === "issues") page = <AcrossPage me={me} kind="issue" view={route.params.view || ""} key={`issues:${route.params.view || ""}`} />;
+  else if (route.name === "pulls") page = <AcrossPage me={me} kind="pull" view={route.params.view || ""} key={`pulls:${route.params.view || ""}`} />;
+  else if (route.name === "search") page = <SearchPage me={me} view={route.params.view || ""} key={`search:${route.params.view || ""}`} />;
+  else if (route.name === "projects") page = <AllProjects me={me} />;
+  else if (route.name === "organizations") page = <Organizations me={me} />;
   else page = <GlobalPage title="Not found"><NotFound /></GlobalPage>;
 
   return (

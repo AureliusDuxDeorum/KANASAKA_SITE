@@ -17,6 +17,7 @@ export const SETTINGS_SECTIONS = [
   ["notifications", "Notifications", "inbox"],
   ["rules", "Inbox rules", "filter"],
   ["tokens", "Git tokens", "key"],
+  ["ssh-keys", "SSH keys", "ssh"],
   ["connections", "Agents & connections", "plugins"],
   ["agent-log", "Agent activity", "timeline"],
   ["organizations", "Organizations", "repo"],
@@ -255,6 +256,64 @@ function Tokens() {
   );
 }
 
+/** SSH keys for git over SSH: paste a public key (the .pub file); listed by title and fingerprint. */
+export function KeyList({ api: path, label, withWrite = false }) {
+  const list = useData(() => api(path), `keys:${path}`);
+  const [title, setTitle] = useState("");
+  const [key, setKey] = useState("");
+  const [write, setWrite] = useState(false);
+  const add = (e) => {
+    e.preventDefault();
+    api(path, { method: "POST", body: { title, key, ...(withWrite ? { write } : {}) } }).then(() => (setTitle(""), setKey(""), setWrite(false), list.reload(), toast("Added.")), fail);
+  };
+  const remove = (id) => api(`${path}/${id}`, { method: "DELETE" }).then(() => list.reload(), fail);
+  return (
+    <>
+      <form class="code-form" onSubmit={add} aria-label={`Add ${label}`}>
+        <Field label="Title" id="sk-title">
+          <input id="sk-title" class="code-input" value={title} onInput={(e) => setTitle(e.currentTarget.value)} maxLength={100} placeholder="Laptop" />
+        </Field>
+        <Field label="Public key" id="sk-key">
+          <textarea id="sk-key" class="code-input code-textarea code-mono" rows={3} value={key} onInput={(e) => setKey(e.currentTarget.value)} placeholder="ssh-ed25519 AAAA…" spellcheck={false} />
+        </Field>
+        {withWrite ? (
+          <label class="code-check">
+            <input type="checkbox" checked={write} onChange={(e) => setWrite(e.currentTarget.checked)} /> May push
+          </label>
+        ) : null}
+        <div class="code-form-actions">
+          <Button type="submit" disabled={!key.trim()}>
+            Add key
+          </Button>
+        </div>
+      </form>
+      {list.error ? (
+        <ErrorState error={list.error} onRetry={list.reload} what="Keys" />
+      ) : !list.data ? (
+        <Loading rows={2} />
+      ) : !list.data.keys.length ? (
+        <Empty title="No keys" />
+      ) : (
+        <List label={label}>
+          {list.data.keys.map((k) => (
+            <Row
+              key={k.id}
+              mark={<RepoMark name={k.title} />}
+              title={k.title}
+              meta={[k.fingerprint, withWrite ? (k.write ? "may push" : "read only") : null, k.last_used_at ? `used ${k.last_used_at.slice(0, 10)}` : "never used"]}
+              end={
+                <Button variant="secondary" onClick={() => remove(k.id)}>
+                  Remove
+                </Button>
+              }
+            />
+          ))}
+        </List>
+      )}
+    </>
+  );
+}
+
 const grantWords = (grants) =>
   Object.entries(grants)
     .map(([k, v]) => `${k.replace(/^repo:\*$/, "all repos").replace(/^repo:/, "").replace(/^db:\*$/, "all databases").replace(/^db:/, "database ")} ${v}`)
@@ -334,6 +393,13 @@ const ACTIONS = {
   "agent.exec": "Ran a command",
   "agent.delete-branch": "Deleted a branch",
   "session.end": "Signed out an app",
+  "repo.secret": "Changed a repo's secrets",
+  "repo.webhook": "Changed a repo's webhooks",
+  "repo.release": "Changed a release",
+  "repo.tag": "Changed a tag",
+  "repo.deploy-key": "Changed a deploy key",
+  "ssh.add": "Added an SSH key",
+  "ssh.remove": "Removed an SSH key",
 };
 
 function Log({ agent }) {
@@ -538,6 +604,7 @@ const PAGES = {
   notifications: Notifications,
   rules: Rules,
   tokens: Tokens,
+  "ssh-keys": () => <KeyList api="/api/code/ssh-keys" label="SSH keys" />,
   connections: () => <Connections repos />,
   "agent-log": () => <Log agent />,
   organizations: Organizations,

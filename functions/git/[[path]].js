@@ -8,6 +8,7 @@ import { resolveBearer } from "../lib/oauth-mcp.js";
 import { hubAvailable, hubGit, resolveAppGitPassword, resolveGitToken, validRepoName } from "../lib/ksd-hub.js";
 import { agentAccess } from "../lib/code-agents.js";
 import { accessFor, hubIdentity, rank, resolveOwner } from "../lib/code-owners.js";
+import { gatewayOk, keyOwner } from "../lib/ssh-keys.js";
 import { logEvent, tooManyRecentEvents } from "../lib/throttle.js";
 import { clientIp } from "../lib/security.js";
 
@@ -45,6 +46,38 @@ export async function onRequest({ request, env, params }) {
   if (await tooManyRecentEvents(env, "ksd_git_bad_token", "ip", ip, { max: 20, windowMinutes: 10 })) return plain("Too many failed sign-ins. Wait a few minutes.", 429);
 
   let id = null;
+  // The SSH gateway (KS_D/ssh-gateway) comes with its own secret and the signed-in key's fingerprint as the password.
+  if (request.headers.has("x-ksd-gateway")) {
+    // Basic auth gives "ssh:SHA256:…"; what comes after the first colon is the key's fingerprint.
+    const k = gatewayOk(request, env) && /^SHA256:[A-Za-z0-9+/]{43}$/.test(raw) ? await keyOwner(env, raw) : null;
+    if (!k) {
+      await logEvent(env, "ksd_git_bad_token", { ip });
+      return askForSignIn();
+    }
+    const owner = ownerName ? await resolveOwner(env, ownerName) : null;
+    if (!owner) return plain("There is no such repo, or you may not use it.", 404);
+    if (k.kind === "user") {
+      const acc = await accessFor(env, k.user, owner, repo);
+      if (rank(acc.level) < rank("read")) return plain("There is no such repo, or you may not use it.", 404);
+      if (pushing && rank(acc.level) < rank("write")) return plain("You may only read this repo.", 403);
+      const full = await env.DB.prepare("SELECT id, email, account_id, display_name FROM users WHERE id = ?").bind(k.user.id).first();
+      id = hubIdentity(full, owner, { ...acc, level: rank(acc.level) >= rank("write") ? "write" : "read" });
+      await env.DB.prepare("UPDATE code_ssh_keys SET last_used_at = datetime('now') WHERE id = ?").bind(k.keyId).run();
+    } else {
+      // A deploy key: its one repo, reading unless its admin allowed pushing; commits it pushes keep their own authors.
+      const d = k.deploy;
+      if (d.owner_key !== owner.key || d.repo.toLowerCase() !== repo.toLowerCase()) return plain("There is no such repo, or you may not use it.", 404);
+      if (pushing && !d.write) return plain("This deploy key may only read.", 403);
+      const by = (d.created_by && (await env.DB.prepare("SELECT id, email, account_id, display_name FROM users WHERE id = ?").bind(d.created_by).first())) || { id: 0, email: "noreply@kanasaka.com", account_id: "", display_name: "" };
+      id = hubIdentity({ ...by, display_name: `${d.title} (deploy key)` }, owner, { level: d.write ? "write" : "read" });
+      await env.DB.prepare("UPDATE code_deploy_keys SET last_used_at = datetime('now') WHERE id = ?").bind(d.id).run();
+    }
+    const res = await hubGit(env, id, request, `${repo}.git/${service}`);
+    const out = new Response(res.body, res);
+    out.headers.set("Cache-Control", "no-store");
+    out.headers.set("X-Content-Type-Options", "nosniff");
+    return out;
+  }
   const person = await resolveGitToken(env, raw);
   const app = person ? null : await resolveAppGitPassword(env, raw);
   if (app || person) {

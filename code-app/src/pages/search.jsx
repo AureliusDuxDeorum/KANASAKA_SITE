@@ -4,7 +4,7 @@ import { allRepos, rankedRepos } from "../lib.js";
 import { GlobalPage } from "../components/frame.jsx";
 import { Empty, FilterBar, List, Loading, RepoMark, Row } from "../components/ui.jsx";
 
-export function Search() {
+export function Search({ nav = null }) {
   const [q, setQ] = useState(new URLSearchParams(location.search).get("q") || "");
   const [list, setList] = useState(null);
   useEffect(() => {
@@ -16,6 +16,7 @@ export function Search() {
   const shown = list ? rankedRepos(list, q) : [];
   return (
     <GlobalPage title="Search">
+      {nav}
       <FilterBar query={q} onQuery={setQ} placeholder="Find a repo" />
       {!list ? (
         <Loading rows={4} />

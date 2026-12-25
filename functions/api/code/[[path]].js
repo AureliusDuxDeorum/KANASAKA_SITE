@@ -12,6 +12,8 @@
 //   *      r/<owner>/<repo>[/<what>]            a repo: info, tree, blob, log, blame, graph, activity, paths, show, compare, commit, merge, branches, exec, settings,
 //                                                move, restore, delete
 //   *      r/<owner>/<repo>/issues[/<n>[/comments[/<id>]]]   issues and comments; r/<owner>/<repo>/labels[/<name>]; GET r/<owner>/<repo>/people
+//   *      r/<owner>/<repo>/tags | releases[/<id>] | milestones[/<id>]   read to look, write to change
+//   *      r/<owner>/<repo>/hooks[/<id>[/deliveries|/ping]] | secrets[/algorithm]   admins only
 //   GET    jobs/<owner>[/<id>[/log|/artifacts/<n>]]  POST jobs/<owner>/<id>/kill
 //   POST   orgs                                 create {name, description}
 //   GET    orgs/<org>                           an organization (members)
@@ -35,6 +37,7 @@ import { LEVELS, accessFor, audit, hubIdentity, membership, orgNameFree, ownersF
 import { IGNORE_TEMPLATES, LICENSES, licenseFile, startingFiles } from "../../lib/code-templates.js";
 import { MAX_BIO, cleanPrefs, inboxAllows, logActivity, readPrefs, savePrefs } from "../../lib/code-prefs.js";
 import { deleteAppSessionById, listAppSessions } from "../../lib/app-sessions.js";
+import { MAX_KEYS, fingerprintTaken, parsePublicKey } from "../../lib/ssh-keys.js";
 
 const REPO = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const JOB = /^[a-f0-9]{32}$/;
@@ -138,6 +141,8 @@ export async function onRequest({ request, env, params }) {
     if (what === "actions") return actionsRoute(env, me, owner, repo, acc, method, more, url, body);
     if (what === "agents") return agentsRoute(env, me, owner, repo, acc, method, more, body);
     if (what === "issues" || what === "labels" || what === "people" || what === "pulls") return issuesRoute(env, me, owner, repo, acc, method, what, more, url, body);
+    if (what === "deploy-keys") return deployKeysRoute(env, me, owner, repo, acc, method, more, body);
+    if (["tags", "releases", "milestones", "hooks", "secrets"].includes(what)) return extrasRoute(env, me, owner, repo, acc, method, what, more, url, body);
     if (more.length) return nope();
     const need = what === "" && method === "DELETE" ? "admin" : needed(method, what);
     if (rank(acc.level) < rank(need)) return forbidden(need === "read" ? undefined : `This needs ${need} access to ${owner.name}/${repo}.`);
@@ -188,7 +193,7 @@ export async function onRequest({ request, env, params }) {
   if (head === "inbox") return inboxRoute(env, me, method, rest, url, body);
   if (head === "orgs") return orgs(env, me, method, rest, body);
   if (head === "invites") return invites(env, me, method, rest);
-  if (["prefs", "activity", "connections", "sessions", "leave-orgs"].includes(head)) return settingsRoute(env, me, method, head, rest, url, body);
+  if (["prefs", "activity", "connections", "sessions", "leave-orgs", "ssh-keys"].includes(head)) return settingsRoute(env, me, method, head, rest, url, body);
   return nope();
 }
 
@@ -237,6 +242,8 @@ async function moveRepo(env, me, from, repo, id, body) {
   // Agents follow a rename; a move to another owner starts with none (they are added again there).
   if (to.key === from.key) await env.DB.prepare("UPDATE code_agent_access SET repo = ? WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(toName, from.key, repo).run();
   else await env.DB.prepare("DELETE FROM code_agent_access WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(from.key, repo).run();
+  // Deploy keys go with the repo (renamed or moved to another owner).
+  await env.DB.prepare("UPDATE code_deploy_keys SET owner_key = ?, repo = ? WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(to.key, toName, from.key, repo).run();
   if (from.kind === "org") {
     await env.DB.prepare("DELETE FROM code_repo_access WHERE org_id = ? AND repo = ? COLLATE NOCASE").bind(from.orgId, repo).run();
     await audit(env, from.orgId, me.id, "repo.move", `${repo} → ${to.name}/${toName}`);
@@ -313,6 +320,57 @@ async function issuesRoute(env, me, owner, repo, acc, method, what, more, url, b
   }
   const sub = [what, ...more.map((m) => encodeURIComponent(m))].join("/");
   return fromHub(await hubCall(env, id, `/repos/${encodeURIComponent(repo)}/${sub}${url.search}`, { method, body: method === "POST" ? body : undefined }));
+}
+
+// ── Deploy keys: one repo's SSH keys (admins) ──
+
+async function deployKeysRoute(env, me, owner, repo, acc, method, more, body) {
+  if (rank(acc.level) < rank("admin")) return nope();
+  const list = async () =>
+    jsonResponse({
+      keys: ((await env.DB.prepare("SELECT id, title, fingerprint, write, created_at, last_used_at FROM code_deploy_keys WHERE owner_key = ? AND repo = ? COLLATE NOCASE ORDER BY id").bind(owner.key, repo).all()).results || []).map((k) => ({ ...k, write: Boolean(k.write) })),
+    });
+  if (method === "GET" && !more.length) return list();
+  if (method === "POST" && !more.length) {
+    const k = await parsePublicKey(body.key);
+    if (k.error) return errorResponse(k.error, 400);
+    if (await fingerprintTaken(env, k.fingerprint)) return errorResponse("That key is already in use.", 409);
+    const title = String(body.title || k.comment || "Deploy key").trim().slice(0, 100);
+    await env.DB.prepare("INSERT INTO code_deploy_keys (owner_key, repo, title, public_key, fingerprint, write, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(owner.key, repo, title, k.key, k.fingerprint, body.write ? 1 : 0, me.id).run();
+    await logActivity(env, me.id, "repo.deploy-key", `${owner.name}/${repo} · ${title}`);
+    return list();
+  }
+  if (method === "DELETE" && more.length === 1 && /^\d{1,12}$/.test(more[0])) {
+    await env.DB.prepare("DELETE FROM code_deploy_keys WHERE id = ? AND owner_key = ? AND repo = ? COLLATE NOCASE").bind(Number(more[0]), owner.key, repo).run();
+    await logActivity(env, me.id, "repo.deploy-key", `${owner.name}/${repo} · removed`);
+    return list();
+  }
+  return nope();
+}
+
+// ── Tags, releases, milestones, webhooks, secrets (redesign R8) ──
+
+/** Paths are checked here; tags, releases and milestones need read to look and write to change; webhooks and secrets need admin. */
+async function extrasRoute(env, me, owner, repo, acc, method, what, more, url, body) {
+  const id = (x) => x === undefined || /^\d{1,9}$/.test(x);
+  const ok =
+    what === "tags"
+      ? more.length === 0
+      : what === "releases" || what === "milestones"
+        ? more.length <= 1 && id(more[0])
+        : what === "hooks"
+          ? more.length <= 2 && id(more[0]) && (more[1] === undefined || (more[0] !== undefined && (more[1] === "deliveries" || more[1] === "ping")))
+          : more.length === 0 || (more.length === 1 && more[0] === "algorithm");
+  if (!ok) return nope();
+  const need = what === "hooks" || what === "secrets" ? "admin" : method === "GET" ? "read" : "write";
+  if (rank(acc.level) < rank(need)) return forbidden(`This needs ${need} access to ${owner.name}/${repo}.`);
+  const r = await hubCall(env, hubIdentity(me, owner, acc), `/repos/${encodeURIComponent(repo)}/${[what, ...more].join("/")}${url.search}`, { method, body: method === "POST" ? body : undefined });
+  // Changes to secrets, webhooks and releases go in the person's security log.
+  if (r.status < 300 && method !== "GET" && !(what === "hooks" && more[1] === "ping")) {
+    const action = { secrets: "repo.secret", hooks: "repo.webhook", releases: "repo.release", tags: "repo.tag", milestones: "repo.milestone" }[what];
+    if (what !== "milestones") await logActivity(env, me.id, action, `${owner.name}/${repo}${what === "secrets" && body?.name ? ` · ${body.name}` : ""}`);
+  }
+  return fromHub(r);
 }
 
 // ── Inbox ──
@@ -769,6 +827,29 @@ async function settingsRoute(env, me, method, head, rest, url, body) {
       await deleteAppSessionById(env, me.id, rest[0]);
       await logActivity(env, me.id, "session.end", `${mine.client} ${mine.label || ""}`.trim());
       return jsonResponse({ ended: rest[0] });
+    }
+    return nope();
+  }
+  if (head === "ssh-keys") {
+    const list = async () =>
+      jsonResponse({ keys: ((await env.DB.prepare("SELECT id, title, fingerprint, created_at, last_used_at FROM code_ssh_keys WHERE user_id = ? ORDER BY id").bind(me.id).all()).results || []) });
+    if (method === "GET" && !rest.length) return list();
+    if (method === "POST" && !rest.length) {
+      const k = await parsePublicKey(body.key);
+      if (k.error) return errorResponse(k.error, 400);
+      const title = String(body.title || k.comment || k.type).trim().slice(0, 100);
+      if (await fingerprintTaken(env, k.fingerprint)) return errorResponse("That key is already in use.", 409);
+      if ((await env.DB.prepare("SELECT COUNT(*) AS n FROM code_ssh_keys WHERE user_id = ?").bind(me.id).first()).n >= MAX_KEYS) return errorResponse(`At most ${MAX_KEYS} keys.`, 409);
+      await env.DB.prepare("INSERT INTO code_ssh_keys (user_id, title, public_key, fingerprint) VALUES (?, ?, ?, ?)").bind(me.id, title, k.key, k.fingerprint).run();
+      await logActivity(env, me.id, "ssh.add", `${title} · ${k.fingerprint}`);
+      return list();
+    }
+    if (method === "DELETE" && rest.length === 1 && /^\d{1,12}$/.test(rest[0])) {
+      const row = await env.DB.prepare("SELECT title FROM code_ssh_keys WHERE id = ? AND user_id = ?").bind(Number(rest[0]), me.id).first();
+      if (!row) return nope();
+      await env.DB.prepare("DELETE FROM code_ssh_keys WHERE id = ? AND user_id = ?").bind(Number(rest[0]), me.id).run();
+      await logActivity(env, me.id, "ssh.remove", row.title);
+      return list();
     }
     return nope();
   }

@@ -1,6 +1,6 @@
 (function () {
   var TOS_KEY = "kanasaka-tos-accepted";
-  var TOS_VERSION = "15";
+  var TOS_VERSION = "16";
   var SHOW_DELAY_MS = 400;
 
   var TERMS_HTML =
@@ -91,6 +91,7 @@
     "<p><strong>Agents.</strong> You can connect AI agents to your account and let them read or change repositories. An agent writes only to branches of its own, never directly to the default branch; merging its work is a step for you or someone with the right access. You are responsible for the agents you connect, the access you give them and reviewing their changes before you merge them. You can limit, pause or remove an agent for each repository, and end its connection at any time.</p>" +
     "<p><strong>Actions.</strong> Workflows you add to a repository run your commands in isolated containers we operate, with a limited set of internet hosts they can reach and limits on running time and on how many runs may happen at once, per account and per organization. Runs may only be used to build, test and check your own software. In particular you may not use them for cryptocurrency mining, for attacking, scanning or overloading other systems, for sending unsolicited messages, or to get around these limits. Run logs and files a run leaves behind are kept for 30 days.</p>" +
     "<p><strong>Security and quality checks.</strong> To help you, we check what you push for text that looks like a credential, such as an API key or a private key, and record where it was found, without storing the credential itself. We also compare the package names and exact versions listed in your lockfiles with the public advisory database OSV (osv.dev, operated by Google); only those package names and versions are sent to it, never your code. These checks are aids: they do not find every problem and are no guarantee of security.</p>" +
+    "<p><strong>Secrets, webhooks and SSH keys.</strong> If you administer a repository, you decide which credentials you store in it as secrets for its runs and to which internet addresses its webhooks send information about it; store only credentials you are allowed to use, and send that information only where you are allowed to. We protect stored secrets as described in the Privacy Policy, but if you think one has been exposed, replace it at its source. Webhooks may only point at systems you are entitled to receive such notifications on; you may not use them to reach or overload other systems. Keep the private part of your SSH keys to yourself: whatever is done with a key you added is done with your access, and a deploy key acts for its repository. Remove keys you no longer use or may have lost.</p>" +
     "<p><strong>Deleting.</strong> A repository you delete is kept for 14 days, during which you can restore it, and is then erased. Deleting your KANASAKA account erases your personal repositories at once, including those in the trash, together with your inbox and the git tokens you made. An organization in which you are the only member is deleted with its repositories; an organization with other members continues, and if you are its only administrator you must first make another member administrator.</p>" +
     "<p><strong>Limits and availability.</strong> Repositories have a storage limit and runs have time limits, which we may change. KS_D and Code are pre-release: they may be incomplete or unstable, may contain security issues not yet discovered, and may change without notice. They are provided as is under the disclaimers in Section 9. Keep your own copies of anything important; you can clone a repository with git at any time.</p>" +
     "</section>" +
@@ -101,7 +102,7 @@
     '<section class="tos-section">' +
     "<h3>18. Contact</h3>" +
     "<p>Questions about these Terms: <a href=\"mailto:contactns@kanasaka.com\">contactns@kanasaka.com</a></p>" +
-    "<p class=\"tos-effective\">Effective date: 23 December 2026</p>" +
+    "<p class=\"tos-effective\">Effective date: 26 December 2026</p>" +
     "</section>";
 
   var scheduled = false;

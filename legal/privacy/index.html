@@ -41,9 +41,9 @@
   <link rel="stylesheet" href="/assets/css/console.css?v=84f8057e">
   <script src="/assets/js/motion-boot.js?v=f8e0d7cb"></script>
   <script defer src="/assets/js/password-policy.js?v=798cda94"></script>
-  <script defer src="/assets/js/auth.js?v=8b30126d"></script>
+  <script defer src="/assets/js/auth.js?v=7ce0e1ad"></script>
   <script defer src="/assets/js/shell.js?v=737717ba"></script>
-  <script defer src="/assets/js/main.js?v=098fa540"></script>
+  <script defer src="/assets/js/main.js?v=6ce632cf"></script>
 </head>
 <body>
 <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -60,7 +60,7 @@
         <a href="/">Home</a><span aria-hidden="true">/</span><a href="/legal/">Legal</a><span aria-hidden="true">/</span><span aria-current="page">Privacy Policy</span>
       </nav>
       <h1>Privacy Policy</h1>
-      <p class="page-lead">Effective date: 23 December 2026</p>
+      <p class="page-lead">Effective date: 26 December 2026</p>
     </div>
   </section>
 
@@ -158,6 +158,10 @@
         <p><strong>Who sees it.</strong> Your personal repositories are visible only to you and to the agents and git tokens you allow. In an organization, members see the repositories they have access to, including the names of the people and agents who acted in them, and administrators see the organization&rsquo;s members, access and administrative log. When you mention someone with access to a repository, they get a pointer in their inbox.</p>
         <p><strong>Checks.</strong> We scan what is pushed to a repository for text that looks like a credential and keep the place it was found with a shortened, masked form, never the credential itself. For the dependency check we send the names and exact versions of the packages listed in a repository&rsquo;s lockfiles to the public OSV advisory database at osv.dev, operated by Google, which returns the advisories that apply; we send nothing else, in particular no code and nothing that identifies you or the repository.</p>
         <p><strong>Actions.</strong> Runs execute in containers operated for us by Cloudflare. A run sees a copy of the repository and can reach only a fixed list of package and download hosts. Its log and the files it leaves are kept for 30 days and then erased.</p>
+        <p><strong>Secrets for runs.</strong> Administrators of a repository can store values its runs need, such as access tokens for other services. We store each value only in encrypted form, with the algorithm the administrator chose (AES-256-GCM unless another was picked) and a key kept by our repository service and never stored with the values. A stored value is never shown again, not even to administrators. It is decrypted only to start a run of that repository that was started by a push, by hand or on a schedule, never for pull requests or for agents&rsquo; branches, and wherever it appears in that run&rsquo;s log it is replaced by ***. A value is erased when it is removed and with the repository.</p>
+        <p><strong>Webhooks.</strong> Administrators of a repository can add webhooks: addresses on the internet that we notify when something happens in the repository. Each notification contains the repository&rsquo;s name and what happened, for example the branch and commit identifiers of a push, the number, title and state of an issue, pull request or release, the outcome of a run, and the account identifier of who acted; it never contains the repository&rsquo;s files. Which addresses receive this is the administrators&rsquo; decision, and what the recipient does with it is the recipient&rsquo;s responsibility. For each webhook we keep its last 50 deliveries with what was sent and the first 2 KB of the answer, so administrators can check them; they are erased with the webhook.</p>
+        <p><strong>SSH keys.</strong> If you add SSH keys to use git over SSH, we store each key&rsquo;s public part, its title and fingerprint and when it was last used; administrators can add deploy keys to a repository in the same way. Git over SSH is served by a separate server that a hosting provider in the European Union operates for us under a data processing agreement. For each connection it records the time, the IP address, the account or repository the key belongs to and what was asked for (fetching or pushing which repository); it records no key material and keeps these records for 30 days. Your keys are erased when you remove them and when you delete your account.</p>
+        <p><strong>Security log.</strong> For each account we keep a log of security-relevant actions in Code, such as git tokens, SSH keys, secrets and webhooks added or removed, agents revoked and what your agents changed, shown to you in Code settings. It is kept while your account exists.</p>
         <p><strong>Retention and deletion.</strong> Repository data is kept while the repository exists. A deleted repository is kept for 14 days, so that you can restore it, and then erased with everything stored for it. Deleting your KANASAKA account erases your personal repositories at once, including those in the trash, together with your inbox, your git tokens and your agents&rsquo; access; an organization in which you were the only member is erased with its repositories. Content you contributed to an organization that continues stays in its repositories, shown under the name you had. We process this data to provide the service you ask for (contract performance) and to keep it secure (our legitimate interest). The rights described in Section 8 apply.</p>
       </section>
 

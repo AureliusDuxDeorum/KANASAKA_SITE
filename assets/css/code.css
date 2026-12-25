@@ -2317,3 +2317,37 @@ html[data-code-font="system"] :is(.code-black, .code-lines, .code-diff-table) {
 .code-log--page {
   max-height: none;
 }
+
+/* A repo's Settings: the sub-menu beside the page from 1024 px, a scrolling row above it below that. */
+.code-settings-layout {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: var(--space-8);
+  min-width: 0;
+}
+.code-settings-layout .code-submenu {
+  padding: 0;
+}
+.code-settings-layout .code-submenu ul {
+  margin-top: 0;
+}
+.code-settings-page {
+  min-width: 0;
+}
+.code-input--short {
+  width: 8rem;
+}
+@media (max-width: 1023px) {
+  .code-settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  .code-settings-layout .code-submenu {
+    padding: 0 0 var(--space-2);
+  }
+}
+/* Long unbroken details in a row (an SSH key's fingerprint, a commit id) wrap instead of widening the page. */
+.code-row-meta > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

@@ -100,3 +100,8 @@ export function rankedRepos(list, query = "") {
       return `${a.owner}/${a.repo}`.localeCompare(`${b.owner}/${b.repo}`);
     });
 }
+
+// What the repo page last loaded for each repo (its settings say which tabs it has), for the frame around every section.
+const infos = new Map();
+export const rememberInfo = (owner, repo, info) => infos.set(`${owner}/${repo}`.toLowerCase(), info);
+export const infoOf = (owner, repo) => infos.get(`${owner}/${repo}`.toLowerCase()) || null;

@@ -12,6 +12,7 @@ import { RepoFrame } from "../components/frame.jsx";
 import { Button, Dialog, Empty, ErrorState, FilterBar, List, Loading, NotFound, Row, Select, StatusMark, Toggle, toast } from "../components/ui.jsx";
 import { Markdown } from "../markdown.jsx";
 import { Field, useData } from "./common.jsx";
+import { MilestoneForm, MilestoneView, Milestones } from "./milestones.jsx";
 
 const LEVELS = ["read", "write", "maintain", "admin"];
 const may = (info, level) => LEVELS.indexOf(info.level) >= LEVELS.indexOf(level);
@@ -30,6 +31,7 @@ const ISSUE_VIEWS = [
   ["mentioned", "Mentioning you"],
   ["pinned", "Pinned"],
   ["labels", "Labels"],
+  ["milestones", "Milestones"],
   ["templates", "Templates"],
 ];
 const fixedFor = (view, me) => ({ assigned: { assignee: me.userKey }, created: { author: me.userKey }, mentioned: { mention: me.userKey }, pinned: { pinned: "1" } })[view] || {};
@@ -57,11 +59,15 @@ export function IssuesSection({ owner, repo, info, rest, me }) {
   else if (part === "labels" && !sub) body = <Labels {...props} />;
   else if (part === "labels" && sub && rest.length === 2) body = <LabelPage {...props} name={sub} />;
   else if (part === "templates" && !sub) body = <Templates {...props} />;
+  else if (part === "milestones" && !sub) body = <Milestones {...props} />;
+  else if (part === "milestones" && sub === "new" && rest.length === 2) body = <MilestoneForm {...props} />;
+  else if (part === "milestones" && /^\d{1,9}$/.test(sub || "") && rest.length === 2) body = <MilestoneView {...props} id={Number(sub)} IssueList={IssueList} />;
+  else if (part === "milestones" && /^\d{1,9}$/.test(sub || "") && rest[2] === "edit" && rest.length === 3) body = <MilestoneForm {...props} id={Number(sub)} />;
   else if (/^\d+$/.test(part)) return <IssueView owner={owner} repo={repo} info={info} base={base} number={Number(part)} me={me} />;
   else body = <NotFound />;
   return (
     <RepoFrame owner={owner} repo={repo} section="issues">
-      {part !== "new" ? <IssueNav base={base} view={part === "labels" ? "labels" : part || ""} /> : null}
+      {part !== "new" ? <IssueNav base={base} view={part || ""} /> : null}
       {body}
     </RepoFrame>
   );
@@ -146,7 +152,7 @@ function IssueList({ owner, repo, info, base, me, view = "", fixed: given }) {
               href={`${base}/${i.number}`}
               mark={<StatusMark status={i.state === "open" ? "open" : "closed"} />}
               title={i.title}
-              meta={[`#${i.number}`, i.pinned ? "pinned" : null, ...i.labels, `by ${i.author.name}`, i.assignees.length ? `→ ${i.assignees.map((a) => a.name).join(", ")}` : null]}
+              meta={[`#${i.number}`, i.pinned ? "pinned" : null, i.milestone ? `◇ ${i.milestone.title}` : null, ...i.labels, `by ${i.author.name}`, i.assignees.length ? `→ ${i.assignees.map((a) => a.name).join(", ")}` : null]}
               end={`${i.comments ? `${i.comments} · ` : ""}${ago(i.updated_at)}`}
             />
           ))}
@@ -314,6 +320,8 @@ const EVENTS = {
   draft: () => "marked this as a draft",
   pinned: () => "pinned this",
   unpinned: () => "unpinned this",
+  milestoned: (d) => `added this to ${d}`,
+  demilestoned: (d) => `took this off ${d}`,
 };
 const REVIEW_WORDS = { approved: "approved these changes", changes: "requested changes", comment: "reviewed" };
 
@@ -466,8 +474,28 @@ export function IssueSide({ owner, repo, issue, manage, onChange }) {
   const has = (id) => issue.assignees.some((a) => a.id === id);
   const toggleAssignee = (p) => onChange({ assignees: has(p.id) ? issue.assignees.filter((a) => a.id !== p.id) : [...issue.assignees, { id: p.id }] });
   const toggleLabel = (name) => onChange({ labels: issue.labels.some((l) => l.toLowerCase() === name.toLowerCase()) ? issue.labels.filter((l) => l.toLowerCase() !== name.toLowerCase()) : [...issue.labels, name] });
+  const milestones = useData(() => (manage ? api(`${repoApi(owner, repo, "milestones")}?state=open`) : Promise.resolve({ milestones: [] })), `${owner}/${repo}:milestones:side:${manage}`);
   return (
     <>
+      <section>
+        <h2>Milestone</h2>
+        {manage ? (
+          <Select class="code-select" value={issue.milestone ? String(issue.milestone.id) : ""} onChange={(e) => onChange({ milestone: e.currentTarget.value ? Number(e.currentTarget.value) : null })} aria-label="Milestone">
+            <option value="">None</option>
+            {[...(milestones.data?.milestones || []), ...(issue.milestone && !(milestones.data?.milestones || []).some((m) => m.id === issue.milestone.id) ? [issue.milestone] : [])].map((m) => (
+              <option key={m.id} value={String(m.id)}>
+                {m.title}
+              </option>
+            ))}
+          </Select>
+        ) : issue.milestone ? (
+          <p>
+            <a href={`${repoPath(owner, repo, "issues")}/milestones/${issue.milestone.id}`}>{issue.milestone.title}</a>
+          </p>
+        ) : (
+          <p class="code-state-text">None</p>
+        )}
+      </section>
       <section>
         <h2>Assignees</h2>
         {manage ? (

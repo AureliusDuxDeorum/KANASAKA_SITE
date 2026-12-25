@@ -21,6 +21,8 @@ export const CODE_PAGES = [
   ["", "Files"],
   ["commits", "Commits"],
   ["branches", "Branches"],
+  ["releases", "Releases"],
+  ["tags", "Tags"],
   ["compare", "Compare"],
   ["graph", "Graph"],
   ["activity", "Activity"],

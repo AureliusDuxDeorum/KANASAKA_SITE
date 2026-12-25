@@ -16,6 +16,7 @@ import { Black, Button, Dialog, Empty, ErrorState, Icon, List, Loading, NotFound
 import { Diff } from "../components/diff.jsx";
 import { Markdown } from "../markdown.jsx";
 import { Field, useData } from "./common.jsx";
+import { ReleaseForm, ReleaseView, Releases, Tags } from "./releases.jsx";
 import { Activity, Blame, BranchViews, Clone, CodeNav, CommitFiles, CommitTabs, ComparePicker, Contributors, DeleteFile, FindPage, Graph, NewBranch, Raw, ReadmePage, Upload } from "./code-more.jsx";
 
 export const q = (o) => {
@@ -54,6 +55,11 @@ export function CodeSection({ owner, repo, info, rest }) {
   else if (view === "activity" && one) body = <Activity {...props} />;
   else if (view === "graph" && one) body = <Graph {...props} />;
   else if (view === "contributors" && one) body = <Contributors {...props} />;
+  else if (view === "tags" && one) body = <Tags {...props} />;
+  else if (view === "releases" && one) body = <Releases {...props} />;
+  else if (view === "releases" && sha === "new" && rest.length === 2) body = <ReleaseForm {...props} />;
+  else if (view === "releases" && /^\d{1,9}$/.test(sha || "") && !more) body = <ReleaseView {...props} id={Number(sha)} />;
+  else if (view === "releases" && /^\d{1,9}$/.test(sha || "") && more === "edit" && rest.length === 3) body = <ReleaseForm {...props} id={Number(sha)} />;
   else body = <NotFound />;
   return (
     <RepoFrame owner={owner} repo={repo} section="code">

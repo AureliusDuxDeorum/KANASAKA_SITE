@@ -9,7 +9,7 @@
  */
 import { useEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
-import { allRepos, enc, rankedRepos, recentRepos } from "../lib.js";
+import { allRepos, enc, infoOf, rankedRepos, recentRepos } from "../lib.js";
 import { Icon, Menu, Sheet } from "./ui.jsx";
 
 export const SECTIONS = [
@@ -48,7 +48,8 @@ const GLOBAL = [
   ["issues", "/code/issues", "Issues", "issue"],
   ["pulls", "/code/pulls", "Pull requests", "pull"],
   ["repos", "/code/repos", "Repositories", "repo"],
-  ["orgs", "/code/settings/organizations", "Organizations", "account"],
+  ["projects", "/code/projects", "Projects", "table"],
+  ["orgs", "/code/organizations", "Organizations", "account"],
 ];
 
 /** The session the site knows (avatar, initials, display name), for the account block. */
@@ -126,7 +127,7 @@ function LeftMenu({ me, route, context, counts, onClose }) {
   useEffect(() => {
     if (filter !== null) field.current?.focus();
   }, [filter !== null]);
-  const here = route.name === "home" ? "home" : route.name === "org-settings" ? "orgs" : route.name;
+  const here = route.name === "home" ? "home" : route.name === "org-settings" || route.name === "organizations" ? "orgs" : route.name;
   const shown = repos ? rankedRepos(repos, filter || "") : [];
   const s = session();
   const name = s.displayLabel || me.accountId || me.email;
@@ -301,6 +302,9 @@ export function RepoFrame({ owner, repo, section, counts = {}, side, children })
   useEffect(() => {
     tabs.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [section]);
+  // Issues, Projects and Actions leave the tabs when the repo turns them off (Settings → Features).
+  const features = infoOf(owner, repo)?.settings?.features;
+  const shown = (id) => !features || !(id in features) || features[id] || id === section;
   return (
     <div class="code-repo">
       <header class="code-repohead">
@@ -319,7 +323,7 @@ export function RepoFrame({ owner, repo, section, counts = {}, side, children })
           <span class="badge">Private</span>
         </p>
         <nav class="code-tabs" aria-label={`${repo} sections`} ref={tabs}>
-          {SECTIONS.map(([id, label, icon]) => (
+          {SECTIONS.filter(([id]) => shown(id)).map(([id, label, icon]) => (
             <a key={id} href={href(id)} aria-current={id === section ? "page" : undefined}>
               <Icon name={icon} size={16} />
               <span>{label}</span>
@@ -356,7 +360,7 @@ export function RepoFrame({ owner, repo, section, counts = {}, side, children })
       </nav>
       {sections ? (
         <Sheet title={repo} onClose={() => setSections(false)}>
-          {SECTIONS.map(([id, label, icon]) => (
+          {SECTIONS.filter(([id]) => shown(id)).map(([id, label, icon]) => (
             <a href={href(id)} key={id} aria-current={id === section ? "page" : undefined} onClick={() => setSections(false)}>
               <Icon name={icon} size={18} />
               {label}

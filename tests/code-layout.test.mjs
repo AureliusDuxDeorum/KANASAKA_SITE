@@ -62,6 +62,18 @@ const PAGES = () => [
   ...["profile", "appearance", "accessibility", "notifications", "rules", "tokens", "connections", "agent-log", "runners", "storage", "security-log", "sessions", "applications", "danger"].map((x) => `/code/settings/${x}`),
   `/code/${repo}`,
   `/code/${repo}/settings`,
+  ...["access", "features", "pull-requests", "branches", "branches/%2B", "actions", "agents", "secret-scanning", "dependency-audit", "labels", "issue-templates", "notifications", "integrations", "visibility", "rename", "transfer", "danger"].map((v) => `/code/${repo}/settings/${v}`),
+  ...["issues", "pulls", "mentions", "reviews", "actions", "agents", "done"].map((v) => `/code/inbox/${v}`),
+  ...["created", "assigned", "mentioned", "closed"].map((v) => `/code/issues/${v}`),
+  ...["created", "assigned", "review-requests", "mentioned", "merged"].map((v) => `/code/pulls/${v}`),
+  "/code/search/issues?q=a",
+  "/code/search/pulls?q=a",
+  "/code/projects",
+  "/code/organizations",
+  ...["tags", "releases", "releases/new"].map((v) => `/code/${repo}/code/${v}`),
+  ...["milestones", "milestones/new"].map((v) => `/code/${repo}/issues/${v}`),
+  ...["secrets", "webhooks", "webhooks/new", "deploy-keys"].map((v) => `/code/${repo}/settings/${v}`),
+  "/code/settings/ssh-keys",
   `/code/${repo}/issues`,
   ...["", "?tab=repositories", "?tab=projects", "?tab=organizations"].map((t) => `/code/${repo.split("/")[0]}${t}`),
   ...(org ? [`/code/${org}`, `/code/${org}?tab=people`, `/code/organizations/${org}/members`, `/code/organizations/${org}/invitations`, `/code/organizations/${org}/access`, `/code/organizations/${org}/audit`] : []),
@@ -104,7 +116,9 @@ for (const theme of ["dark", "light"]) {
         localStorage.setItem("kanasaka-theme", t);
         localStorage.setItem("kanasaka-motion", "off");
       }, theme);
-      for (const p of PAGES()) {
+      // CODE_LAYOUT_ONLY=a,b checks only the pages whose address contains one of those (for a quick check of new pages).
+      const only = (process.env.CODE_LAYOUT_ONLY || "").split(",").filter(Boolean);
+      for (const p of PAGES().filter((x) => !only.length || only.some((o) => x.includes(o)))) {
         // Pages that follow something live (a running job) keep asking, so wait for the page to render, not for the network to go quiet.
         await page.goto(`${base}${p}`, { waitUntil: "load" });
         await page.waitForLoadState("networkidle", { timeout: 4000 }).catch(() => undefined);

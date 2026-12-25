@@ -327,7 +327,7 @@
         return;
       }
 
-      loadScript("/assets/js/tos.js?v=2d023c36").then(resolve);
+      loadScript("/assets/js/tos.js?v=c26aabe3").then(resolve);
     });
   }
 

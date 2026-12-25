@@ -1,6 +1,6 @@
 # Code redesign: an application shell after GitHub, in KANASAKA's design
 
-Date: 2026-12-23. Status: approved by the owner; Phase R1 in progress.
+Date: 2026-12-23. Status: R1–R7 done and live; R8 in part (see Status below).
 
 ## Why
 
@@ -139,3 +139,14 @@ the API tests for any new endpoint; deploy hub first when it changes, then the s
 No explainer text; white working surface / black machine output; one primary action per view; every interactive element animated and
 gated by the motion setting; no browser-default controls (Select, custom checkbox); signed-in only; nothing outside `code-app/` imports
 the app.
+
+## Status (2026-12-26)
+
+- R1–R7 done, each with its own commits, tests and the layout check at 7 widths in both themes.
+- R8 done so far: Releases and Tags, Milestones, Webhooks (https to public addresses only, names resolved first, signed, rate-limited,
+  turned off after ten failures), Actions secrets (the repo picks the encryption, AES-256-GCM preset), SSH keys and deploy keys with
+  the SSH gateway (`KS_D/ssh-gateway`, waiting for its VPS).
+- R8 still to do, each with its own backend: Pages (decided yes; needs its own domain, the security policy page and a hosting section
+  in the Terms), repo archive, stars and watchers, forks, GPG signature checks, wiki, discussions, gists, teams, rulesets,
+  environments, merge queue, roadmap view, traffic, code search. Marketplace left out.
+- About 200 distinct pages today; the rest of R8 adds about 50–60.

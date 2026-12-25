@@ -511,3 +511,31 @@ test("code: the package list and the audit history are read with read access, an
   assert.equal((await w.max("POST", "r/max/site/security/packages", {})).status, 404);
   assert.equal((await w.max("GET", "r/max/site/security/other")).status, 404);
 });
+
+test("code: names of Code's global pages cannot be an organization", async () => {
+  const w = await world();
+  for (const n of ["projects", "organizations", "inbox", "search"]) assert.equal((await w.max("GET", `names/${n}`)).body.free, false, n);
+});
+
+test("code: tags, releases and milestones: read to look, write to change; webhooks and secrets only for admins", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "repos", { owner: "studio", name: "site" });
+  await w.max("POST", "orgs/studio/invites", { accountId: "lena" });
+  await w.lena("POST", "invites/studio/accept");
+  await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "read" });
+  for (const p of ["tags", "releases", "releases/3", "milestones", "milestones/2"]) assert.equal((await w.lena("GET", `r/studio/site/${p}`)).status, 200, p);
+  assert.equal((await w.lena("POST", "r/studio/site/releases", { tag: "v1" })).status, 403);
+  assert.equal((await w.lena("POST", "r/studio/site/milestones", { title: "x" })).status, 403);
+  assert.equal((await w.max("POST", "r/studio/site/releases", { tag: "v1" })).status, 200);
+  assert.deepEqual([w.hub.last().path, w.hub.last().body], ["/repos/site/releases", { tag: "v1" }]);
+  assert.equal((await w.max("DELETE", "r/studio/site/tags?name=v1")).status, 200);
+  for (const p of ["hooks", "hooks/1", "hooks/1/deliveries", "secrets"]) assert.equal((await w.lena("GET", `r/studio/site/${p}`)).status, 403, p);
+  assert.equal((await w.max("GET", "r/studio/site/hooks")).status, 200);
+  assert.equal((await w.max("POST", "r/studio/site/secrets", { name: "A_TOKEN", value: "x" })).status, 200);
+  assert.equal((await w.max("POST", "r/studio/site/secrets/algorithm", { algorithm: "aes-128-gcm" })).status, 200);
+  assert.equal((await w.max("POST", "r/studio/site/hooks/1/ping", {})).status, 200);
+  for (const p of ["releases/x", "releases/1/2", "milestones/a", "hooks/1/other", "secrets/other", "tags/v1"]) assert.equal((await w.max("GET", `r/studio/site/${p}`)).status, 404, p);
+  const log = (await w.max("GET", "activity")).body.events.map((e) => e.action);
+  assert.ok(log.includes("repo.secret") && log.includes("repo.release"), JSON.stringify(log));
+});

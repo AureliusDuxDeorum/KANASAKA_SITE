@@ -1,7 +1,7 @@
 /**
  * The inbox (plan Phase 4): what happened in your repos that concerns you -- assignments, mentions, comments on what you took part in,
  * reviews, state changes, your runs, your agents' pull requests. Also the global Issues and Pull requests pages, and a repo's own inbox.
- *   /code/inbox?f=&done=1     /code/issues     /code/pulls     /code/<o>/<r>/inbox
+ *   /code/inbox[/issues|/pulls|/mentions|/reviews|/actions|/agents|/done]     /code/issues     /code/pulls     /code/<o>/<r>/inbox
  * Keyboard: j / k move, x selects, e marks done, Enter opens.
  */
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -34,10 +34,12 @@ const markOf = (i) => {
   return s.draft ? "draft" : "open";
 };
 
-export function InboxPage({ me, kind = null, owner = null, repo = null }) {
+export function InboxPage({ me, kind = null, owner = null, repo = null, view = "", nav = null }) {
   const search = new URLSearchParams(location.search);
-  const [filter, setFilter] = useState(kind === "issue" ? "issues" : kind === "pull" ? "pulls" : search.get("f") || "all");
-  const [done, setDone] = useState(search.get("done") === "1");
+  // The global inbox's views are addresses (/code/inbox/mentions, /code/inbox/done); the old ?f= and ?done=1 still work.
+  const fromView = FILTERS.some(([id]) => id === view) ? view : null;
+  const [filter, setFilter] = useState(kind === "issue" ? "issues" : kind === "pull" ? "pulls" : fromView || search.get("f") || "all");
+  const [done, setDone] = useState(view === "done" || search.get("done") === "1");
   const [unread, setUnread] = useState(false);
   const [sort, setSort] = useState("newest");
   const [text, setText] = useState("");
@@ -67,7 +69,7 @@ export function InboxPage({ me, kind = null, owner = null, repo = null }) {
     setPicked(new Set());
     setCursor(0);
     load();
-    if (!kind && !(owner && repo)) history.replaceState(null, "", `${base}${filter !== "all" || done ? "?" : ""}${new URLSearchParams({ ...(filter !== "all" ? { f: filter } : {}), ...(done ? { done: "1" } : {}) })}`);
+    if (!kind && !(owner && repo)) history.replaceState(null, "", done ? `${base}/done${filter !== "all" ? `?f=${filter}` : ""}` : `${base}${filter !== "all" ? `/${filter}` : ""}`);
   }, [query]);
   const items = (data?.items || []).filter((i) => !text || `${i.subject.title || i.subject.workflow || ""} ${i.owner}/${i.repo} #${i.ref}`.toLowerCase().includes(text.toLowerCase()));
   const repos = useMemo(() => [...new Set((data?.items || []).map((i) => `${i.owner}/${i.repo}`))].sort(), [data]);
@@ -108,10 +110,13 @@ export function InboxPage({ me, kind = null, owner = null, repo = null }) {
   const rail = !kind ? (
     <nav class="code-inbox-rail" aria-label="Filters">
       {FILTERS.map(([id, label]) => (
-        <button type="button" key={id} class="code-inbox-filter" aria-current={filter === id ? "true" : undefined} onClick={() => setFilter(id)}>
+        <a key={id} class="code-inbox-filter" href={`/code/inbox${id === "all" ? "" : `/${id}`}`} aria-current={filter === id && !done ? "page" : undefined}>
           {label}
-        </button>
+        </a>
       ))}
+      <a class="code-inbox-filter" href="/code/inbox/done" aria-current={done ? "page" : undefined}>
+        Done
+      </a>
     </nav>
   ) : null;
   const body = (
@@ -218,7 +223,12 @@ export function InboxPage({ me, kind = null, owner = null, repo = null }) {
         {body}
       </RepoFrame>
     );
-  return <GlobalPage title={kind === "issue" ? "Issues" : kind === "pull" ? "Pull requests" : "Inbox"}>{body}</GlobalPage>;
+  return (
+    <GlobalPage title={kind === "issue" ? "Issues" : kind === "pull" ? "Pull requests" : "Inbox"}>
+      {nav}
+      {body}
+    </GlobalPage>
+  );
 }
 
 /** The Code bar's counts: one source (the inbox), refreshed on navigation, every minute, and when items change. */
