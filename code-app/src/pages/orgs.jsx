@@ -1,18 +1,19 @@
 /**
  * Organizations: New organization, and an organization's settings for its admins in the void layout:
- * General · Members · Invitations · Repos & access · Limits · Agents · Audit · Danger zone.
+ * General · Members · Invitations · Teams · Repos & access · Limits · Agents · Audit · Danger zone.
  */
 import { useEffect, useState } from "preact/hooks";
 import { api, enc } from "../lib.js";
 import { navigate } from "../router.js";
 import { GlobalPage } from "../components/frame.jsx";
-import { Button, Dialog, Empty, ErrorState, List, Loading, NotFound, RepoMark, Row, Select, toast } from "../components/ui.jsx";
+import { Button, Dialog, Empty, ErrorState, Icon, List, Loading, NotFound, RepoMark, Row, Select, toast } from "../components/ui.jsx";
 import { Field, NeedsAccountId, SaveRow, SectionFrame, useData } from "./common.jsx";
 
 export const ORG_SECTIONS = [
   ["general", "General", "settings"],
   ["members", "Members", "account"],
   ["invitations", "Invitations", "send"],
+  ["teams", "Teams", "entity"],
   ["access", "Repos & access", "key"],
   ["limits", "Limits", "usage"],
   ["agents", "Agents", "plugins"],
@@ -89,6 +90,7 @@ export function OrgSettings({ me, org, section, refreshMe }) {
       {s === "general" ? <General {...props} /> : null}
       {s === "members" ? <Members {...props} /> : null}
       {s === "invitations" ? <Invitations {...props} /> : null}
+      {s === "teams" ? <Teams {...props} /> : null}
       {s === "access" ? <Access {...props} /> : null}
       {s === "limits" ? <Limits {...props} /> : null}
       {s === "agents" ? <Agents {...props} /> : null}
@@ -194,6 +196,122 @@ function Invitations({ org, info, reload }) {
         <Empty title="No one invited" />
       )}
     </>
+  );
+}
+
+/** Teams: groups of members given repos together. A member gets the highest of their own access and their teams'. */
+function Teams({ org, info }) {
+  const data = useData(() => Promise.all([api(`/api/code/orgs/${enc(org)}/teams`), api(`/api/code/orgs/${enc(org)}/access`)]).then(([t, a]) => ({ teams: t.teams, repos: a.repos })), `${org}-teams`);
+  const [name, setName] = useState("");
+  const [open, setOpen] = useState(null);
+  const base = `/api/code/orgs/${enc(org)}/teams`;
+  const run = (p, msg) => p.then(() => (msg ? toast(msg) : null, data.reload()), (err) => toast(err.message, "error"));
+  const create = (e) => {
+    e.preventDefault();
+    run(api(base, { method: "POST", body: { name: name.trim() } }).then((t) => (setName(""), setOpen(t.id))), "Team created.");
+  };
+  if (data.error) return <ErrorState error={data.error} onRetry={data.reload} what="Teams" />;
+  if (!data.data) return <Loading rows={4} />;
+  const team = data.data.teams.find((t) => t.id === open);
+  return (
+    <>
+      <form class="code-filter" onSubmit={create} aria-label="New team">
+        <input class="code-input" value={name} onInput={(e) => setName(e.currentTarget.value)} placeholder="Team name" aria-label="Team name" maxLength={60} autoComplete="off" />
+        <Button type="submit" disabled={!name.trim()}>
+          New team
+        </Button>
+      </form>
+      {!data.data.teams.length ? (
+        <Empty title="No teams" />
+      ) : (
+        <List label="Teams">
+          {data.data.teams.map((t) => (
+            <Row
+              key={t.id}
+              mark={<RepoMark name={t.name} />}
+              title={t.name}
+              meta={[`${t.members.length} ${t.members.length === 1 ? "member" : "members"}`, `${t.repos.length} ${t.repos.length === 1 ? "repo" : "repos"}`]}
+              end={
+                <span class="code-actions">
+                  <Button variant="secondary" onClick={() => setOpen(open === t.id ? null : t.id)} aria-expanded={open === t.id}>
+                    {open === t.id ? "Close" : "Open"}
+                  </Button>
+                </span>
+              }
+            />
+          ))}
+        </List>
+      )}
+      {team ? <TeamDetail key={team.id} team={team} base={`${base}/${team.id}`} members={info.members} repos={data.data.repos} run={run} onDeleted={() => setOpen(null)} /> : null}
+    </>
+  );
+}
+
+function TeamDetail({ team, base, members, repos, run, onDeleted }) {
+  const [who, setWho] = useState("");
+  const [repo, setRepo] = useState("");
+  const [level, setLevel] = useState("read");
+  const outside = members.filter((m) => !team.members.some((x) => x.accountId === m.accountId));
+  return (
+    <section class="code-section" aria-label={team.name}>
+      <h2 class="code-section-title">{team.name}</h2>
+      <form class="code-filter" onSubmit={(e) => (e.preventDefault(), who && run(api(`${base}/members`, { method: "POST", body: { accountId: who } }).then(() => setWho("")), "Added."))} aria-label="Add a member">
+        <Select class="code-select" value={who} onChange={(e) => setWho(e.currentTarget.value)} aria-label="Member to add">
+          <option value="">Add a member</option>
+          {outside.map((m) => (
+            <option value={m.accountId} key={m.accountId}>
+              {m.accountId}
+            </option>
+          ))}
+        </Select>
+        <Button type="submit" disabled={!who}>
+          Add
+        </Button>
+      </form>
+      {team.members.length ? (
+        <List label={`${team.name} members`}>
+          {team.members.map((m) => (
+            <Row key={m.accountId} mark={<RepoMark name={m.accountId} />} title={m.name} meta={[m.accountId]} end={<Button variant="secondary" onClick={() => run(api(`${base}/members/${enc(m.accountId)}`, { method: "DELETE" }), "Removed.")}>Remove</Button>} />
+          ))}
+        </List>
+      ) : (
+        <Empty title="No members" />
+      )}
+      <form class="code-filter" onSubmit={(e) => (e.preventDefault(), repo && run(api(`${base}/repos`, { method: "POST", body: { repo, level } }).then(() => setRepo("")), "Saved."))} aria-label="Give a repo">
+        <Select class="code-select" value={repo} onChange={(e) => setRepo(e.currentTarget.value)} aria-label="Repo">
+          <option value="">Give a repo</option>
+          {repos.map((r) => (
+            <option value={r} key={r}>
+              {r}
+            </option>
+          ))}
+        </Select>
+        <Select class="code-select" value={level} onChange={(e) => setLevel(e.currentTarget.value)} aria-label="Access">
+          {LEVELS.slice(1).map(([v, l]) => (
+            <option value={v} key={v}>
+              {l}
+            </option>
+          ))}
+        </Select>
+        <Button type="submit" disabled={!repo}>
+          Give
+        </Button>
+      </form>
+      {team.repos.length ? (
+        <List label={`${team.name} repos`}>
+          {team.repos.map((r) => (
+            <Row key={r.repo} mark={<Icon name="folder" size={16} />} title={r.repo} meta={[r.level]} end={<Button variant="secondary" onClick={() => run(api(`${base}/repos/${enc(r.repo)}`, { method: "DELETE" }), "Removed.")}>Remove</Button>} />
+          ))}
+        </List>
+      ) : (
+        <Empty title="No repos" />
+      )}
+      <p>
+        <Button variant="secondary" onClick={() => run(api(base, { method: "DELETE" }).then(onDeleted), "Team deleted.")}>
+          Delete team
+        </Button>
+      </p>
+    </section>
   );
 }
 

@@ -21,6 +21,7 @@
 //   POST   orgs/<org>/invites  DELETE orgs/<org>/invites/<id>       (admins)
 //   POST   orgs/<org>/members/<id>  DELETE orgs/<org>/members/<id> (admins; a member may remove themselves)
 //   GET    orgs/<org>/access  POST orgs/<org>/access               (admins)
+//   GET    orgs/<org>/teams  POST orgs/<org>/teams[/<id>[/members|/repos]]  (every member sees them; admins change them)
 //   GET    orgs/<org>/audit   DELETE orgs/<org>                    (admins; an organization is deleted only when it holds no repos)
 //   GET    invites  POST invites/<org>/accept | decline
 //   GET    prefs  POST prefs {bio, prefs}            Code settings (Code's own, not the site's)
@@ -265,6 +266,9 @@ async function moveRepo(env, me, from, repo, id, body) {
   await env.DB.prepare("UPDATE code_deploy_keys SET owner_key = ?, repo = ? WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(to.key, toName, from.key, repo).run();
   if (from.kind === "org") {
     await env.DB.prepare("DELETE FROM code_repo_access WHERE org_id = ? AND repo = ? COLLATE NOCASE").bind(from.orgId, repo).run();
+    // Teams keep a rename; a move out of the organization ends their access.
+    if (to.key === from.key) await env.DB.prepare("UPDATE OR IGNORE code_team_repos SET repo = ? WHERE repo = ? COLLATE NOCASE AND team_id IN (SELECT id FROM code_teams WHERE org_id = ?)").bind(toName, repo, from.orgId).run();
+    await env.DB.prepare("DELETE FROM code_team_repos WHERE repo = ? COLLATE NOCASE AND team_id IN (SELECT id FROM code_teams WHERE org_id = ?)").bind(repo, from.orgId).run();
     await audit(env, from.orgId, me.id, "repo.move", `${repo} → ${to.name}/${toName}`);
   }
   if (to.kind === "org" && to.key !== from.key) await audit(env, to.orgId, me.id, "repo.move-in", `${from.name}/${repo} → ${toName}`);
@@ -281,9 +285,11 @@ async function peopleFor(env, owner, repo) {
     const { results } = await env.DB.prepare(
       `SELECT u.id, u.account_id, u.display_name FROM code_org_members m JOIN users u ON u.id = m.user_id WHERE m.org_id = ? AND (
          m.role = 'admin'
-         OR COALESCE((SELECT level FROM code_repo_access a WHERE a.org_id = m.org_id AND a.repo = ? COLLATE NOCASE AND a.user_id = m.user_id), ?) != 'none')`,
+         OR COALESCE((SELECT level FROM code_repo_access a WHERE a.org_id = m.org_id AND a.repo = ? COLLATE NOCASE AND a.user_id = m.user_id), ?) != 'none'
+         OR EXISTS (SELECT 1 FROM code_team_repos r JOIN code_team_members tm ON tm.team_id = r.team_id JOIN code_teams t ON t.id = r.team_id
+                    WHERE t.org_id = m.org_id AND tm.user_id = m.user_id AND r.repo = ? COLLATE NOCASE))`,
     )
-      .bind(owner.orgId, repo, owner.org.default_access)
+      .bind(owner.orgId, repo, owner.org.default_access, repo)
       .all();
     users = results;
   }
@@ -833,10 +839,13 @@ async function orgs(env, me, method, rest, body) {
     if (m.role === "admin" && (await adminCount(env, orgId)) <= 1) return errorResponse("An organization needs an admin. Make someone else admin first.", 409);
     await env.DB.prepare("DELETE FROM code_org_members WHERE org_id = ? AND user_id = ?").bind(orgId, u.id).run();
     await env.DB.prepare("DELETE FROM code_repo_access WHERE org_id = ? AND user_id = ?").bind(orgId, u.id).run();
+    await env.DB.prepare("DELETE FROM code_team_members WHERE user_id = ? AND team_id IN (SELECT id FROM code_teams WHERE org_id = ?)").bind(u.id, orgId).run();
     await env.DB.prepare("DELETE FROM code_agent_access WHERE owner_key = ? AND user_id = ?").bind(`o${orgId}`, u.id).run();
     await audit(env, orgId, me.id, u.id === me.id ? "member.leave" : "member.remove", u.account_id);
     return jsonResponse({ removed: u.account_id });
   }
+
+  if (what === "teams") return teams(env, me, method, orgId, admin, rest.slice(2), body);
 
   if (!admin) return forbidden("Only the organization's admins may do that.");
 
@@ -927,6 +936,86 @@ async function orgs(env, me, method, rest, body) {
     await env.DB.prepare("DELETE FROM code_agent_access WHERE owner_key = ?").bind(`o${orgId}`).run();
     await env.DB.prepare("DELETE FROM code_orgs WHERE id = ?").bind(orgId).run();
     return jsonResponse({ deleted: owner.name });
+  }
+  return nope();
+}
+
+/**
+ * An organization's teams: every member sees them; admins make, change and delete them, add members and give them repos.
+ *   GET teams  POST teams {name, description}  POST|DELETE teams/<id>  POST teams/<id>/members {accountId}  DELETE teams/<id>/members/<id>
+ *   POST teams/<id>/repos {repo, level}  DELETE teams/<id>/repos/<repo>
+ */
+async function teams(env, me, method, orgId, admin, [id, sub, target], body) {
+  if (!id && method === "GET") {
+    const { results: list } = await env.DB.prepare("SELECT id, name, description, created_at FROM code_teams WHERE org_id = ? ORDER BY name COLLATE NOCASE").bind(orgId).all();
+    const { results: members } = await env.DB.prepare(
+      "SELECT m.team_id, u.account_id, u.display_name FROM code_team_members m JOIN code_teams t ON t.id = m.team_id JOIN users u ON u.id = m.user_id WHERE t.org_id = ? ORDER BY u.account_id",
+    )
+      .bind(orgId)
+      .all();
+    const { results: repos } = await env.DB.prepare("SELECT r.team_id, r.repo, r.level FROM code_team_repos r JOIN code_teams t ON t.id = r.team_id WHERE t.org_id = ? ORDER BY r.repo").bind(orgId).all();
+    return jsonResponse({
+      teams: list.map((t) => ({
+        ...t,
+        members: members.filter((m) => m.team_id === t.id).map((m) => ({ accountId: m.account_id, name: m.display_name || m.account_id })),
+        repos: repos.filter((r) => r.team_id === t.id).map((r) => ({ repo: r.repo, level: r.level })),
+      })),
+    });
+  }
+  if (!admin) return forbidden("Only the organization's admins may do that.");
+  const cleanName = (v) => String(v || "").trim().slice(0, 60);
+  if (!id && method === "POST") {
+    const name = cleanName(body.name);
+    if (!name) return errorResponse("Give the team a name.");
+    if (await env.DB.prepare("SELECT 1 FROM code_teams WHERE org_id = ? AND name = ? COLLATE NOCASE").bind(orgId, name).first()) return errorResponse("There is already a team with that name.", 409);
+    if ((await env.DB.prepare("SELECT COUNT(*) AS n FROM code_teams WHERE org_id = ?").bind(orgId).first()).n >= 100) return errorResponse("An organization has at most 100 teams.", 409);
+    const r = await env.DB.prepare("INSERT INTO code_teams (org_id, name, description) VALUES (?, ?, ?)").bind(orgId, name, String(body.description || "").trim().slice(0, 200)).run();
+    await audit(env, orgId, me.id, "team.create", name);
+    return jsonResponse({ id: r.meta.last_row_id, name }, 201);
+  }
+  const team = await env.DB.prepare("SELECT * FROM code_teams WHERE id = ? AND org_id = ?").bind(Number(id), orgId).first();
+  if (!team) return nope();
+  if (!sub && method === "POST") {
+    const name = body.name === undefined ? team.name : cleanName(body.name);
+    if (!name) return errorResponse("Give the team a name.");
+    if (name.toLowerCase() !== team.name.toLowerCase() && (await env.DB.prepare("SELECT 1 FROM code_teams WHERE org_id = ? AND name = ? COLLATE NOCASE").bind(orgId, name).first()))
+      return errorResponse("There is already a team with that name.", 409);
+    const description = body.description === undefined ? team.description : String(body.description).trim().slice(0, 200);
+    await env.DB.prepare("UPDATE code_teams SET name = ?, description = ? WHERE id = ?").bind(name, description, team.id).run();
+    await audit(env, orgId, me.id, "team.update", name);
+    return jsonResponse({ saved: true });
+  }
+  if (!sub && method === "DELETE") {
+    await env.DB.prepare("DELETE FROM code_team_members WHERE team_id = ?").bind(team.id).run();
+    await env.DB.prepare("DELETE FROM code_team_repos WHERE team_id = ?").bind(team.id).run();
+    await env.DB.prepare("DELETE FROM code_teams WHERE id = ?").bind(team.id).run();
+    await audit(env, orgId, me.id, "team.delete", team.name);
+    return jsonResponse({ deleted: team.name });
+  }
+  if (sub === "members" && method === "POST" && !target) {
+    const u = await userByAccountId(env, body.accountId);
+    if (!u || !(await membership(env, orgId, u.id))) return errorResponse("They are not a member of the organization.", 404);
+    await env.DB.prepare("INSERT OR IGNORE INTO code_team_members (team_id, user_id) VALUES (?, ?)").bind(team.id, u.id).run();
+    await audit(env, orgId, me.id, "team.member.add", `${team.name} ${u.account_id}`);
+    return jsonResponse({ added: u.account_id });
+  }
+  if (sub === "members" && method === "DELETE" && target) {
+    const u = await userByAccountId(env, target);
+    if (u) await env.DB.prepare("DELETE FROM code_team_members WHERE team_id = ? AND user_id = ?").bind(team.id, u.id).run();
+    await audit(env, orgId, me.id, "team.member.remove", `${team.name} ${target}`);
+    return jsonResponse({ removed: target });
+  }
+  if (sub === "repos" && method === "POST" && !target) {
+    if (!REPO.test(String(body.repo || ""))) return errorResponse("That is not a repo.");
+    if (!["read", "write", "maintain"].includes(body.level)) return errorResponse("A team's access is read, write or maintain.");
+    await env.DB.prepare("INSERT OR REPLACE INTO code_team_repos (team_id, repo, level) VALUES (?, ?, ?)").bind(team.id, body.repo, body.level).run();
+    await audit(env, orgId, me.id, "team.repo", `${team.name} ${body.repo} ${body.level}`);
+    return jsonResponse({ saved: true });
+  }
+  if (sub === "repos" && method === "DELETE" && target) {
+    await env.DB.prepare("DELETE FROM code_team_repos WHERE team_id = ? AND repo = ? COLLATE NOCASE").bind(team.id, target).run();
+    await audit(env, orgId, me.id, "team.repo.remove", `${team.name} ${target}`);
+    return jsonResponse({ removed: target });
   }
   return nope();
 }
@@ -1094,6 +1183,7 @@ async function settingsRoute(env, me, method, head, rest, url, body) {
       }
       await env.DB.prepare("DELETE FROM code_org_members WHERE org_id = ? AND user_id = ?").bind(o.id, me.id).run();
       await env.DB.prepare("DELETE FROM code_repo_access WHERE org_id = ? AND user_id = ?").bind(o.id, me.id).run();
+      await env.DB.prepare("DELETE FROM code_team_members WHERE user_id = ? AND team_id IN (SELECT id FROM code_teams WHERE org_id = ?)").bind(me.id, o.id).run();
       await env.DB.prepare("DELETE FROM code_agent_access WHERE owner_key = ? AND user_id = ?").bind(`o${o.id}`, me.id).run();
       await audit(env, o.id, me.id, "member.leave", me.account_id || "");
       await logActivity(env, me.id, "org.leave", o.name);

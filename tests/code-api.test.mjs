@@ -652,3 +652,29 @@ test("code: wiki and discussions reach the hub: read to look and to discuss, wri
   for (const p of ["wiki/Bad_Slug", "wiki/a/b", "discussions/x", "discussions/1/other"]) assert.equal((await w.max("GET", `r/studio/site/${p}`)).status, 404, p);
   assert.equal((await w.louisa("GET", "r/studio/site/wiki")).status, 404);
 });
+
+test("code: teams: admins make them; a team's grant raises its members' access; leaving the organization leaves its teams", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "repos", { owner: "studio", name: "site" });
+  for (const p of ["lena", "louisa"]) {
+    await w.max("POST", "orgs/studio/invites", { accountId: p });
+    await w[p]("POST", "invites/studio/accept");
+  }
+  assert.equal((await w.lena("POST", "orgs/studio/teams", { name: "Web" })).status, 403);
+  const t = await w.max("POST", "orgs/studio/teams", { name: "Web", description: "The site" });
+  assert.equal(t.status, 201, JSON.stringify(t.body));
+  assert.equal((await w.max("POST", "orgs/studio/teams", { name: "Web" })).status, 409);
+  const id = t.body.id;
+  assert.equal((await w.lena("GET", "r/studio/site")).status, 404, "default access is none");
+  assert.equal((await w.max("POST", `orgs/studio/teams/${id}/members`, { accountId: "lena" })).status, 200);
+  assert.equal((await w.max("POST", `orgs/studio/teams/${id}/members`, { accountId: "nobody" })).status, 404);
+  assert.equal((await w.max("POST", `orgs/studio/teams/${id}/repos`, { repo: "site", level: "write" })).status, 200);
+  assert.equal((await w.lena("GET", "r/studio/site")).body.level, "write");
+  assert.equal((await w.louisa("GET", "r/studio/site")).status, 404, "not in the team");
+  const teams = (await w.lena("GET", "orgs/studio/teams")).body.teams;
+  assert.deepEqual(teams.map((x) => [x.name, x.members.map((m) => m.accountId), x.repos.map((r) => `${r.repo}:${r.level}`)]), [["Web", ["lena"], ["site:write"]]]);
+  await w.lena("DELETE", `orgs/studio/members/lena`);
+  assert.deepEqual((await w.max("GET", "orgs/studio/teams")).body.teams[0].members, [], "leaving the organization leaves its teams");
+  assert.equal((await w.max("DELETE", `orgs/studio/teams/${id}`)).status, 200);
+});

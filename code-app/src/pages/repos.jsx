@@ -63,6 +63,7 @@ const ORG_TABS = [
   ["repositories", "Repositories", "repo"],
   ["projects", "Projects", "table"],
   ["people", "People", "account"],
+  ["teams", "Teams", "entity"],
 ];
 
 /** /code/<owner>[?tab=…]: a person's own page (only they reach it) or an organization's page (its members reach it), in tabs. */
@@ -114,6 +115,8 @@ export function Owner({ me, owner }) {
         <OwnerOrgs {...props} />
       ) : tab === "people" ? (
         <OwnerPeople {...props} />
+      ) : tab === "teams" ? (
+        <OwnerTeams {...props} />
       ) : (
         <OwnerOverview {...props} />
       )}
@@ -234,6 +237,32 @@ function OwnerOrgs({ me }) {
         <Row key={o.name} href={`/code/${enc(o.name)}`} mark={<RepoMark name={o.name} />} title={o.name} meta={[o.role]} />
       ))}
     </List>
+  );
+}
+
+function OwnerTeams({ owner, admin }) {
+  const data = useData(() => api(`/api/code/orgs/${enc(owner)}/teams`), `${owner}-teams`);
+  if (data.error) return <ErrorState error={data.error} onRetry={data.reload} what="Teams" />;
+  if (!data.data) return <Loading rows={3} />;
+  return (
+    <>
+      {admin ? (
+        <p>
+          <Button variant="secondary" href={`/code/organizations/${enc(owner)}/teams`}>
+            Manage teams
+          </Button>
+        </p>
+      ) : null}
+      {!data.data.teams.length ? (
+        <Empty title="No teams" />
+      ) : (
+        <List label="Teams">
+          {data.data.teams.map((t) => (
+            <Row key={t.id} mark={<RepoMark name={t.name} />} title={t.name} meta={[t.members.map((m) => m.accountId).join(", ") || "no members", ...t.repos.map((r) => `${r.repo} · ${r.level}`)]} />
+          ))}
+        </List>
+      )}
+    </>
   );
 }
 

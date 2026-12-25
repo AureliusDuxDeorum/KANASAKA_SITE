@@ -48,6 +48,12 @@ export async function accessFor(env, user, owner, repo = null) {
   if (repo) {
     const a = await env.DB.prepare("SELECT level FROM code_repo_access WHERE org_id = ? AND repo = ? COLLATE NOCASE AND user_id = ?").bind(owner.orgId, repo, user.id).first();
     if (a) level = a.level;
+    const t = await env.DB.prepare(
+      "SELECT r.level FROM code_team_repos r JOIN code_teams t ON t.id = r.team_id JOIN code_team_members m ON m.team_id = t.id WHERE t.org_id = ? AND r.repo = ? COLLATE NOCASE AND m.user_id = ?",
+    )
+      .bind(owner.orgId, repo, user.id)
+      .all();
+    for (const g of t.results || []) if (rank(g.level) > rank(level)) level = g.level;
   }
   return { level, role: "member", mayCreate: Boolean(m.may_create), runnerCap: m.runner_cap_seconds ?? null, member: true };
 }
