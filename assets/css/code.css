@@ -450,8 +450,10 @@
   position: fixed;
   z-index: 260;
 }
+/* The menu sits above its own click-catcher (the clear scrim shares this fixed layer). */
 .code-newmenu .code-menu {
-  position: static;
+  position: relative;
+  z-index: 141;
 }
 .code-menu-open {
   display: none;

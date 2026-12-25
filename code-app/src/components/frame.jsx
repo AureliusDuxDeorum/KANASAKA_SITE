@@ -72,8 +72,9 @@ export function CodeShell({ me, route, context, counts = {}, children }) {
     const onNew = (e) => {
       if (e.button !== 0 || e.metaKey || e.ctrlKey) return;
       e.preventDefault();
-      const r = cta.getBoundingClientRect();
-      setNewMenu((m) => (m ? null : { top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) }));
+      // Hung from the header's frame: the menu's top border is the header's bottom line, its right edge the header's.
+      const r = (cta.closest(".site-header") || cta).getBoundingClientRect();
+      setNewMenu((m) => (m ? null : { top: r.bottom - 1, right: Math.max(8, document.documentElement.clientWidth - r.right) }));
     };
     const search = document.querySelector(".site-header .terminal-link");
     const onSearch = (e) => {
