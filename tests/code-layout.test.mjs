@@ -75,6 +75,11 @@ const PAGES = () => [
   ...["secrets", "webhooks", "webhooks/new", "deploy-keys"].map((v) => `/code/${repo}/settings/${v}`),
   "/code/settings/ssh-keys",
   "/code/settings/gpg-keys",
+  "/code/gists",
+  "/code/gists/new",
+  ...(found.gist ? [`/code/gists/${found.gist}`] : []),
+  ...["wiki", "wiki/new", "wiki/home", "wiki/home/history", "discussions", "discussions/new"].map((v) => `/code/${repo}/${v}`),
+  ...(found.discussion ? [`/code/${repo}/discussions/${found.discussion}`] : []),
   "/code/stars",
   ...["fork", "contribute"].map((v) => `/code/${repo}/code/${v}`),
   ...["forks", "stargazers", "watchers"].map((v) => `/code/${repo}/insights/${v}`),
@@ -105,6 +110,8 @@ before(async () => {
   found.project = (await get("projects"))?.boards?.[0]?.id;
   found.workflow = (await get("actions"))?.workflows?.[0]?.file;
   found.agent = (await get("agents"))?.agents?.[0]?.id;
+  found.discussion = (await get("discussions"))?.discussions?.[0]?.number;
+  found.gist = (await (await context.request.get(`${base}/api/code/gists`)).json().catch(() => null))?.gists?.[0]?.id;
 });
 after(async () => {
   await browser?.close();

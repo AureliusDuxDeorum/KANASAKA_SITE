@@ -138,6 +138,7 @@ export async function onRequest({ request, env, params }) {
     if (!owner) return nope();
     const acc = await accessFor(env, me, owner, repo);
     if (rank(acc.level) < rank("read")) return nope();
+    if (what === "wiki" || what === "discussions") return wikiRoute(env, me, owner, repo, acc, method, what, more, url, body);
     if (what === "fork" || what === "forks" || what === "contribute") return forkRoute(env, me, owner, repo, acc, method, what, more, body);
     if (what === "star" || what === "stargazers" || what === "watchers") return socialRoute(env, me, owner, repo, acc, method, what, more, body);
     if (what === "projects" || what === "security" || what === "insights") return workspaceRoute(env, me, owner, repo, acc, method, what, more, url, body);
@@ -205,6 +206,7 @@ export async function onRequest({ request, env, params }) {
   }
 
   if (head === "inbox") return inboxRoute(env, me, method, rest, url, body);
+  if (head === "gists") return gistsRoute(env, me, method, rest, body);
   if (head === "orgs") return orgs(env, me, method, rest, body);
   if (head === "invites") return invites(env, me, method, rest);
   if (["prefs", "activity", "connections", "sessions", "leave-orgs", "ssh-keys", "stars", "gpg-keys"].includes(head)) return settingsRoute(env, me, method, head, rest, url, body);
@@ -337,6 +339,80 @@ async function issuesRoute(env, me, owner, repo, acc, method, what, more, url, b
   }
   const sub = [what, ...more.map((m) => encodeURIComponent(m))].join("/");
   return fromHub(await hubCall(env, id, `/repos/${encodeURIComponent(repo)}/${sub}${url.search}`, { method, body: method === "POST" ? body : undefined }));
+}
+
+// ── Wiki and discussions (kept by the hub) ──
+
+async function wikiRoute(env, me, owner, repo, acc, method, what, more, url, body) {
+  const ok =
+    what === "wiki"
+      ? more.length <= 2 && (more[0] === undefined || /^[a-z0-9-]{1,100}$/.test(more[0])) && (more[1] === undefined || more[1] === "history")
+      : more.length <= 2 && (more[0] === undefined || /^\d{1,9}$/.test(more[0])) && (more[1] === undefined || more[1] === "answer");
+  if (!ok) return nope();
+  // Discussing needs read; the wiki's pages are changed by writers (the hub checks both again).
+  if (what === "wiki" && method !== "GET" && rank(acc.level) < rank("write")) return forbidden(`This needs write access to ${owner.name}/${repo}.`);
+  return fromHub(await hubCall(env, hubIdentity(me, owner, acc), `/repos/${encodeURIComponent(repo)}/${[what, ...more].join("/")}${url.search}`, { method, body: method === "POST" ? body : undefined }));
+}
+
+// ── Gists: a person's snippets ──
+
+const GIST_TOTAL = 512 * 1024;
+const GIST_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+
+function cleanGistFiles(files) {
+  if (!Array.isArray(files) || !files.length || files.length > 20) return { error: "A gist has 1 to 20 files." };
+  const names = new Set();
+  let total = 0;
+  const out = [];
+  for (const f of files) {
+    const name = String(f?.name || "");
+    if (!GIST_FILE.test(name)) return { error: "A file name is letters, digits, dot, dash and underscore." };
+    if (names.has(name.toLowerCase())) return { error: "Two files have the same name." };
+    names.add(name.toLowerCase());
+    const content = String(f?.content ?? "");
+    total += content.length;
+    out.push({ name, content });
+  }
+  if (total > GIST_TOTAL) return { error: "A gist is at most 512 KB." };
+  return { files: out };
+}
+
+async function gistsRoute(env, me, method, rest, body) {
+  const [id] = rest;
+  if (rest.length > 1 || (id !== undefined && !/^[0-9a-f]{20,40}$/.test(id))) return nope();
+  const shape = (g, withFiles) => ({ id: g.id, description: g.description, visibility: g.visibility, mine: g.user_id === me.id, owner: g.owner, created_at: g.created_at, updated_at: g.updated_at, ...(withFiles ? { files: JSON.parse(g.files) } : { names: JSON.parse(g.files).map((f) => f.name) }) });
+  if (!id) {
+    if (method === "GET") {
+      const { results } = await env.DB.prepare("SELECT g.*, u.account_id AS owner FROM code_gists g JOIN users u ON u.id = g.user_id WHERE g.user_id = ? ORDER BY g.updated_at DESC LIMIT 200").bind(me.id).all();
+      return jsonResponse({ gists: (results || []).map((g) => shape(g, false)) });
+    }
+    if (method !== "POST") return nope();
+    const f = cleanGistFiles(body.files);
+    if (f.error) return errorResponse(f.error, 400);
+    if ((await env.DB.prepare("SELECT COUNT(*) AS n FROM code_gists WHERE user_id = ?").bind(me.id).first()).n >= 500) return errorResponse("At most 500 gists.", 409);
+    const gid = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    await env.DB.prepare("INSERT INTO code_gists (id, user_id, description, visibility, files) VALUES (?, ?, ?, ?, ?)").bind(gid, me.id, String(body.description || "").slice(0, 350), body.visibility === "link" ? "link" : "private", JSON.stringify(f.files)).run();
+    return jsonResponse({ id: gid }, 201);
+  }
+  const g = await env.DB.prepare("SELECT g.*, u.account_id AS owner FROM code_gists g JOIN users u ON u.id = g.user_id WHERE g.id = ?").bind(id).first();
+  // Someone else's private gist, and every change to someone else's, are simply not there.
+  if (!g || (g.user_id !== me.id && (g.visibility !== "link" || method !== "GET"))) return nope();
+  if (method === "GET") return jsonResponse(shape(g, true));
+  if (method === "DELETE") {
+    await env.DB.prepare("DELETE FROM code_gists WHERE id = ?").bind(id).run();
+    return jsonResponse({ deleted: id });
+  }
+  if (method !== "POST") return nope();
+  let files = g.files;
+  if (body.files !== undefined) {
+    const f = cleanGistFiles(body.files);
+    if (f.error) return errorResponse(f.error, 400);
+    files = JSON.stringify(f.files);
+  }
+  const description = body.description === undefined ? g.description : String(body.description).slice(0, 350);
+  const visibility = body.visibility === undefined ? g.visibility : body.visibility === "link" ? "link" : "private";
+  await env.DB.prepare("UPDATE code_gists SET description = ?, visibility = ?, files = ?, updated_at = datetime('now') WHERE id = ?").bind(description, visibility, files, id).run();
+  return jsonResponse(shape({ ...g, description, visibility, files }, true));
 }
 
 // ── Forks ──

@@ -157,6 +157,8 @@ function Features({ owner, repo, settings }) {
       <Switch label="Issues" value={s.features.issues} onChange={(v) => saveSettings(owner, repo, settings, { features: { issues: v } })} />
       <Switch label="Projects" value={s.features.projects} onChange={(v) => saveSettings(owner, repo, settings, { features: { projects: v } })} />
       <Switch label="Actions" value={s.features.actions} onChange={(v) => saveSettings(owner, repo, settings, { features: { actions: v } })} />
+      <Switch label="Wiki" value={s.features.wiki !== false} onChange={(v) => saveSettings(owner, repo, settings, { features: { wiki: v } })} />
+      <Switch label="Discussions" value={s.features.discussions !== false} onChange={(v) => saveSettings(owner, repo, settings, { features: { discussions: v } })} />
     </>
   ));
 }

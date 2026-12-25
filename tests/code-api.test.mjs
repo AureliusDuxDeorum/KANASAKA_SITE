@@ -619,3 +619,36 @@ test("code: GPG keys are added and listed by fingerprint; a commit's page says w
   assert.deepEqual(shown.verification, { verified: false, reason: "unsigned" });
   assert.equal((await w.max("DELETE", `gpg-keys/${add.body.keys[0].id}`)).status, 200);
 });
+
+test("code: gists: yours alone unless shared by link; files are checked; only you change them", async () => {
+  const w = await world();
+  const made = await w.max("POST", "gists", { description: "Notes", files: [{ name: "a.md", content: "# A" }, { name: "b.js", content: "x()" }] });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  const id = made.body.id;
+  assert.match(id, /^[0-9a-f]{20,}$/);
+  assert.equal((await w.lena("GET", `gists/${id}`)).status, 404, "private: only its owner");
+  assert.equal((await w.max("POST", `gists/${id}`, { visibility: "link" })).status, 200);
+  assert.deepEqual((await w.lena("GET", `gists/${id}`)).body.files.map((f) => f.name), ["a.md", "b.js"]);
+  assert.equal((await w.lena("POST", `gists/${id}`, { description: "mine" })).status, 404);
+  assert.equal((await w.lena("DELETE", `gists/${id}`)).status, 404);
+  for (const bad of [[], [{ name: "../x", content: "x" }], [{ name: "a", content: "x".repeat(600 * 1024) }], [{ name: "a", content: "1" }, { name: "a", content: "2" }]]) assert.equal((await w.max("POST", "gists", { files: bad })).status, 400, JSON.stringify(bad).slice(0, 40));
+  assert.deepEqual((await w.max("GET", "gists")).body.gists.map((g) => g.id), [id]);
+  assert.deepEqual((await w.lena("GET", "gists")).body.gists, []);
+  assert.equal((await w.max("DELETE", `gists/${id}`)).status, 200);
+  assert.equal((await w.max("GET", "names/gists")).body.free, false);
+});
+
+test("code: wiki and discussions reach the hub: read to look and to discuss, write to edit the wiki", async () => {
+  const w = await world();
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "repos", { owner: "studio", name: "site" });
+  await w.max("POST", "orgs/studio/invites", { accountId: "lena" });
+  await w.lena("POST", "invites/studio/accept");
+  await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "read" });
+  for (const p of ["wiki", "wiki/home", "wiki/home/history", "discussions", "discussions/3"]) assert.equal((await w.lena("GET", `r/studio/site/${p}`)).status, 200, p);
+  assert.equal((await w.lena("POST", "r/studio/site/wiki", { title: "x" })).status, 403);
+  assert.equal((await w.lena("POST", "r/studio/site/discussions", { title: "x", category: "qa" })).status, 200);
+  assert.equal((await w.lena("POST", "r/studio/site/discussions/3/answer", { comment: 1 })).status, 200);
+  for (const p of ["wiki/Bad_Slug", "wiki/a/b", "discussions/x", "discussions/1/other"]) assert.equal((await w.max("GET", `r/studio/site/${p}`)).status, 404, p);
+  assert.equal((await w.louisa("GET", "r/studio/site/wiki")).status, 404);
+});

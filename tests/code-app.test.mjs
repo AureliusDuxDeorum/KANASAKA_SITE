@@ -56,8 +56,11 @@ test("code: the routes are the plan's", () => {
   assert.deepEqual(match("/code/studio"), { name: "owner", params: { owner: "studio" } });
   assert.deepEqual(match("/code/studio/site"), { name: "repo", params: { owner: "studio", repo: "site", section: "overview", rest: [] } });
   assert.deepEqual(match("/code/studio/site/code/src/main.ts").params.rest, ["src", "main.ts"]);
-  for (const s of ["overview", "code", "issues", "pulls", "agents", "actions", "projects", "security", "insights", "settings", "inbox"]) assert.equal(match(`/code/a/b/${s}`).params.section, s);
-  assert.equal(match("/code/a/b/wiki").name, "notfound");
+  for (const s of ["overview", "code", "issues", "pulls", "discussions", "agents", "actions", "projects", "wiki", "security", "insights", "settings", "inbox"]) assert.equal(match(`/code/a/b/${s}`).params.section, s);
+  assert.equal(match("/code/a/b/nonsense").name, "notfound");
+  for (const [p, n] of [["/code/stars", "stars"], ["/code/gists", "gists"], ["/code/projects", "projects"], ["/code/organizations", "organizations"]]) assert.equal(match(p).name, n, p);
+  assert.deepEqual(match("/code/gists/0123456789abcdef0123").params, { id: "0123456789abcdef0123" });
+  assert.deepEqual(match("/code/gists/new").params, { view: "new" });
 });
 
 test("code: the app's source is never published, and its pages are not in the sitemap", () => {

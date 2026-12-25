@@ -2390,3 +2390,6 @@ html[data-code-font="system"] :is(.code-black, .code-lines, .code-diff-table) {
     display: none;
   }
 }
+.code-answer {
+  margin: var(--space-6) 0;
+}

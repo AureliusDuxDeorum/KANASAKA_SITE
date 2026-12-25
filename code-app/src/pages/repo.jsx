@@ -16,6 +16,7 @@ import { SecuritySection } from "./security.jsx";
 import { RepoSettings } from "./repo-settings.jsx";
 import { InsightsSection } from "./insights.jsx";
 import { InboxPage } from "./inbox.jsx";
+import { DiscussionsSection, WikiSection } from "./wiki.jsx";
 
 export function Repo({ me, params, refreshMe }) {
   const { owner, repo, section } = params;
@@ -33,7 +34,7 @@ export function Repo({ me, params, refreshMe }) {
   if (info.data) rememberInfo(owner, repo, info.data);
   if (moved) return <GlobalPage title="Not found"><NotFound /></GlobalPage>;
   if (!info.data) return <RepoFrame owner={owner} repo={repo} section={section}>{info.error && info.error.status !== 404 ? <ErrorState error={info.error} onRetry={info.reload} what={repo} /> : <Loading rows={4} />}</RepoFrame>;
-  const off = info.data.settings?.features && { issues: !info.data.settings.features.issues, projects: !info.data.settings.features.projects, actions: !info.data.settings.features.actions }[section];
+  const off = info.data.settings?.features && { issues: !info.data.settings.features.issues, projects: !info.data.settings.features.projects, actions: !info.data.settings.features.actions, wiki: info.data.settings.features.wiki === false, discussions: info.data.settings.features.discussions === false }[section];
   if (off)
     return (
       <RepoFrame owner={owner} repo={repo} section={section}>
@@ -49,6 +50,8 @@ export function Repo({ me, params, refreshMe }) {
   if (section === "insights") return <InsightsSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} />;
   if (section === "actions") return <ActionsSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} />;
   if (section === "agents") return <AgentsSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} />;
+  if (section === "wiki") return <WikiSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} />;
+  if (section === "discussions") return <DiscussionsSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} me={me} />;
   if (section === "pulls") return <PullsSection owner={owner} repo={repo} info={info.data} rest={params.rest || []} me={me} />;
   if (section === "settings") return <RepoSettings me={me} owner={owner} repo={repo} info={info.data} reload={info.reload} refreshMe={refreshMe} rest={params.rest || []} />;
   return (

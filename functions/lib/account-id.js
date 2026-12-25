@@ -32,6 +32,7 @@ const RESERVED_ACCOUNT_IDS = {
   projects: true,
   organizations: true,
   stars: true,
+  gists: true,
   organizations: true,
   git: true,
 };
