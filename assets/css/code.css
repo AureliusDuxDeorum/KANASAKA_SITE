@@ -1571,6 +1571,8 @@ a.code-row:hover .code-status {
 /* Code search: a file's path, then its matching lines with their numbers. */
 .code-search-hit {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: var(--space-1);
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--color-border-light);

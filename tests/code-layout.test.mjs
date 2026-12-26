@@ -86,6 +86,14 @@ const PAGES = () => [
   `/code/${repo}/issues`,
   ...["", "?tab=repositories", "?tab=projects", "?tab=organizations"].map((t) => `/code/${repo.split("/")[0]}${t}`),
   ...(org ? [`/code/${org}`, `/code/${org}?tab=people`, `/code/organizations/${org}/members`, `/code/organizations/${org}/invitations`, `/code/organizations/${org}/access`, `/code/organizations/${org}/audit`] : []),
+  ...["rules", "rules/new", "environments", "environments/production"].map((v) => `/code/${repo}/settings/${v}`),
+  ...(found.ruleset ? [`/code/${repo}/settings/rules/${found.ruleset}`] : []),
+  `/code/${repo}/pulls/queue`,
+  `/code/${repo}/insights/traffic`,
+  `/code/${repo}/code/search?q=a`,
+  "/code/search/code?q=a",
+  ...(found.project ? [`/code/${repo}/projects/${found.project}?view=roadmap`] : []),
+  ...(org ? [`/code/organizations/${org}/teams`, `/code/${org}?tab=teams`] : []),
   "/code/design",
 ];
 let browser;
@@ -112,6 +120,7 @@ before(async () => {
   found.agent = (await get("agents"))?.agents?.[0]?.id;
   found.discussion = (await get("discussions"))?.discussions?.[0]?.number;
   found.gist = (await (await context.request.get(`${base}/api/code/gists`)).json().catch(() => null))?.gists?.[0]?.id;
+  found.ruleset = (await (await context.request.get(`${base}/api/code/r/${repo}/rulesets`)).json().catch(() => null))?.rulesets?.[0]?.id;
 });
 after(async () => {
   await browser?.close();

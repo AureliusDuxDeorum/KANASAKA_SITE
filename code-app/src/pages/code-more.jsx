@@ -274,7 +274,7 @@ export function SearchHits({ hits, href }) {
             {f.label || f.path}
           </a>
           {f.lines.length ? (
-            <ol class="code-search-lines code-mono">
+            <ol class="code-search-lines code-mono code-scroll">
               {f.lines.map((l) => (
                 <li key={l.n}>
                   <a href={`${href(f)}#L${l.n}`}>
