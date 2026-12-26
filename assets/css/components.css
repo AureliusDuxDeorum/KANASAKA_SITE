@@ -190,6 +190,13 @@
   white-space: nowrap;
 }
 
+/* the version of a download the site holds (assets/js/dl-version.js fills it): a quiet tag in the machine face */
+.badge--version {
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 /* the Alpha and Beta tags: ice grey fill, dark text, in every theme */
 .badge--alpha,
 .badge--beta {

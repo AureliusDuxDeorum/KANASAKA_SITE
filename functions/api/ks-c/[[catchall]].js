@@ -57,8 +57,20 @@ export async function onRequestGet(context) {
         if (/^[0-9a-f]{64}$/.test(hash)) sha256[id] = hash;
       }),
     );
+    // The version of each file, written beside it when it was published. A desktop file published before these were recorded is the
+    // release's; the phone app has its own version, so it is never taken from the release.
+    const versions = {};
+    await Promise.all(
+      Object.entries(PLATFORMS).map(async ([id, config]) => {
+        const sidecar = await env.INSTALLERS.get(`${config.key}.version`);
+        const v = sidecar ? (await sidecar.text()).trim() : "";
+        if (/^\d+\.\d+\.\d+$/.test(v)) versions[id] = v;
+        else if (id !== "android-remote" && /^\d+\.\d+\.\d+$/.test(String(release.version || ""))) versions[id] = release.version;
+      }),
+    );
     return jsonResponse({
       version: release.version,
+      versions,
       notes: release.notes || "",
       pub_date: release.pub_date || null,
       downloads,

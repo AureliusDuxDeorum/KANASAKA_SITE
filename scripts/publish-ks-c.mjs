@@ -9,8 +9,11 @@
 // platform is one of: windows-setup, windows-exe, windows-msi, linux-deb, linux-rpm,
 // linux-appimage, android-remote (the KS_C Remote app)
 //
-// Give the version (for example 1.0.0) on the last platform of a release: it
-// writes installers/ks-c/version.json, which /api/ks-c/version.json serves.
+// Give the file's version (for example 1.0.0) every time: it is written beside the
+// file (<key>.version) and the downloads pages tag the file with it. Give notes too
+// on the last desktop file of a release: that writes installers/ks-c/version.json,
+// the release record /api/ks-c/version.json serves. The phone app (android-remote)
+// has its own version and never writes the release record.
 // There is no updater manifest: KS_C's own signed updates come from its release
 // host, these are the plain downloads on /downloads/.
 
@@ -75,7 +78,15 @@ fs.unlinkSync(shaPath);
 console.log(`[r2] SHA-256 ${sha256}`);
 
 if (version) {
-  const record = { version, notes: notes || "", pub_date: new Date().toISOString() };
+  const verPath = path.join(os.tmpdir(), "ks-c-upload.version");
+  fs.writeFileSync(verPath, `${version}\n`);
+  runRemote(`npx wrangler r2 object put ${bucket}/${remoteKey}.version --file=${JSON.stringify(verPath)} --content-type=text/plain`);
+  fs.unlinkSync(verPath);
+  console.log(`[r2] Version ${version}`);
+}
+
+if (version && notes && platform !== "android-remote") {
+  const record = { version, notes, pub_date: new Date().toISOString() };
   const tmpPath = path.join(os.tmpdir(), "ks-c-version.json");
   fs.writeFileSync(tmpPath, JSON.stringify(record, null, 2));
   console.log(`[r2] Publishing release record: ${version}`);
