@@ -47,6 +47,7 @@ const REPO = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const JOB = /^[a-f0-9]{32}$/;
 const MAX_BODY = 20 * 1024 * 1024;
 const nope = () => errorResponse("Not found.", 404);
+const APP_NAMES = { "ks-d": "KS_D", "ks-c1": "KS_C", "ks-c1-mobile": "KS_C phone" };
 const forbidden = (msg = "You may not do that here.") => errorResponse(msg, 403);
 const fromHub = (r) => jsonResponse(r.body ?? { error: "The repo service did not answer." }, r.body ? r.status : 502);
 
@@ -67,12 +68,13 @@ export async function onRequest({ request, env, params }) {
     if (bad) return bad;
   }
   // The site, and the KS_D app and KS_C (desktop and phone) with their own sessions: KS_C picks KS_Cloud repos and runs cloud tasks.
-  const { user } = await ownerFrom(request, env, ["ks-d", "ks-c1", "ks-c1-mobile"]);
+  const { user, client } = await ownerFrom(request, env, ["ks-d", "ks-c1", "ks-c1-mobile"]);
   if (!user) return errorResponse("Log in to use Code.", 401);
   const full = await env.DB.prepare("SELECT id, email, account_id, display_name, tos_version FROM users WHERE id = ?").bind(user.id).first();
   // The Terms changed: Code waits until this account has accepted them again (the site shows them).
   if (full && full.tos_version !== CURRENT_TOS_VERSION) return jsonResponse({ error: "Accept the updated Terms of Service first.", terms: true }, 403);
-  const me = { ...user, ...full };
+  // In the security log an app's action is the person's, named with the app it came from.
+  const me = { ...user, ...full, actor: { kind: "person", name: APP_NAMES[client] || "" } };
   const parts = [].concat(params.path || []).map((p) => String(p));
   const url = new URL(request.url);
   let body = {};
@@ -727,7 +729,7 @@ async function cloudTasksRoute(env, me, owner, repo, acc, method, more, url, bod
   if (method === "POST" && rank(acc.level) < rank("write")) return forbidden(`Cloud tasks need write access to ${owner.name}/${repo}.`);
   const path = `/repos/${encodeURIComponent(repo)}/cloud-tasks${task ? `/${task}` : ""}${act ? `/${act}` : ""}${method === "GET" && task ? url.search : ""}`;
   const r = await hubCall(env, hubIdentity(me, owner, acc), path, { method, body: method === "POST" ? body : undefined });
-  if (r.status < 300 && method === "POST" && !task) await logActivity(env, me.id, "cloud-task.start", `${owner.name}/${repo}`);
+  if (r.status < 300 && method === "POST" && (!task || act === "stop")) await logActivity(env, me.id, task ? "cloud-task.stop" : "cloud-task.start", `${owner.name}/${repo}`, me.actor);
   return fromHub(r);
 }
 
@@ -742,7 +744,9 @@ async function gitTokenRoute(request, env, me, body) {
   const acc = await accessFor(env, me, owner, body.repo);
   if (rank(acc.level) < rank("read")) return nope();
   if (rank(acc.level) < rank(access)) return forbidden(`You may only read ${owner.name}/${body.repo}.`);
-  return jsonResponse(await mintShortGitToken(env, { userId: me.id, sessionId: app.session.id, ownerKey: owner.key, repo: body.repo, access }));
+  const made = await mintShortGitToken(env, { userId: me.id, sessionId: app.session.id, ownerKey: owner.key, repo: body.repo, access });
+  await logActivity(env, me.id, "git-token.mint", `${owner.name}/${body.repo} · ${access}`, me.actor);
+  return jsonResponse(made);
 }
 
 /** A person's model keys for cloud tasks, kept sealed in their own hub account: a key goes in, only provider names come out. */
@@ -755,12 +759,12 @@ async function modelKeysRoute(env, me, method, rest, body) {
     const key = typeof body.key === "string" ? body.key.trim() : "";
     if (!key || key.length > 4096) return errorResponse("Paste the key.");
     const r = await hubCall(env, id, `/account/model-keys/${provider}`, { method, body: { key } });
-    if (r.status < 300) await logActivity(env, me.id, "model-key.save", provider);
+    if (r.status < 300) await logActivity(env, me.id, "model-key.save", provider, me.actor);
     return fromHub(r);
   }
   if (method === "DELETE") {
     const r = await hubCall(env, id, `/account/model-keys/${provider}`, { method });
-    if (r.status < 300) await logActivity(env, me.id, "model-key.delete", provider);
+    if (r.status < 300) await logActivity(env, me.id, "model-key.delete", provider, me.actor);
     return fromHub(r);
   }
   return nope();

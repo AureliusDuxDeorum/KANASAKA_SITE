@@ -37,7 +37,7 @@ export async function ownerFrom(request, env, clients = ["ks-d"]) {
   const { user } = await resolveSession(request, env);
   if (user) return { user, via: "web" };
   const app = await resolveAppSession(request, env);
-  if (app.user && clients.includes(app.session?.client)) return { user: app.user, via: "app" };
+  if (app.user && clients.includes(app.session?.client)) return { user: app.user, via: "app", client: app.session.client };
   return { user: null };
 }
 

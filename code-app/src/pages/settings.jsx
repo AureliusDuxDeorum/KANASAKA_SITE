@@ -527,6 +527,8 @@ const ACTIONS = {
   "model-key.save": "Saved a model key",
   "model-key.delete": "Removed a model key",
   "cloud-task.start": "Started a cloud task",
+  "cloud-task.stop": "Stopped a cloud task",
+  "git-token.mint": "Made a git token for KS_C",
   "repo.fork": "Forked a repo",
 };
 
@@ -538,7 +540,7 @@ function Log({ agent }) {
   return (
     <List label={agent ? "Agent activity" : "Security log"}>
       {list.data.events.map((e) => (
-        <Row key={e.id} mark={<StatusMark status={e.kind === "agent" ? "draft" : "open"} />} title={ACTIONS[e.action] || e.action} meta={[e.kind === "agent" ? e.actor : "you", e.target || null]} end={ago(Date.parse(e.at.replace(" ", "T") + "Z"))} />
+        <Row key={e.id} mark={<StatusMark status={e.kind === "agent" ? "draft" : "open"} />} title={ACTIONS[e.action] || e.action} meta={[e.kind === "agent" ? e.actor : e.actor ? `you, in ${e.actor}` : "you", e.target || null]} end={ago(Date.parse(e.at.replace(" ", "T") + "Z"))} />
       ))}
     </List>
   );

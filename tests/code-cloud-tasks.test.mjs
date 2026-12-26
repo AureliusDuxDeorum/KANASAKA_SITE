@@ -120,3 +120,18 @@ test("KS_C phone: its own session reaches KS_Cloud as the person, to run cloud t
   assert.equal((await call("POST", "r/studio/site/cloud-tasks", start)).status, 201);
   assert.equal(w.hub.last().headers["x-ksd-user"], `u${w.people.lena.id}`);
 });
+
+test("security log: starting and stopping cloud tasks is logged with the app that did it", async () => {
+  const w = await world();
+  const ksc = (await createAppSession(w.env, { userId: w.people.lena.id, client: "ks-c1", device: "Laptop" })).token;
+  const call = (method, path, body) => code({ request: req("/api/cloud/" + path, { method, origin: null, headers: { Authorization: `Bearer ${ksc}` }, body }), env: w.env, params: { path: path.split("/").filter(Boolean) } });
+  assert.equal((await call("POST", "r/studio/site/cloud-tasks", start)).status, 201);
+  assert.equal((await call("POST", `r/studio/site/cloud-tasks/${TASK}/stop`, {})).status, 200);
+  await w.lena("POST", `r/studio/site/cloud-tasks/${TASK}/stop`, {});
+  const { results } = await w.env.DB.prepare("SELECT action, target, actor_kind, actor_name FROM code_activity WHERE user_id = ? AND action LIKE 'cloud-task.%' ORDER BY id").bind(w.people.lena.id).all();
+  assert.deepEqual(results.map((r) => [r.action, r.target, r.actor_kind, r.actor_name]), [
+    ["cloud-task.start", "studio/site", "person", "KS_C"],
+    ["cloud-task.stop", "studio/site", "person", "KS_C"],
+    ["cloud-task.stop", "studio/site", "person", ""],
+  ]);
+});

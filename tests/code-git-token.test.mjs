@@ -97,3 +97,11 @@ test("git token: it ends after an hour, with its session, and when the person lo
   await w.env.DB.prepare("DELETE FROM app_sessions WHERE id = ?").bind(lena.device).run();
   assert.equal((await w.git(b, "studio/site.git/info/refs?service=git-upload-pack", "GET")).status, 401, "signed out");
 });
+
+test("git token: each one made is in the security log, with KS_C as the app", async () => {
+  const w = await world();
+  const lena = await w.app("lena");
+  await w.mint({ Authorization: `Bearer ${lena.token}` }, { owner: "studio", repo: "site", access: "write" });
+  const { results } = await w.env.DB.prepare("SELECT action, target, actor_name FROM code_activity WHERE user_id = ? AND action = 'git-token.mint'").bind(w.people.lena.id).all();
+  assert.deepEqual(results.map((r) => [r.action, r.target, r.actor_name]), [["git-token.mint", "studio/site · write", "KS_C"]]);
+});
