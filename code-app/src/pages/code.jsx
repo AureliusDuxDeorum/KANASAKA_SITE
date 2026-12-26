@@ -9,7 +9,7 @@
  * contributors). Every view has the Code sub-menu on top.
  */
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { api, ago, bytes, repoApi, repoPath } from "../lib.js";
+import { api, ago, bytes, repoApi, repoPath, taskHref } from "../lib.js";
 import { navigate } from "../router.js";
 import { RepoFrame } from "../components/frame.jsx";
 import { Black, Button, Dialog, Empty, ErrorState, Icon, List, Loading, NotFound, Row, Select, Toggle, toast } from "../components/ui.jsx";
@@ -493,6 +493,11 @@ function CommitView({ owner, repo, sha, base }) {
           ) : null}
         </h2>
         {body.join("\n").trim() ? <pre class="code-commit-body">{body.join("\n").trim()}</pre> : null}
+        {c.data.task ? (
+          <p>
+            Made by task <a href={taskHref(owner, repo, c.data.task)}>{c.data.task.name || c.data.task.id.slice(0, 8)}</a>
+          </p>
+        ) : null}
         <p class="code-mono">
           {c.data.author} · {new Date(c.data.at).toISOString().slice(0, 16).replace("T", " ")} · {c.data.oid.slice(0, 12)}
           {c.data.parents.map((p) => (

@@ -6,7 +6,7 @@
  *   branches[/yours|active|stale|all]        new-branch ?from=           commit/<sha>/files
  */
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { api, ago, bytes, repoApi, repoPath } from "../lib.js";
+import { api, ago, bytes, repoApi, repoPath, taskHref } from "../lib.js";
 import { navigate } from "../router.js";
 import { Black, Button, Empty, ErrorState, Facts, Icon, List, Loading, NotFound, Row, Select, Toggle, toast } from "../components/ui.jsx";
 import { Markdown } from "../markdown.jsx";
@@ -73,9 +73,19 @@ export function Blame({ owner, repo, info, ref, path, base }) {
                   <tr key={i} class={first ? "is-first" : ""}>
                     <td class="code-blame-who">
                       {first ? (
-                        <a href={`${base}/commit/${l.commit}`} title={c.message}>
-                          {short(l.commit)} {c.author} · {ago(c.at)}
-                        </a>
+                        <>
+                          <a href={`${base}/commit/${l.commit}`} title={c.message}>
+                            {short(l.commit)} {c.author} · {ago(c.at)}
+                          </a>
+                          {c.task && bl.data.tasks?.[c.task] ? (
+                            <>
+                              {" · "}
+                              <a href={taskHref(owner, repo, bl.data.tasks[c.task])} title={bl.data.tasks[c.task].name || "The task that made this change"}>
+                                task
+                              </a>
+                            </>
+                          ) : null}
+                        </>
                       ) : null}
                     </td>
                     <td class="code-lines-num">{i + 1}</td>

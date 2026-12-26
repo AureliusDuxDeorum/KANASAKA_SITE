@@ -6,7 +6,7 @@
  * Anyone who may read opens pulls, reviews and comments; changing others' pulls needs write; merging needs maintain.
  */
 import { useEffect, useState } from "preact/hooks";
-import { api, ago, repoApi, repoPath } from "../lib.js";
+import { api, ago, repoApi, repoPath, taskHref } from "../lib.js";
 import { navigate } from "../router.js";
 import { RepoFrame } from "../components/frame.jsx";
 import { Button, Dialog, Empty, ErrorState, Facts, FilterBar, List, Loading, NotFound, Row, Select, StatusMark, Toggle, toast } from "../components/ui.jsx";
@@ -497,6 +497,11 @@ function Conversation({ owner, repo, p, me, manage, own, info, call }) {
   };
   return (
     <>
+      {/KS_C cloud task \(([a-f0-9]{32})\)/.test(p.body) ? (
+        <p>
+          Made by task <a href={taskHref(owner, repo, { kind: "cloud", id: p.body.match(/KS_C cloud task \(([a-f0-9]{32})\)/)[1] })}>{p.body.match(/KS_C cloud task \(([a-f0-9]{32})\)/)[1].slice(0, 8)}</a>
+        </p>
+      ) : null}
       {p.body.trim() ? <Markdown source={p.body} class="prose code-issue-body" /> : <p class="code-state-text">No description.</p>}
       <Timeline issue={p} me={me} onEdit={(t) => setEditing({ id: t.id, body: t.body })} onRemove={Object.assign((t) => call(`/comments/${t.id}`, undefined, "DELETE").catch(() => undefined), { moderate: manage })} />
       {p.reviewComments.length ? (

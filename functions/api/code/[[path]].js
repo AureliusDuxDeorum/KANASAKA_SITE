@@ -152,6 +152,7 @@ export async function onRequest({ request, env, params }) {
     if (what === "agents") return agentsRoute(env, me, owner, repo, acc, method, more, body);
     if (what === "cloud-tasks") return cloudTasksRoute(env, me, owner, repo, acc, method, more, url, body);
     if (what === "backups") return backupsRoute(env, me, owner, repo, acc, method, more, body);
+    if (what === "task-records") return taskRecordsRoute(env, me, owner, repo, acc, method, more, body);
     if (what === "issues" || what === "labels" || what === "people" || what === "pulls") return issuesRoute(env, me, owner, repo, acc, method, what, more, url, body);
     if (what === "deploy-keys") return deployKeysRoute(env, me, owner, repo, acc, method, more, body);
     if (["tags", "releases", "milestones", "hooks", "secrets"].includes(what)) return extrasRoute(env, me, owner, repo, acc, method, what, more, url, body);
@@ -181,6 +182,8 @@ export async function onRequest({ request, env, params }) {
     if (!allowed.includes(what)) return nope();
     const r = await hubCall(env, id, `/repos/${encodeURIComponent(repo)}${what ? "/" + what : ""}${url.search}`, { method, body: method === "POST" ? body : undefined });
     if (r.status < 300 && ((!what && method === "DELETE") || what === "restore" || what === "settings")) await logActivity(env, me.id, what ? `repo.${what}` : "repo.delete", `${owner.name}/${repo}`);
+    // A deleted repo's Local task records go with it.
+    if (r.status < 300 && !what && method === "DELETE") await env.DB.prepare("DELETE FROM code_task_records WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(owner.key, repo).run();
     // The push log names people by their account id (the hub knows them as u<id>).
     if (what === "activity" && method === "GET" && r.status === 200 && r.body) {
       const names = new Map();
@@ -194,7 +197,19 @@ export async function onRequest({ request, env, params }) {
     if (what === "show" && method === "GET" && r.status === 200 && r.body) {
       const verification = await verifyCommit(env, r.body);
       const { signature, ...rest } = r.body;
-      return jsonResponse({ ...rest, signed: signature ? signature.kind : null, verification });
+      // The KS_C task that made it, when its message names one (KS-Task) and that task is known here.
+      const task = await taskLink(env, me, owner, repo, acc, taskOf(r.body.message));
+      return jsonResponse({ ...rest, signed: signature ? signature.kind : null, verification, task });
+    }
+    // Blame: the tasks that changed the lines, by id.
+    if (what === "blame" && method === "GET" && r.status === 200 && r.body) {
+      const ids = [...new Set(Object.values(r.body.commits || {}).map((c) => c.task).filter(Boolean))].slice(0, 50);
+      const tasks = {};
+      for (const id of ids) {
+        const t = await taskLink(env, me, owner, repo, acc, id);
+        if (t) tasks[id] = t;
+      }
+      return jsonResponse({ ...r.body, tasks });
     }
     // The repo's own page also learns what this person may do in it, so it offers only what will work.
     if (!what && method === "GET" && r.status === 200 && r.body) {
@@ -291,6 +306,7 @@ async function moveRepo(env, me, from, repo, id, body) {
   await env.DB.prepare("UPDATE OR IGNORE code_forks SET fork_key = ?, fork_repo = ? WHERE fork_key = ? AND fork_repo = ? COLLATE NOCASE").bind(to.key, toName, from.key, repo).run();
   await env.DB.prepare("UPDATE OR IGNORE code_stars SET owner_key = ?, repo = ? WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(to.key, toName, from.key, repo).run();
   await env.DB.prepare("UPDATE code_deploy_keys SET owner_key = ?, repo = ? WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(to.key, toName, from.key, repo).run();
+  await env.DB.prepare("UPDATE OR IGNORE code_task_records SET owner_key = ?, repo = ? WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(to.key, toName, from.key, repo).run();
   await env.DB.prepare("UPDATE OR IGNORE code_traffic SET owner_key = ?, repo = ? WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(to.key, toName, from.key, repo).run();
   await env.DB.prepare("UPDATE OR IGNORE code_traffic_people SET owner_key = ?, repo = ? WHERE owner_key = ? AND repo = ? COLLATE NOCASE").bind(to.key, toName, from.key, repo).run();
   if (from.kind === "org") {
@@ -756,6 +772,58 @@ async function backupsRoute(env, me, owner, repo, acc, method, more, body) {
   if (made.status >= 300) return fromHub(made);
   await logActivity(env, me.id, "backup.restore", `${owner.name}/${repo} · ${branch}`, me.actor);
   return jsonResponse({ branch });
+}
+
+/** The KS_C task a commit message names: its `KS-Task: <id>` trailer line (hub repo-ops.js, taskOf), or null. */
+function taskOf(message) {
+  const m = String(message || "").match(/^KS-Task: ([A-Za-z0-9_-]{1,64})\s*$/m);
+  return m ? m[1] : null;
+}
+
+/**
+ * Where a task named by a commit can be read, for someone who may read the repo: a Local task's record sent with its pushes, or a cloud
+ * task of this repo. Unknown tasks are not linked.
+ */
+async function taskLink(env, me, owner, repo, acc, id) {
+  if (!id) return null;
+  const local = await env.DB.prepare("SELECT name FROM code_task_records WHERE owner_key = ? AND repo = ? COLLATE NOCASE AND task_id = ?").bind(owner.key, repo, id).first();
+  if (local) return { id, kind: "local", name: local.name || null };
+  if (!/^[a-f0-9]{32}$/.test(id)) return null;
+  const r = await hubCall(env, hubIdentity(me, owner, acc), `/repos/${encodeURIComponent(repo)}/cloud-tasks/${id}?limit=1`);
+  return r.status === 200 ? { id, kind: "cloud", name: null } : null;
+}
+
+const RECORD_MAX_BYTES = 512 * 1024;
+
+/**
+ * A Local KS_C task's record, sent with its pushes (KS_C, "Send this task with pushes"): its history and its commits, so they explain
+ * themselves. Write access sends (replacing the last one), read access reads.
+ */
+async function taskRecordsRoute(env, me, owner, repo, acc, method, more, body) {
+  const [task, extra] = more;
+  if (extra !== undefined || !/^[A-Za-z0-9_-]{1,64}$/.test(task || "")) return nope();
+  if (method === "GET") {
+    const row = await env.DB.prepare(
+      "SELECT r.name, r.context, r.commits, r.updated_at, u.account_id, u.display_name FROM code_task_records r JOIN users u ON u.id = r.user_id WHERE r.owner_key = ? AND r.repo = ? COLLATE NOCASE AND r.task_id = ?",
+    )
+      .bind(owner.key, repo, task)
+      .first();
+    if (!row) return nope();
+    return jsonResponse({ id: task, name: row.name, by: row.account_id || row.display_name || "", updated: row.updated_at, context: JSON.parse(row.context), commits: JSON.parse(row.commits) });
+  }
+  if (method !== "POST") return nope();
+  if (rank(acc.level) < rank("write")) return forbidden(`Sending a task needs write access to ${owner.name}/${repo}.`);
+  const context = JSON.stringify(body.context ?? null);
+  if (context.length > RECORD_MAX_BYTES) return errorResponse("The task's history is over 512 KB.", 413);
+  const commits = Array.isArray(body.commits) ? body.commits : [];
+  if (commits.length > 500 || !commits.every((c) => typeof c === "string" && /^[0-9a-f]{40}([0-9a-f]{24})?$/.test(c))) return errorResponse("Those are not commits.");
+  await env.DB.prepare(
+    `INSERT INTO code_task_records (owner_key, repo, task_id, user_id, name, context, commits, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
+     ON CONFLICT (owner_key, repo, task_id) DO UPDATE SET user_id = excluded.user_id, name = excluded.name, context = excluded.context, commits = excluded.commits, updated_at = excluded.updated_at`,
+  )
+    .bind(owner.key, repo, task, me.id, String(body.name || "").slice(0, 200), context, JSON.stringify(commits))
+    .run();
+  return jsonResponse({ ok: true });
 }
 
 /** A short git token for KS_C's git with a KS_Cloud repo (lib/git-tokens-short.js): only KS_C's own session mints one, at most at the access the person has. */

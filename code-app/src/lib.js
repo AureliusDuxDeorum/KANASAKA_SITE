@@ -105,3 +105,6 @@ export function rankedRepos(list, query = "") {
 const infos = new Map();
 export const rememberInfo = (owner, repo, info) => infos.set(`${owner}/${repo}`.toLowerCase(), info);
 export const infoOf = (owner, repo) => infos.get(`${owner}/${repo}`.toLowerCase()) || null;
+
+/** Where the KS_C task that made a change is read: a cloud task's page, or a Local task's record sent with its pushes. */
+export const taskHref = (owner, repo, t) => repoPath(owner, repo, t.kind === "cloud" ? `agents/cloud/${t.id}` : `agents/tasks/${t.id}`);

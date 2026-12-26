@@ -38,8 +38,9 @@ export function AgentsSection({ owner, repo, info, rest = [] }) {
         {part === "add" ? <AddAgents d={d} send={send} /> : null}
         {part === "activity" ? <AgentActivity owner={owner} repo={repo} /> : null}
         {part === "cloud" ? (tab ? <CloudTask owner={owner} repo={repo} id={tab} info={info} /> : <CloudTasks owner={owner} repo={repo} />) : null}
+        {part === "tasks" && tab ? <TaskRecord owner={owner} repo={repo} id={tab} /> : null}
         {part === "policies" ? <Policies d={d} owner={owner} info={info} /> : null}
-        {part && !["add", "activity", "policies", "cloud"].includes(part) ? <OneAgent d={d} id={part} tab={tab} owner={owner} repo={repo} send={send} onEnd={(a) => setEnding(a)} /> : null}
+        {part && !["add", "activity", "policies", "cloud", "tasks"].includes(part) ? <OneAgent d={d} id={part} tab={tab} owner={owner} repo={repo} send={send} onEnd={(a) => setEnding(a)} /> : null}
         {!part && d.addable.length ? (
           <section class="code-section code-section--first" aria-label="Add an agent">
             <h2 class="code-section-title">Your agents</h2>
@@ -236,6 +237,38 @@ function taskLines(events) {
 }
 
 /** One cloud task: its facts, its transcript (read as it grows), a follow-up and Stop. */
+/** A Local KS_C task, as it was sent with its pushes: its request, plan, to-do list, chat and the commits it made. Read only. */
+function TaskRecord({ owner, repo, id }) {
+  const rec = useData(() => api(repoApi(owner, repo, `task-records/${id}`)), `${owner}/${repo}:task:${id}`);
+  if (rec.error) return rec.error.status === 404 ? <NotFound /> : <ErrorState error={rec.error} onRetry={rec.reload} what="This task" />;
+  if (!rec.data) return <Loading rows={4} />;
+  const t = rec.data;
+  const list = t.context?.todoLib?.lists?.find((l) => l.id === t.context.todoLib.activeId);
+  const code = repoPath(owner, repo, "code");
+  return (
+    <>
+      <h2 class="code-section-title">{t.name || `Task ${t.id.slice(0, 8)}`}</h2>
+      <Facts
+        items={[
+          ["Ran", "On a computer (Local)"],
+          ["By", t.by || "—"],
+          ["Sent", ago(Date.parse(String(t.updated).replace(" ", "T") + "Z"))],
+          ...(list ? [["To-do", `${list.items.filter((i) => i.done).length} of ${list.items.length} done`]] : []),
+        ]}
+      />
+      {t.context?.plan ? <Black label="Plan">{t.context.plan}</Black> : null}
+      <Black label="Transcript">{(t.context?.messages || []).map((m) => `${m.role === "user" ? "> " : ""}${m.text}`).join("\n\n") || "No transcript."}</Black>
+      {t.commits?.length ? (
+        <List label="Commits">
+          {t.commits.map((c) => (
+            <Row key={c} href={`${code}/commit/${c}`} mark={<StatusMark status="merged" />} title={c.slice(0, 12)} />
+          ))}
+        </List>
+      ) : null}
+    </>
+  );
+}
+
 /** No container: the run ended or it was paused (cloud-tasks.js, ENDED). A follow-up or Resume starts it again from its workspace. */
 const ENDED = ["done", "failed", "stopped", "paused"];
 const two = (n) => String(n).padStart(2, "0");
