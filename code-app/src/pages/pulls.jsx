@@ -9,6 +9,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api, ago, repoApi, repoPath, taskHref } from "../lib.js";
 import { navigate } from "../router.js";
 import { RepoFrame } from "../components/frame.jsx";
+import { StartCloudTask, kscReply } from "./agents.jsx";
 import { Button, Dialog, Empty, ErrorState, Facts, FilterBar, List, Loading, NotFound, Row, Select, StatusMark, Toggle, toast } from "../components/ui.jsx";
 import { Diff } from "../components/diff.jsx";
 import { Markdown } from "../markdown.jsx";
@@ -372,6 +373,7 @@ function PullView({ owner, repo, info, base, number, tab, me }) {
             {p.state === "open" ? <Button onClick={() => setReviewing(true)}>{pending.length ? `Finish review (${pending.length})` : "Review"}</Button> : null}
           </span>
         </div>
+        {manage ? <StartCloudTask owner={owner} repo={repo} origin={{ kind: "pull", number: p.number }} /> : null}
       </header>
       {tab === "conversation" ? (
         <Conversation owner={owner} repo={repo} p={p} me={myId} manage={manage} own={own} info={info} call={call} />
@@ -487,7 +489,7 @@ function Conversation({ owner, repo, p, me, manage, own, info, call }) {
     if (!comment.trim()) return;
     setBusy(true);
     try {
-      await call("/comments", { body: comment });
+      kscReply(owner, repo, await call("/comments", { body: comment }));
       setComment("");
       try {
         localStorage.removeItem(draftKey);

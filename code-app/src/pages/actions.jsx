@@ -9,6 +9,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api, ago, repoApi, repoPath } from "../lib.js";
 import { navigate } from "../router.js";
 import { RepoFrame } from "../components/frame.jsx";
+import { StartCloudTask, kscReply } from "./agents.jsx";
 import { Black, Button, Dialog, Empty, ErrorState, Facts, List, Loading, NotFound, Row, Select, StatusMark, toast } from "../components/ui.jsx";
 import { Field, useData } from "./common.jsx";
 import { CommitDialog } from "./code.jsx";
@@ -278,9 +279,12 @@ function RunView({ owner, repo, info, id }) {
         {write ? (
           <p class="code-actions">
             {final ? (
-              <Button variant="secondary" onClick={() => act("rerun")}>
-                Re-run
-              </Button>
+              <>
+                <Button variant="secondary" onClick={() => act("rerun")}>
+                  Re-run
+                </Button>
+                {r.status === "failed" ? <StartCloudTask owner={owner} repo={repo} origin={{ kind: "check", run: r.id }} label="Fix with KS_C" /> : null}
+              </>
             ) : (
               <Button variant="secondary" onClick={() => act("cancel")}>
                 Cancel

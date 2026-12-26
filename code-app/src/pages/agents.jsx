@@ -237,6 +237,67 @@ function taskLines(events) {
 }
 
 /** One cloud task: its facts, its transcript (read as it grows), a follow-up and Stop. */
+/**
+ * Start a cloud task from here (an issue, a pull request, a failed run): a model of a provider you have a key for, and a note. The request
+ * is the issue's or pull request's thread, or the run's log, built by KS_Cloud. Opens the task.
+ */
+export function StartCloudTask({ owner, repo, origin, label = "Start a cloud task" }) {
+  const [open, setOpen] = useState(false);
+  const [model, setModel] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const models = useData(() => (open ? api(repoApi(owner, repo, "cloud-tasks/models")) : Promise.resolve(null)), `${owner}/${repo}:cloud-models:${open}`);
+  if (!open)
+    return (
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        {label}
+      </Button>
+    );
+  const list = models.data?.models || [];
+  const pick = model || list[0]?.id || "";
+  const start = () => {
+    setBusy(true);
+    api(repoApi(owner, repo, "cloud-tasks"), { method: "POST", body: { origin, modelId: pick, note } }).then(
+      (t) => navigate(repoPath(owner, repo, `agents/cloud/${t.id}`)),
+      (e) => (toast(e.message, "error"), setBusy(false)),
+    );
+  };
+  return (
+    <div class="code-form" aria-label={label}>
+      {!models.data ? (
+        <Loading rows={1} />
+      ) : !list.length ? (
+        <Empty title="No model keys" action={{ label: "Model keys", href: "/cloud/settings/model-keys" }} />
+      ) : (
+        <>
+          <Select class="code-select" value={pick} onChange={(e) => setModel(e.currentTarget.value)} aria-label="Model">
+            {list.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
+          </Select>
+          <textarea class="code-input code-textarea" rows={2} aria-label="Note for KS_C" value={note} onInput={(e) => setNote(e.currentTarget.value)} />
+          <div class="code-form-actions">
+            <Button disabled={busy || !pick} onClick={start}>
+              Start
+            </Button>
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** What KS_C said to an @KS_C comment: the task it started, or why not. */
+export function kscReply(owner, repo, r) {
+  if (r?.ksc?.started) toast("KS_C started a cloud task.");
+  else if (r?.ksc?.refused) toast(r.ksc.refused, "error");
+}
+
 /** A Local KS_C task, as it was sent with its pushes: its request, plan, to-do list, chat and the commits it made. Read only. */
 function TaskRecord({ owner, repo, id }) {
   const rec = useData(() => api(repoApi(owner, repo, `task-records/${id}`)), `${owner}/${repo}:task:${id}`);

@@ -40,6 +40,7 @@ import { IGNORE_TEMPLATES, LICENSES, licenseFile, startingFiles } from "../../li
 import { MAX_BIO, cleanPrefs, inboxAllows, logActivity, readPrefs, savePrefs } from "../../lib/code-prefs.js";
 import { deleteAppSessionById, listAppSessions, resolveAppSession } from "../../lib/app-sessions.js";
 import { mintShortGitToken } from "../../lib/git-tokens-short.js";
+import { CLOUD_MODELS, cloudModel } from "../../lib/cloud-models.js";
 import { MAX_KEYS, fingerprintTaken, parsePublicKey } from "../../lib/ssh-keys.js";
 import { readGpgKey, verifyCommit } from "../../lib/code-signatures.js";
 
@@ -391,7 +392,29 @@ async function issuesRoute(env, me, owner, repo, acc, method, what, more, url, b
     }
   }
   const sub = [what, ...more.map((m) => encodeURIComponent(m))].join("/");
-  return fromHub(await hubCall(env, id, `/repos/${encodeURIComponent(repo)}/${sub}${url.search}`, { method, body: method === "POST" ? body : undefined }));
+  const r = await hubCall(env, id, `/repos/${encodeURIComponent(repo)}/${sub}${url.search}`, { method, body: method === "POST" ? body : undefined });
+  // A new comment that starts with @KS_C starts a cloud task, as the one who wrote it, from the issue or pull request.
+  const [n, part, cid] = more;
+  if (method === "POST" && (what === "issues" || what === "pulls") && part === "comments" && !cid && r.status < 300 && /^@ks_c\b/i.test(String(body.body || "").trim())) {
+    return jsonResponse({ ...r.body, ksc: await startFromComment(env, me, owner, repo, acc, { kind: what === "issues" ? "issue" : "pull", number: Number(n) }, String(body.body).trim().replace(/^@ks_c\b[\s,:]*/i, "")) });
+  }
+  return fromHub(r);
+}
+
+/** The cloud task an @KS_C comment starts: its writer's, with the first cloud model they have a key for, or why not. */
+async function startFromComment(env, me, owner, repo, acc, origin, note) {
+  if (rank(acc.level) < rank("write")) return { refused: `Starting KS_C here needs write access to ${owner.name}/${repo}.` };
+  const keys = await hubCall(env, hubIdentity(me, { kind: "user", key: `u${me.id}` }, { level: "admin" }), "/account/model-keys");
+  const have = new Set((keys.body?.keys || []).map((k) => k.provider));
+  const model = CLOUD_MODELS.find((m) => have.has(m.provider.id));
+  if (!model) return { refused: "Save a model key in KS_Cloud settings first." };
+  const id = hubIdentity(me, owner, acc);
+  const built = await originRequest(env, id, repo, origin, note);
+  if (built.error) return { refused: built.error };
+  const made = await hubCall(env, id, `/repos/${encodeURIComponent(repo)}/cloud-tasks`, { method: "POST", body: { prompt: built.prompt, modelId: model.id, provider: model.provider, origin: built.origin, ...(built.from ? { from: built.from } : {}) } });
+  if (made.status >= 300) return { refused: made.body?.error || "KS_C could not start." };
+  await logActivity(env, me.id, "cloud-task.start", `${owner.name}/${repo}`, me.actor);
+  return { started: made.body.id };
 }
 
 // ── Wiki and discussions (kept by the hub) ──
@@ -721,13 +744,15 @@ async function actionsRoute(env, me, owner, repo, acc, method, more, url, body) 
   if (method !== "GET") return nope();
   const run = await hubCall(env, id, `${base}/runs/${runId}`);
   if (!sub) return fromHub(run);
-  if (run.status !== 200 || !run.body?.job) return nope();
+  // The hub gives the run's job as the runner's view of it ({ id, status, tail, ... }); older answers gave its id.
+  const job = typeof run.body?.job === "string" ? run.body.job : run.body?.job?.id;
+  if (run.status !== 200 || !job || !/^[a-f0-9]{32}$/.test(job)) return nope();
   if (sub === "log" && name === undefined) {
-    const res = await hubRaw(env, id, `/jobs/${run.body.job}/log`);
+    const res = await hubRaw(env, id, `/jobs/${job}/log`);
     return new Response(res.body, { status: res.status, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
   }
   if (sub === "artifacts" && /^[A-Za-z0-9._-]{1,100}$/.test(name || "")) {
-    const res = await hubRaw(env, id, `/jobs/${run.body.job}/artifacts/${name}`);
+    const res = await hubRaw(env, id, `/jobs/${job}/artifacts/${name}`);
     return new Response(res.body, { status: res.status, headers: { "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename="${name}"`, "X-Content-Type-Options": "nosniff" } });
   }
   return nope();
@@ -741,6 +766,21 @@ async function actionsRoute(env, me, owner, repo, acc, method, more, url, body) 
  */
 async function cloudTasksRoute(env, me, owner, repo, acc, method, more, url, body) {
   const [task, act, extra] = more;
+  // The models a task can start with from here: those of providers the person has a model key for.
+  if (task === "models" && act === undefined && method === "GET") {
+    const keys = await hubCall(env, hubIdentity(me, { kind: "user", key: `u${me.id}` }, { level: "admin" }), "/account/model-keys");
+    const have = new Set((keys.body?.keys || []).map((k) => k.provider));
+    return jsonResponse({ models: CLOUD_MODELS.filter((m) => have.has(m.provider.id)).map((m) => ({ id: m.id, label: m.label, provider: m.provider.id })) });
+  }
+  // Started here from an issue, a pull request or a failed check: the request is built from it, the model is one of CLOUD_MODELS.
+  if (!task && method === "POST" && ["issue", "pull", "check"].includes(body.origin?.kind)) {
+    if (rank(acc.level) < rank("write")) return forbidden(`Cloud tasks need write access to ${owner.name}/${repo}.`);
+    const model = cloudModel(body.modelId);
+    if (!model) return errorResponse("Pick a model.");
+    const built = await originRequest(env, hubIdentity(me, owner, acc), repo, body.origin, body.note);
+    if (built.error) return errorResponse(built.error, built.status || 400);
+    body = { prompt: built.prompt, modelId: model.id, provider: model.provider, origin: built.origin, ...(built.from ? { from: built.from } : {}) };
+  }
   if (extra !== undefined || (task !== undefined && !JOB.test(task)) || (act !== undefined && !["stop", "messages", "keep", "pause", "resume", "hand-off"].includes(act))) return nope();
   if ((act && method !== "POST") || (task && !act && method === "POST") || (!task && method === "DELETE")) return nope();
   if (method !== "GET" && rank(acc.level) < rank("write")) return forbidden(`Cloud tasks need write access to ${owner.name}/${repo}.`);
@@ -840,6 +880,39 @@ async function gitTokenRoute(request, env, me, body) {
   const made = await mintShortGitToken(env, { userId: me.id, sessionId: app.session.id, ownerKey: owner.key, repo: body.repo, access });
   await logActivity(env, me.id, "git-token.mint", `${owner.name}/${body.repo} · ${access}`, me.actor);
   return jsonResponse(made);
+}
+
+/** The words of an issue's or pull request's thread: its comments, by who wrote them. */
+const threadText = (timeline) => (timeline || []).filter((t) => t.kind === "comment" && t.body).map((t) => `${t.author?.name || "Someone"}: ${t.body}`).join("\n\n");
+
+/**
+ * The request of a task started from an issue, a pull request or a failed check: what it is, its thread or the last 200 lines of its log,
+ * and the person's note. A pull request's task works on its branch; a check's on the branch it failed on. At most 20,000 characters.
+ */
+async function originRequest(env, id, repo, origin, note) {
+  const r = encodeURIComponent(repo);
+  const extra = typeof note === "string" && note.trim() ? `\n\n${note.trim()}` : "";
+  const number = Number(origin.number);
+  if (origin.kind === "issue" || origin.kind === "pull") {
+    if (!Number.isInteger(number) || number < 1) return { error: "Name the issue or pull request." };
+    const got = await hubCall(env, id, `/repos/${r}/${origin.kind === "issue" ? "issues" : "pulls"}/${number}`);
+    if (got.status !== 200) return { error: "There is no such issue or pull request.", status: 404 };
+    const t = got.body;
+    const head = origin.kind === "issue" ? `Issue #${number}: ${t.title}` : `Pull request #${number}: ${t.title} (branch ${t.pull?.head} into ${t.pull?.base})`;
+    const thread = threadText(t.timeline);
+    const prompt = `${head}\n\n${t.body || ""}${thread ? `\n\nThe thread:\n${thread}` : ""}\n\n${origin.kind === "issue" ? "Resolve this issue." : "Do what this pull request's thread asks, on its branch."}${extra}`;
+    return { prompt: prompt.slice(0, 20_000), origin: { kind: origin.kind, number }, ...(origin.kind === "pull" && t.pull?.head ? { from: t.pull.head } : {}) };
+  }
+  const run = String(origin.run || "");
+  if (!JOB.test(run)) return { error: "Name the run." };
+  const got = await hubCall(env, id, `/repos/${r}/actions/runs/${run}`);
+  if (got.status !== 200) return { error: "There is no such run.", status: 404 };
+  const job = typeof got.body.job === "string" ? got.body.job : got.body.job?.id;
+  const log = job && /^[a-f0-9]{32}$/.test(job) ? await (await hubRaw(env, id, `/jobs/${job}/log`)).text().catch(() => "") : "";
+  const tail = log.split("\n").slice(-200).join("\n");
+  const branch = String(got.body.ref || "").replace(/^refs\/heads\//, "");
+  const prompt = `Run ${run.slice(0, 8)} (${got.body.workflow || "a workflow"}) failed on ${branch || "its branch"}.\n\nThe end of its log:\n${tail}\n\nFind why it failed and fix it.${extra}`;
+  return { prompt: prompt.slice(-20_000), origin: { kind: "check", run }, ...(branch ? { from: branch } : {}) };
 }
 
 /** A person's model keys for cloud tasks, kept sealed in their own hub account: a key goes in, only provider names come out. */

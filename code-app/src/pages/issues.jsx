@@ -9,6 +9,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api, ago, repoApi, repoPath } from "../lib.js";
 import { navigate } from "../router.js";
 import { RepoFrame } from "../components/frame.jsx";
+import { StartCloudTask, kscReply } from "./agents.jsx";
 import { Button, Dialog, Empty, ErrorState, FilterBar, List, Loading, NotFound, Row, Select, StatusMark, Toggle, toast } from "../components/ui.jsx";
 import { Markdown } from "../markdown.jsx";
 import { Field, useData } from "./common.jsx";
@@ -379,7 +380,7 @@ function IssueView({ owner, repo, info, base, number, me }) {
     if (!comment.trim()) return;
     setBusy(true);
     try {
-      await post(`issues/${number}/comments`, { body: comment });
+      kscReply(owner, repo, await post(`issues/${number}/comments`, { body: comment }));
       setComment("");
       try {
         localStorage.removeItem(`kanasaka-code-draft:${owner}/${repo}:${number}`);
@@ -435,6 +436,7 @@ function IssueView({ owner, repo, info, base, number, me }) {
             </button>
           ) : null}
         </p>
+        {manage ? <StartCloudTask owner={owner} repo={repo} origin={{ kind: "issue", number: i.number }} /> : null}
       </header>
       {i.body.trim() ? <Markdown source={i.body} class="prose code-issue-body" /> : <p class="code-state-text">No description.</p>}
       <Timeline issue={i} me={myId} onEdit={(t) => setEditing({ id: t.id, body: t.body })} onRemove={Object.assign((t) => api(repoApi(owner, repo, `issues/${number}/comments/${t.id}`), { method: "DELETE" }).then(() => issue.reload(), (e) => toast(e.message, "error")), { moderate: manage })} />
