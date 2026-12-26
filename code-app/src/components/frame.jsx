@@ -1,5 +1,5 @@
 /**
- * The frames every Code page sits in, under the site's own header (which shows Code's entries on /code/ pages, shell.js):
+ * The frames every Code page sits in, under the site's own header (which shows Code's entries on /cloud/ pages, shell.js):
  *   CodeShell   -- the left menu (Code's pages, your repos, your avatar with the account menu, the Code settings gear) and the page beside it;
  *                  below 1024 px the menu is a drawer. It also wires the header's "+ New" and "//" search to Code.
  *   GlobalPage  -- a global page (home, inbox, repos, new ...): a title row and the content
@@ -28,30 +28,30 @@ export const SECTIONS = [
 ];
 
 const CREATE = [
-  { href: "/code/new", label: "New repo", icon: "repo" },
-  { href: "/code/organizations/new", label: "New organization", icon: "add" },
+  { href: "/cloud/new", label: "New repo", icon: "repo" },
+  { href: "/cloud/organizations/new", label: "New organization", icon: "add" },
 ];
 
 /** What + New offers: inside a repo, things for that repo first. */
 export function createItems(context) {
   if (!context?.owner || !context?.repo) return CREATE;
-  const base = `/code/${enc(context.owner)}/${enc(context.repo)}`;
+  const base = `/cloud/${enc(context.owner)}/${enc(context.repo)}`;
   return [
     { href: `${base}/issues/new`, label: "New issue", icon: "issue" },
     { href: `${base}/pulls/new`, label: "New pull request", icon: "pull" },
-    { href: `${base}/code/new`, label: "New file", icon: "code" },
+    { href: `${base}/cloud/new`, label: "New file", icon: "code" },
     ...CREATE,
   ];
 }
 
 const GLOBAL = [
-  ["home", "/code/", "Home", "overview"],
-  ["inbox", "/code/inbox", "Inbox", "inbox"],
-  ["issues", "/code/issues", "Issues", "issue"],
-  ["pulls", "/code/pulls", "Pull requests", "pull"],
-  ["repos", "/code/repos", "Repositories", "repo"],
-  ["projects", "/code/projects", "Projects", "table"],
-  ["orgs", "/code/organizations", "Organizations", "account"],
+  ["home", "/cloud/", "Home", "overview"],
+  ["inbox", "/cloud/inbox", "Inbox", "inbox"],
+  ["issues", "/cloud/issues", "Issues", "issue"],
+  ["pulls", "/cloud/pulls", "Pull requests", "pull"],
+  ["repos", "/cloud/repos", "Repositories", "repo"],
+  ["projects", "/cloud/projects", "Projects", "table"],
+  ["orgs", "/cloud/organizations", "Organizations", "account"],
 ];
 
 /** The session the site knows (avatar, initials, display name), for the account block. */
@@ -88,10 +88,10 @@ export function CodeShell({ me, route, context, counts = {}, children }) {
     return () => (cta?.removeEventListener("click", onNew), search?.removeEventListener("click", onSearch, true));
   }, []);
   useEffect(() => {
-    const here = location.pathname.replace(/\/+$/, "") || "/code";
+    const here = location.pathname.replace(/\/+$/, "") || "/cloud";
     document.querySelectorAll(".header-primary--code a").forEach((a) => {
       const to = new URL(a.href).pathname.replace(/\/+$/, "");
-      a.toggleAttribute("aria-current", to === here || (to !== "/code" && here.startsWith(to + "/")));
+      a.toggleAttribute("aria-current", to === here || (to !== "/cloud" && here.startsWith(to + "/")));
       if (a.hasAttribute("aria-current")) a.setAttribute("aria-current", "page");
     });
   }, [location.pathname]);
@@ -136,7 +136,7 @@ function LeftMenu({ me, route, context, counts, onClose }) {
   const name = s.displayLabel || me.accountId || me.email;
   const countOf = { inbox: counts.unread, issues: counts.issues, pulls: counts.pulls };
   return (
-    <aside class="code-leftmenu" aria-label="Code">
+    <aside class="code-leftmenu" aria-label="KS_Cloud">
       <nav class="code-leftmenu-global" aria-label="Code pages">
         {GLOBAL.map(([id, href, label, icon]) => (
           <a key={id} href={href} aria-current={here === id ? "page" : undefined} onClick={onClose}>
@@ -166,7 +166,7 @@ function LeftMenu({ me, route, context, counts, onClose }) {
               const current = context?.owner === r.owner && context?.repo === r.repo;
               return (
                 <li key={`${r.owner}/${r.repo}`}>
-                  <a href={`/code/${enc(r.owner)}/${enc(r.repo)}`} aria-current={current ? "page" : undefined} onClick={onClose} title={`${r.owner}/${r.repo}`}>
+                  <a href={`/cloud/${enc(r.owner)}/${enc(r.repo)}`} aria-current={current ? "page" : undefined} onClick={onClose} title={`${r.owner}/${r.repo}`}>
                     <span class="code-leftmenu-mark" aria-hidden="true">
                       {r.repo.slice(0, 2).toUpperCase()}
                     </span>
@@ -195,7 +195,7 @@ function LeftMenu({ me, route, context, counts, onClose }) {
             {me.accountId ? <span>{me.accountId}</span> : null}
           </span>
         </button>
-        <a class="code-iconbtn" href="/code/settings" aria-label="Code settings" title="Code settings" aria-current={route.name === "settings" ? "page" : undefined} onClick={onClose}>
+        <a class="code-iconbtn" href="/cloud/settings" aria-label="KS_Cloud settings" title="KS_Cloud settings" aria-current={route.name === "settings" ? "page" : undefined} onClick={onClose}>
           <Icon name="settings" size={18} />
         </a>
         {account ? <AccountMenu me={me} onClose={() => setAccount(false)} /> : null}
@@ -207,12 +207,12 @@ function LeftMenu({ me, route, context, counts, onClose }) {
 /** The account menu at the bottom of the left menu. */
 function AccountMenu({ me, onClose }) {
   const items = [
-    ...(me.accountId ? [{ href: `/code/${enc(me.accountId)}`, label: "Your Code profile", icon: "account" }] : []),
-    { href: "/code/repos", label: "Your repositories", icon: "repo" },
-    { href: "/code/stars", label: "Your stars", icon: "bookmark" },
-    { href: "/code/gists", label: "Your gists", icon: "code" },
-    { href: "/code/settings/organizations", label: "Your organizations", icon: "account" },
-    { href: "/code/settings", label: "Code settings", icon: "settings" },
+    ...(me.accountId ? [{ href: `/cloud/${enc(me.accountId)}`, label: "Your Code profile", icon: "account" }] : []),
+    { href: "/cloud/repos", label: "Your repositories", icon: "repo" },
+    { href: "/cloud/stars", label: "Your stars", icon: "bookmark" },
+    { href: "/cloud/gists", label: "Your gists", icon: "code" },
+    { href: "/cloud/settings/organizations", label: "Your organizations", icon: "account" },
+    { href: "/cloud/settings", label: "KS_Cloud settings", icon: "settings" },
     { href: "/account/settings/", label: "Account Settings", icon: "external" },
   ];
   const signOut = () => {
@@ -259,7 +259,7 @@ function RepoSwitcher({ onClose }) {
         <p class="code-state-text">No repo matches</p>
       ) : (
         shown.map((r) => (
-          <a href={`/code/${enc(r.owner)}/${enc(r.repo)}`} key={`${r.owner}/${r.repo}`} onClick={onClose}>
+          <a href={`/cloud/${enc(r.owner)}/${enc(r.repo)}`} key={`${r.owner}/${r.repo}`} onClick={onClose}>
             <Icon name="repo" size={18} />
             {r.owner}/{r.repo}
           </a>
@@ -330,7 +330,7 @@ function RepoSocial({ owner, repo }) {
       <button type="button" class="code-chip" aria-pressed={star.starred ? "true" : "false"} aria-label={star.starred ? "Starred" : "Star"} onClick={toggleStar}>
         <Icon name="bookmark" size={14} /> <span class="code-chip-label">{star.starred ? "Starred" : "Star"}</span> <span class="code-tabs-count">{star.stars}</span>
       </button>
-      <a class="code-chip" href={`/code/${enc(owner)}/${enc(repo)}/code/fork`} aria-label="Fork">
+      <a class="code-chip" href={`/cloud/${enc(owner)}/${enc(repo)}/cloud/fork`} aria-label="Fork">
         <Icon name="source" size={14} /> <span class="code-chip-label">Fork</span>
       </a>
       <span class="code-menu-anchor">
@@ -351,7 +351,7 @@ function RepoSocial({ owner, repo }) {
 export function RepoFrame({ owner, repo, section, counts = {}, side, children }) {
   const [switching, setSwitching] = useState(false);
   const [sections, setSections] = useState(false);
-  const base = `/code/${enc(owner)}/${enc(repo)}`;
+  const base = `/cloud/${enc(owner)}/${enc(repo)}`;
   const href = (id) => (id === "overview" ? base : `${base}/${id}`);
   const title = SECTIONS.find((s) => s[0] === section)?.[1] || "";
   const tabs = useRef(null);
@@ -365,7 +365,7 @@ export function RepoFrame({ owner, repo, section, counts = {}, side, children })
     <div class="code-repo">
       <header class="code-repohead">
         <p class="code-repohead-name">
-          <a href={`/code/${enc(owner)}`}>{owner}</a>
+          <a href={`/cloud/${enc(owner)}`}>{owner}</a>
           <span class="code-repohead-sep">/</span>
           <a href={base}>
             <strong>{repo}</strong>
@@ -382,7 +382,7 @@ export function RepoFrame({ owner, repo, section, counts = {}, side, children })
             <span class="code-mono code-repohead-fork">
               forked from{" "}
               {infoOf(owner, repo).forkedFrom.readable ? (
-                <a href={`/code/${enc(infoOf(owner, repo).forkedFrom.owner)}/${enc(infoOf(owner, repo).forkedFrom.name)}`}>
+                <a href={`/cloud/${enc(infoOf(owner, repo).forkedFrom.owner)}/${enc(infoOf(owner, repo).forkedFrom.name)}`}>
                   {infoOf(owner, repo).forkedFrom.owner}/{infoOf(owner, repo).forkedFrom.name}
                 </a>
               ) : (

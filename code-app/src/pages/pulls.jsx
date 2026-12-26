@@ -1,8 +1,8 @@
 /**
  * A repo's pull requests (plan Phase 3, redesign R4): the list and its views, opening one from two branches, and one pull with
  * Conversation · Commits · Checks · Files · Reviews, line comments and the merge box.
- *   /code/<o>/<r>/pulls?state=&q=     /code/<o>/<r>/pulls/review-requests | created | assigned | drafts | ready
- *   /code/<o>/<r>/pulls/new?base=&head=     /code/<o>/<r>/pulls/<n>[/commits|/checks|/files|/reviews]
+ *   /cloud/<o>/<r>/pulls?state=&q=     /cloud/<o>/<r>/pulls/review-requests | created | assigned | drafts | ready
+ *   /cloud/<o>/<r>/pulls/new?base=&head=     /cloud/<o>/<r>/pulls/<n>[/commits|/checks|/files|/reviews]
  * Anyone who may read opens pulls, reviews and comments; changing others' pulls needs write; merging needs maintain.
  */
 import { useEffect, useState } from "preact/hooks";

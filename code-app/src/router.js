@@ -1,8 +1,8 @@
-// Client routing inside /code/. Every address is a real URL (the /code/ Function serves the shell for all of them), so reloads, links and
-// back/forward work. Links with data-nav or a same-origin /code/ href are handled here; everything else is a normal page load.
+// Client routing inside /cloud/. Every address is a real URL (the /cloud/ Function serves the shell for all of them), so reloads, links and
+// back/forward work. Links with data-nav or a same-origin /cloud/ href are handled here; everything else is a normal page load.
 import { useEffect, useState } from "preact/hooks";
 
-export const BASE = "/code";
+export const BASE = "/cloud";
 const listeners = new Set();
 
 // A page change happens at once: the new page's own entrance animation (code.css, Code motion) is the transition. (Wrapping the change
@@ -25,13 +25,13 @@ export function useLocation() {
   return loc;
 }
 
-/** Turns a /code/ path into a route: { name, params }. */
+/** Turns a /cloud/ path into a route: { name, params }. */
 export function match(pathname) {
   const p = pathname.replace(/\/+$/, "").slice(BASE.length).split("/").filter(Boolean).map(decodeURIComponent);
   const GLOBAL = { "": "home", inbox: "inbox", issues: "issues", pulls: "pulls", repos: "repos", new: "new", search: "search", settings: "settings", design: "design", projects: "projects", organizations: "organizations", stars: "stars", gists: "gists" };
   if (p.length === 0) return { name: "home", params: {} };
   if (p.length === 1 && GLOBAL[p[0]] && p[0] !== "") return { name: GLOBAL[p[0]], params: {} };
-  // The global pages' views: /code/inbox/mentions, /code/issues/assigned, /code/pulls/merged, /code/search/issues.
+  // The global pages' views: /cloud/inbox/mentions, /cloud/issues/assigned, /cloud/pulls/merged, /cloud/search/issues.
   if (p.length === 2 && ["inbox", "issues", "pulls", "search"].includes(p[0])) return { name: p[0], params: { view: p[1] } };
   if (p[0] === "gists" && p.length === 2) return { name: "gists", params: p[1] === "new" ? { view: "new" } : { id: p[1] } };
   if (p[0] === "gists" && p.length === 3 && p[2] === "edit") return { name: "gists", params: { id: p[1], view: "edit" } };

@@ -3,7 +3,7 @@
  * features, pull requests (merge methods, deleting branches), branches and one branch rule, rulesets and one ruleset, actions (on or off, which workflows, a monthly
  * limit), agents, secret scanning, the dependency audit, labels, issue templates, your notifications for the repo, integrations,
  * visibility, rename, transfer and the danger zone. Changing them needs admin.
- *   /code/<o>/<r>/settings[/<page>]     /code/<o>/<r>/settings/branches/<pattern>     /code/<o>/<r>/settings/rules/<id|new>
+ *   /cloud/<o>/<r>/settings[/<page>]     /cloud/<o>/<r>/settings/branches/<pattern>     /cloud/<o>/<r>/settings/rules/<id|new>
  */
 import { useState } from "preact/hooks";
 import { api, enc, repoApi, repoPath } from "../lib.js";
@@ -141,7 +141,7 @@ function Access({ owner, repo, info }) {
     <>
       {org ? (
         <p>
-          <Button variant="secondary" href={`/code/organizations/${enc(owner)}/access`}>
+          <Button variant="secondary" href={`/cloud/organizations/${enc(owner)}/access`}>
             Change access
           </Button>
         </p>
@@ -420,7 +420,7 @@ function Agents({ owner, repo, info }) {
           Agents
         </Button>
         {info.ownerKind === "org" ? (
-          <Button variant="secondary" href={`/code/organizations/${enc(owner)}/agents`}>
+          <Button variant="secondary" href={`/cloud/organizations/${enc(owner)}/agents`}>
             Organization agent settings
           </Button>
         ) : null}
@@ -529,7 +529,7 @@ function Notifications({ owner, repo }) {
     <>
       <Switch label="This repo in your inbox" value={!muted} onChange={set} />
       <p>
-        <Button variant="secondary" href="/code/settings/notifications">
+        <Button variant="secondary" href="/cloud/settings/notifications">
           What reaches your inbox
         </Button>
       </p>
@@ -544,9 +544,9 @@ function Integrations({ owner, repo }) {
     <>
       <List label="Integrations">
         <Row href={repoPath(owner, repo, "agents")} mark={<Icon name="plugins" size={16} />} title="Agents" meta={[d.data ? `${d.data.agents.length} in this repo` : null]} />
-        <Row href="/code/settings/tokens" mark={<Icon name="key" size={16} />} title="Git tokens" meta={["clone and push"]} />
+        <Row href="/cloud/settings/tokens" mark={<Icon name="key" size={16} />} title="Git tokens" meta={["clone and push"]} />
         <Row href={`${repoPath(owner, repo, "code")}/clone`} mark={<Icon name="download" size={16} />} title="Clone" />
-        <Row href="/code/settings/applications" mark={<Icon name="link" size={16} />} title="Applications" />
+        <Row href="/cloud/settings/applications" mark={<Icon name="link" size={16} />} title="Applications" />
       </List>
     </>
   );
@@ -612,7 +612,7 @@ function Danger({ owner, repo, info, reload }) {
       (e) => toast(e.message, "error"),
     );
   const [typed, setTyped] = useState("");
-  const remove = () => api(repoApi(owner, repo), { method: "DELETE" }).then(() => (toast(`${repo} is in Deleted for 14 days.`), navigate(`/code/${enc(owner)}`)), (err) => toast(err.message, "error"));
+  const remove = () => api(repoApi(owner, repo), { method: "DELETE" }).then(() => (toast(`${repo} is in Deleted for 14 days.`), navigate(`/cloud/${enc(owner)}`)), (err) => toast(err.message, "error"));
   return (
     <>
       <div class="callout code-danger">

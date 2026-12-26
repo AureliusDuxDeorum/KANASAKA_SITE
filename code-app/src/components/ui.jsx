@@ -201,7 +201,7 @@ export function NotFound() {
   return (
     <div class="code-state" role="status">
       <p class="code-state-title">Not found</p>
-      <Button variant="secondary" href="/code/">
+      <Button variant="secondary" href="/cloud/">
         Code home
       </Button>
     </div>

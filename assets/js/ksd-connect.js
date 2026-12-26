@@ -49,7 +49,7 @@
     })
     .then(function (info) {
       if (!info) return;
-      lead.textContent = info.client.name + " wants to use your KS_D repos and databases.";
+      lead.textContent = info.client.name + " wants to use your KS_Cloud repos and KS_D databases.";
       document.getElementById("ksd-who").textContent = "Signed in as " + info.account.email + ". KS_D has to be signed in as the same account.";
       var where = info.client.redirect || { host: "", loopback: false };
       document.getElementById("ksd-where").textContent = "After you answer, your browser goes to " + where.host + (where.loopback ? " (this computer)." : ". Only allow it if you just started this from an application you trust.");
@@ -58,14 +58,14 @@
       // One choice for every repo, one for every Vault database. An agent writes only to its own branches in a repo; the Private part of every
       // database, and any database put off limits in KS_D, are never reachable whatever is chosen here.
       var selects = [];
-      [["repo:*", "All my repos"], ["*", "All my Vault databases"]].forEach(function (row) {
+      [["repo:*", "All my KS_Cloud repos"], ["*", "All my Vault databases"]].forEach(function (row) {
         var label = document.createElement("label");
         label.className = "ksd-db";
-        // The repos are in Code (kanasaka.com/code): their name leads there, in a new tab so this decision is not lost.
+        // The repos are in KS_Cloud (kanasaka.com/cloud): their name leads there, in a new tab so this decision is not lost.
         var name = document.createElement(row[0] === "repo:*" ? "a" : "span");
         name.textContent = row[1];
         if (row[0] === "repo:*") {
-          name.href = "/code/";
+          name.href = "/cloud/";
           name.target = "_blank";
           name.rel = "noopener";
         }

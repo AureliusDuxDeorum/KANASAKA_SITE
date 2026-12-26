@@ -1,7 +1,7 @@
 /**
  * Forks (plan docs/plans/2026-12-23-code-redesign.md, Phase R8): a copy of a repo's history in an owner where you create repos, and a
  * fork's branch offered back to the repo it came from as a pull request.
- *   /code/<o>/<r>/code/fork     /code/<o>/<r>/code/contribute     /code/<o>/<r>/insights/forks
+ *   /cloud/<o>/<r>/cloud/fork     /cloud/<o>/<r>/cloud/contribute     /cloud/<o>/<r>/insights/forks
  */
 import { useState } from "preact/hooks";
 import { account, api, ago, enc, repoApi, repoPath } from "../lib.js";

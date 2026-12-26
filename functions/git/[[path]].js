@@ -38,7 +38,7 @@ async function countClone(env, id, repo, service, pushing, res) {
 }
 
 export async function onRequest({ request, env, params }) {
-  if (!hubAvailable(env) || !env.DB) return plain("KS_D repos are not available.", 503);
+  if (!hubAvailable(env) || !env.DB) return plain("KS_Cloud is not available.", 503);
   const parts = [].concat(params.path || []);
   // /git/<owner>/<repo>.git (kanasaka.com/code) or /git/<repo>.git (the caller's own repo, as before owners existed).
   const m = parts.join("/").match(/^(?:([^/]+)\/)?([^/]+)\.git\/(info\/refs|git-upload-pack|git-receive-pack)$/);
@@ -90,7 +90,7 @@ export async function onRequest({ request, env, params }) {
   if (app || person) {
     // A person: their own repos, or an organization's repos at the access the organization gives them.
     const user = app || person.user;
-    if (person && pushing && person.access !== "write") return plain("This git token may only read. Make a token that may write in Code settings.", 403);
+    if (person && pushing && person.access !== "write") return plain("This git token may only read. Make a token that may write in KS_Cloud settings.", 403);
     const owner = ownerName ? await resolveOwner(env, ownerName) : { kind: "user", userId: user.id, key: `u${user.id}`, name: "" };
     const acc = owner ? await accessFor(env, user, owner, repo) : { level: "none" };
     if (rank(acc.level) < rank("read")) return plain("There is no such repo, or you may not use it.", 404);

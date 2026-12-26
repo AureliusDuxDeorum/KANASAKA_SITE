@@ -1,8 +1,8 @@
 /**
  * A repo's Actions (plan Phase 3, redesign R5): workflows from .ks/workflows and their runs; one run with its log (black), artifacts, re-run
  * and cancel; a workflow's own page; waiting, failed and scheduled runs; runner usage; new workflows from templates; running one by hand.
- *   /code/<o>/<r>/actions?file=&ref=     /code/<o>/<r>/actions/runs/<id>[/log|/artifacts]     /code/<o>/<r>/actions/workflows[/<file>]
- *   /code/<o>/<r>/actions/waiting | failed | scheduled | usage | new | run
+ *   /cloud/<o>/<r>/actions?file=&ref=     /cloud/<o>/<r>/actions/runs/<id>[/log|/artifacts]     /cloud/<o>/<r>/actions/workflows[/<file>]
+ *   /cloud/<o>/<r>/actions/waiting | failed | scheduled | usage | new | run
  * Reading needs read; starting, re-running and cancelling need write.
  */
 import { useEffect, useState } from "preact/hooks";

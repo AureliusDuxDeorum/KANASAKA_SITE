@@ -2,8 +2,8 @@
  * Code's global pages beyond the inbox (plan docs/plans/2026-12-23-code-redesign.md, Phase R7): issues and pull requests across every repo
  * you can open (created by you, assigned to you, mentioning you, closed or merged, review requests), search in issues and pull requests,
  * every project, and your organizations. Lists across repos read the first 30 repos, newest change first.
- *   /code/issues[/created|/assigned|/mentioned|/closed]     /code/pulls[/created|/assigned|/review-requests|/mentioned|/merged]
- *   /code/search[/code|/issues|/pulls]?q=     /code/projects     /code/organizations
+ *   /cloud/issues[/created|/assigned|/mentioned|/closed]     /cloud/pulls[/created|/assigned|/review-requests|/mentioned|/merged]
+ *   /cloud/search[/code|/issues|/pulls]?q=     /cloud/projects     /cloud/organizations
  */
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { ago, api, enc, repoApi, repoPath } from "../lib.js";
@@ -108,10 +108,10 @@ const EMPTY = {
   merged: "Nothing merged",
 };
 
-/** /code/issues and /code/pulls: the inbox's view, or one view across every repo. */
+/** /cloud/issues and /cloud/pulls: the inbox's view, or one view across every repo. */
 export function AcrossPage({ me, kind, view = "" }) {
   const views = kind === "issue" ? ISSUE_VIEWS : PULL_VIEWS;
-  const base = kind === "issue" ? "/code/issues" : "/code/pulls";
+  const base = kind === "issue" ? "/cloud/issues" : "/cloud/pulls";
   const known = views.some(([id]) => id === view);
   if (!view || !known) return <InboxPage me={me} kind={kind} key={kind} nav={<ViewNav base={base} views={views} view="" label={kind === "issue" ? "Issues" : "Pull requests"} />} />;
   return <AcrossView me={me} kind={kind} view={view} base={base} views={views} key={`${kind}:${view}`} />;
@@ -127,9 +127,9 @@ function AcrossView({ me, kind, view, base, views }) {
   );
 }
 
-/** /code/search[/issues|/pulls]: repos (the existing page), or text in issues and pull requests across every repo. */
+/** /cloud/search[/issues|/pulls]: repos (the existing page), or text in issues and pull requests across every repo. */
 export function SearchPage({ me, view = "" }) {
-  if (!view) return <Search nav={<ViewNav base="/code/search" views={SEARCH_VIEWS} view="" label="Search" />} />;
+  if (!view) return <Search nav={<ViewNav base="/cloud/search" views={SEARCH_VIEWS} view="" label="Search" />} />;
   if (view === "code") return <SearchCodeAcross me={me} />;
   return <SearchAcross me={me} kind={view === "pulls" ? "pull" : "issue"} key={view} view={view} />;
 }
@@ -143,7 +143,7 @@ function SearchCodeAcross({ me }) {
     return () => clearTimeout(t);
   }, [text]);
   useEffect(() => {
-    history.replaceState(null, "", `/code/search/code${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+    history.replaceState(null, "", `/cloud/search/code${q ? `?q=${encodeURIComponent(q)}` : ""}`);
   }, [q]);
   const data = useData(async () => {
     if (!q) return [];
@@ -153,7 +153,7 @@ function SearchCodeAcross({ me }) {
   }, `search:code:${q}`);
   return (
     <GlobalPage title="Search">
-      <ViewNav base="/code/search" views={SEARCH_VIEWS} view="code" label="Search" />
+      <ViewNav base="/cloud/search" views={SEARCH_VIEWS} view="code" label="Search" />
       <FilterBar query={text} onQuery={setText} placeholder="Search code · path: ext:" />
       {!q ? (
         <Empty title="Type to search" />
@@ -178,19 +178,19 @@ function SearchAcross({ me, kind, view }) {
     return () => clearTimeout(t);
   }, [text]);
   useEffect(() => {
-    history.replaceState(null, "", `/code/search/${view}${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+    history.replaceState(null, "", `/cloud/search/${view}${q ? `?q=${encodeURIComponent(q)}` : ""}`);
   }, [q]);
   const data = useAcross(me, kind, { q, state: "all" }, `search:${kind}:${q}`);
   return (
     <GlobalPage title="Search">
-      <ViewNav base="/code/search" views={SEARCH_VIEWS} view={view} label="Search" />
+      <ViewNav base="/cloud/search" views={SEARCH_VIEWS} view={view} label="Search" />
       <FilterBar query={text} onQuery={setText} placeholder={kind === "issue" ? "Search issues" : "Search pull requests"} />
       {q ? <AcrossList data={data} kind={kind} empty="Nothing matches" /> : <Empty title="Type to search" />}
     </GlobalPage>
   );
 }
 
-/** /code/projects: every project in the repos you can open, open ones first. */
+/** /cloud/projects: every project in the repos you can open, open ones first. */
 export function AllProjects({ me }) {
   const data = useData(async () => {
     const repos = (await allRepos(me)).slice(0, REPO_LIMIT);
@@ -223,11 +223,11 @@ export function AllProjects({ me }) {
   );
 }
 
-/** /code/organizations: the organizations you belong to. */
+/** /cloud/organizations: the organizations you belong to. */
 export function Organizations({ me }) {
   const orgs = me.owners.filter((o) => o.kind === "org");
   return (
-    <GlobalPage title="Organizations" actions={<Button href="/code/organizations/new">New organization</Button>}>
+    <GlobalPage title="Organizations" actions={<Button href="/cloud/organizations/new">New organization</Button>}>
       {!orgs.length ? (
         <Empty title="No organizations" />
       ) : (
@@ -235,14 +235,14 @@ export function Organizations({ me }) {
           {orgs.map((o) => (
             <Row
               key={o.name}
-              href={`/code/${enc(o.name)}`}
+              href={`/cloud/${enc(o.name)}`}
               mark={<RepoMark name={o.name} />}
               title={o.name}
               meta={[o.role, o.mayCreate ? "creates repos" : null]}
               end={
                 o.role === "admin" ? (
                   <span class="code-actions" onClick={(e) => e.preventDefault()}>
-                    <Button variant="secondary" href={`/code/organizations/${enc(o.name)}`}>
+                    <Button variant="secondary" href={`/cloud/organizations/${enc(o.name)}`}>
                       Settings
                     </Button>
                   </span>
@@ -256,7 +256,7 @@ export function Organizations({ me }) {
   );
 }
 
-/** /code/stars: the repos you starred and can still open, newest star first. */
+/** /cloud/stars: the repos you starred and can still open, newest star first. */
 export function Stars() {
   const data = useData(() => api("/api/code/stars"), "stars");
   return (

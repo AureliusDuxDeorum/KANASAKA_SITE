@@ -561,7 +561,7 @@
       cloudBox.textContent = "Loading...";
       try {
         const { response, data } = await apiRequest("/api/admin/ksd-cloud", { method: "GET" });
-        if (!response.ok) throw new Error((data && data.error) || "Could not load KS_D cloud usage.");
+        if (!response.ok) throw new Error((data && data.error) || "Could not load KS_Cloud usage.");
         cloudBox.textContent = "";
         const status = !data.bound ? "warn" : data.percent >= 90 ? "fail" : data.percent >= 75 ? "warn" : "ok";
         cloudBox.appendChild(row(status, "Bucket", size(data.used) + " of " + size(data.cap) + " (" + data.percent + "%)", data.accounts + " accounts, " + data.parts + " parts, about " + storageCost(data.monthly) + " / month after the first " + size(data.free) + " free"));
@@ -571,7 +571,7 @@
         cloudLoaded = true;
         if (cloudMeta) cloudMeta.textContent = "checked " + new Date().toLocaleTimeString();
       } catch (error) {
-        cloudBox.textContent = error.message || "Could not load KS_D cloud usage.";
+        cloudBox.textContent = error.message || "Could not load KS_Cloud usage.";
       }
     }
 

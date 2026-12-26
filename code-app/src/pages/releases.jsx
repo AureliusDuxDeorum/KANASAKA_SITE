@@ -2,7 +2,7 @@
  * Tags and releases (plan docs/plans/2026-12-23-code-redesign.md, Phase R8), in a repo's Code section. A tag is a name at a commit; a
  * release is a tag with a title and notes, published or a draft, maybe a pre-release. Making or changing either needs write; readers see
  * tags and published releases.
- *   /code/<o>/<r>/code/tags     /code/<o>/<r>/code/releases[/new|/<id>[/edit]]
+ *   /cloud/<o>/<r>/cloud/tags     /cloud/<o>/<r>/cloud/releases[/new|/<id>[/edit]]
  */
 import { useState } from "preact/hooks";
 import { ago, api, repoApi, repoPath } from "../lib.js";

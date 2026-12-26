@@ -1,7 +1,7 @@
 /**
  * A repo's projects (plan Phase 3, redesign R5): boards with columns of cards (issues, pull requests, notes), as a board or a table; closed
  * projects, a project's columns, archived cards, insights and settings on pages of their own.
- *   /code/<o>/<r>/projects[/closed|/new]     /code/<o>/<r>/projects/<id>[?view=table|roadmap]     /code/<o>/<r>/projects/<id>/columns | archived | insights | settings
+ *   /cloud/<o>/<r>/projects[/closed|/new]     /cloud/<o>/<r>/projects/<id>[?view=table|roadmap]     /cloud/<o>/<r>/projects/<id>/columns | archived | insights | settings
  * Cards move by dragging or with their column menu and arrows. Reading needs read; changing needs write.
  */
 import { useState } from "preact/hooks";

@@ -33,17 +33,17 @@ export function Home({ me, refreshMe }) {
       (e) => toast(e.message, "error"),
     );
 
-  if (!me.accountId) return <GlobalPage title="Code"><NeedsAccountId /></GlobalPage>;
+  if (!me.accountId) return <GlobalPage title="KS_Cloud"><NeedsAccountId /></GlobalPage>;
   const orgs = me.owners.filter((o) => o.kind === "org");
   return (
     <GlobalPage
-      title="Code"
+      title="KS_Cloud"
       actions={
         <span class="code-actions">
-          <Button variant="secondary" href="/code/organizations/new">
+          <Button variant="secondary" href="/cloud/organizations/new">
             New organization
           </Button>
-          <Button href="/code/new">New repo</Button>
+          <Button href="/cloud/new">New repo</Button>
         </span>
       }
     >
@@ -100,7 +100,7 @@ export function Home({ me, refreshMe }) {
         ) : !repos.data ? (
           <Loading rows={3} label="Loading repos" />
         ) : recent.length === 0 ? (
-          <Empty title="No repos yet" action={{ label: "New repo", href: "/code/new" }} />
+          <Empty title="No repos yet" action={{ label: "New repo", href: "/cloud/new" }} />
         ) : (
           <List label="Recent repos">
             {recent.map((r) => (

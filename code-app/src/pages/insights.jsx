@@ -2,7 +2,7 @@
  * Insights (plan Phase 3, redesign R6), each on its own page: Pulse (the last week or month), contributors, the community files, commits,
  * lines added and removed, languages over the default branch's last 52 weeks, the dependency graph (packages by lockfile), the network of
  * branches, runner time, what agents did, and (for writers) traffic: views and clones over 14 days. Each chart has its numbers beside it.
- *   /code/<o>/<r>/insights[/contributors|/community|/commits|/frequency|/languages|/dependencies|/network|/runners|/agents|/traffic]
+ *   /cloud/<o>/<r>/insights[/contributors|/community|/commits|/frequency|/languages|/dependencies|/network|/runners|/agents|/traffic]
  */
 import { useMemo, useState } from "preact/hooks";
 import { api, ago, bytes, repoApi, repoPath } from "../lib.js";
@@ -407,7 +407,7 @@ function People({ owner, repo, what }) {
   return (
     <List label={what === "stargazers" ? "Stargazers" : "Watchers"}>
       {list.map((p) => (
-        <Row key={p.accountId} href={`/code/${encodeURIComponent(p.accountId)}`} mark={<span class="code-mono">{p.accountId.slice(0, 2).toUpperCase()}</span>} title={p.name} meta={[p.accountId]} />
+        <Row key={p.accountId} href={`/cloud/${encodeURIComponent(p.accountId)}`} mark={<span class="code-mono">{p.accountId.slice(0, 2).toUpperCase()}</span>} title={p.name} meta={[p.accountId]} />
       ))}
     </List>
   );

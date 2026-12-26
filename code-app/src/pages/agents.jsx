@@ -2,7 +2,7 @@
  * A repo's agents (plan Phase 3): the connected agents that may work in it, what each may do now, and its branches, pull requests and jobs.
  * Own repo: as granted when the agent was connected, changed here per repo. Organization repo: members add their own agents; maintainers
  * pause, change or remove any. A person may end their own agent's connection entirely (redesign R5: pages of their own).
- *   /code/<o>/<r>/agents     /code/<o>/<r>/agents/<id>[/branches|/pulls|/jobs]     /code/<o>/<r>/agents/add | activity | policies
+ *   /cloud/<o>/<r>/agents     /cloud/<o>/<r>/agents/<id>[/branches|/pulls|/jobs]     /cloud/<o>/<r>/agents/add | activity | policies
  */
 import { useState } from "preact/hooks";
 import { api, ago, repoApi, repoPath } from "../lib.js";
@@ -100,7 +100,7 @@ export function AgentsSection({ owner, repo, info, rest = [] }) {
 /** Your connected agents that are not in this repo yet. */
 function AddAgents({ d, send }) {
   if (!d.allowed) return <Empty title="This organization allows no agents" />;
-  if (!d.addable.length) return <Empty title="No agents to add" action={{ label: "Agents & connections", href: "/code/settings/connections" }} />;
+  if (!d.addable.length) return <Empty title="No agents to add" action={{ label: "Agents & connections", href: "/cloud/settings/connections" }} />;
   return (
     <List label="Your agents">
       {d.addable.map((a) => (
@@ -157,14 +157,14 @@ function Policies({ d, owner, info }) {
       <Facts items={[["Agents", d.allowed ? "Allowed" : "Not allowed"], ["At most", LEVEL_WORDS[d.cap] || d.cap], ["Branches", "agent/<id>/ only"], ["Merging", "People only"]]} />
       {org && info.level === "admin" ? (
         <p>
-          <Button variant="secondary" href={`/code/organizations/${encodeURIComponent(owner)}/agents`}>
+          <Button variant="secondary" href={`/cloud/organizations/${encodeURIComponent(owner)}/agents`}>
             Organization agent settings
           </Button>
         </p>
       ) : null}
       {!org ? (
         <p>
-          <Button variant="secondary" href="/code/settings/connections">
+          <Button variant="secondary" href="/cloud/settings/connections">
             Agents & connections
           </Button>
         </p>

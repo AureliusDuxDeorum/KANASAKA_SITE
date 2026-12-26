@@ -1,4 +1,4 @@
-/** The Code app: mounts into code/index.html under the site's own header and routes every /code/ address. */
+/** KS_Cloud: mounts into cloud/index.html under the site's own header and routes every /cloud/ address. */
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { account } from "./lib.js";
@@ -19,7 +19,7 @@ import { GistsPage } from "./pages/gists.jsx";
 import { AcrossPage, AllProjects, Organizations, SearchPage, Stars } from "./pages/global.jsx";
 import { loadPrefs } from "./prefs.js";
 
-const TITLES = { home: "Code", inbox: "Inbox", issues: "Issues", pulls: "Pull requests", repos: "Repos", new: "New repo", search: "Search", projects: "Projects", organizations: "Organizations", stars: "Your stars", gists: "Gists", settings: "Code settings", design: "Design", "org-new": "New organization", "org-settings": "Organization settings" };
+const TITLES = { home: "KS_Cloud", inbox: "Inbox", issues: "Issues", pulls: "Pull requests", repos: "Repos", new: "New repo", search: "Search", projects: "Projects", organizations: "Organizations", stars: "Your stars", gists: "Gists", settings: "KS_Cloud settings", design: "Design", "org-new": "New organization", "org-settings": "Organization settings" };
 
 function App() {
   const loc = useLocation();
@@ -32,14 +32,14 @@ function App() {
   const refreshMe = () => account(true).then(setMe, () => undefined);
   const counts = useCounts(loc);
   useEffect(() => {
-    const t = route.name === "repo" ? `${route.params.owner}/${route.params.repo}` : route.name === "owner" ? route.params.owner : TITLES[route.name] || "Code";
+    const t = route.name === "repo" ? `${route.params.owner}/${route.params.repo}` : route.name === "owner" ? route.params.owner : TITLES[route.name] || "KS_Cloud";
     document.title = `${t} | KANASAKA`;
   }, [loc]);
 
   const context = route.name === "repo" ? { owner: route.params.owner, repo: route.params.repo } : { title: route.name === "owner" ? route.params.owner : route.name === "org-settings" ? `${route.params.org} · settings` : TITLES[route.name] || "" };
   let page;
-  if (error) page = <GlobalPage title="Code"><ErrorState error={error} onRetry={() => location.reload()} what="Your account" /></GlobalPage>;
-  else if (!me) page = <GlobalPage title="Code"><Loading rows={4} /></GlobalPage>;
+  if (error) page = <GlobalPage title="KS_Cloud"><ErrorState error={error} onRetry={() => location.reload()} what="Your account" /></GlobalPage>;
+  else if (!me) page = <GlobalPage title="KS_Cloud"><Loading rows={4} /></GlobalPage>;
   else if (route.name === "home") page = <Home me={me} refreshMe={refreshMe} />;
   else if (route.name === "repos") page = <Repos me={me} />;
   else if (route.name === "repo") page = <Repo me={me} params={route.params} refreshMe={refreshMe} />;

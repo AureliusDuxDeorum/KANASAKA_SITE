@@ -1,6 +1,6 @@
 /**
  * A repo's wiki and discussions (plan docs/plans/2026-12-23-code-redesign.md, Phase R8).
- *   /code/<o>/<r>/wiki[/new|/<slug>[/edit|/history]]          /code/<o>/<r>/discussions[/new|/<n>]?category=
+ *   /cloud/<o>/<r>/wiki[/new|/<slug>[/edit|/history]]          /cloud/<o>/<r>/discussions[/new|/<n>]?category=
  * Readers read the wiki and take part in discussions; writers edit the wiki. A Q&A discussion's answer is marked by its author or a writer.
  */
 import { useState } from "preact/hooks";

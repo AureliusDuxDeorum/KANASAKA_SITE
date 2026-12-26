@@ -81,9 +81,9 @@ export function configurationChecks(env) {
     ),
     check(
       "KSD_CLOUD",
-      "R2 KS_D cloud binding",
+      "R2 KS_Cloud binding",
       env.KSD_CLOUD ? "ok" : "warn",
-      env.KSD_CLOUD ? "Bound." : "Not bound -- KS_D cloud copies are offline."
+      env.KSD_CLOUD ? "Bound." : "Not bound -- KS_Cloud copies are offline."
     ),
   ];
 

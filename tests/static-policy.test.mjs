@@ -157,8 +157,8 @@ test("navigation and footer only link to real, indexable pages", () => {
   const main = read("assets/js/shell.js");
   const hrefs = [...new Set([...main.matchAll(/href:\s*"(\/[^"#]*)/g)].map((m) => m[1]))];
   assert.ok(hrefs.length >= 8, "found the nav/footer links");
-  // The signed-in apps the nav opens (KS_D repos at /code/) are pages too, but private: noindex by design, and signed-out visitors go to the login.
-  const APPS = new Set(["/code/"]);
+  // The signed-in apps the nav opens (KS_Cloud at /cloud/) are pages too, but private: noindex by design, and signed-out visitors go to the login.
+  const APPS = new Set(["/cloud/"]);
   for (const href of hrefs) {
     const file = pageFile(href);
     assert.ok(fs.existsSync(path.join(ROOT, file)), href + " has no page");

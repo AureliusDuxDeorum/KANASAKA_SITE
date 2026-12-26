@@ -1,4 +1,4 @@
-/** /code/search?q=: every repo you can open, filtered (the console, Ctrl+K, finds them too). */
+/** /cloud/search?q=: every repo you can open, filtered (the console, Ctrl+K, finds them too). */
 import { useEffect, useState } from "preact/hooks";
 import { allRepos, rankedRepos } from "../lib.js";
 import { GlobalPage } from "../components/frame.jsx";
@@ -11,7 +11,7 @@ export function Search({ nav = null }) {
     allRepos().then(setList, () => setList([]));
   }, []);
   useEffect(() => {
-    history.replaceState(null, "", `/code/search${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+    history.replaceState(null, "", `/cloud/search${q ? `?q=${encodeURIComponent(q)}` : ""}`);
   }, [q]);
   const shown = list ? rankedRepos(list, q) : [];
   return (
@@ -25,7 +25,7 @@ export function Search({ nav = null }) {
       ) : (
         <List label="Repos">
           {shown.map((r) => (
-            <Row key={`${r.owner}/${r.repo}`} href={`/code/${encodeURIComponent(r.owner)}/${encodeURIComponent(r.repo)}`} mark={<RepoMark name={r.repo} />} title={`${r.owner}/${r.repo}`} meta={[r.description || null, r.kind === "org" ? "organization" : null]} />
+            <Row key={`${r.owner}/${r.repo}`} href={`/cloud/${encodeURIComponent(r.owner)}/${encodeURIComponent(r.repo)}`} mark={<RepoMark name={r.repo} />} title={`${r.owner}/${r.repo}`} meta={[r.description || null, r.kind === "org" ? "organization" : null]} />
           ))}
         </List>
       )}
@@ -43,7 +43,7 @@ export function offerReposToConsole(go) {
         label: `${r.owner}/${r.repo}`,
         hint: r.description || (r.kind === "org" ? "organization repo" : "repo"),
         key: `${r.owner} ${r.repo} ${r.owner}/${r.repo} ${r.description}`,
-        go: () => go(`/code/${encodeURIComponent(r.owner)}/${encodeURIComponent(r.repo)}`),
+        go: () => go(`/cloud/${encodeURIComponent(r.owner)}/${encodeURIComponent(r.repo)}`),
       })),
     );
   if (window.KanasakaConsole) register();

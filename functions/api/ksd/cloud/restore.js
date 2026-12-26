@@ -7,7 +7,7 @@ import { requireSameOrigin } from "../../../lib/security.js";
 export async function onRequestPost({ request, env }) {
   const same = requireSameOrigin(request, env);
   if (same) return same;
-  if (!env.DB || !env.KSD_CLOUD) return errorResponse("KS_D cloud is not available.", 503);
+  if (!env.DB || !env.KSD_CLOUD) return errorResponse("KS_Cloud is not available.", 503);
   const { user, session } = await resolveAppSession(request, env);
   if (!user || session.client !== "ks-d") return jsonResponse({ error: "Not signed in." }, 401);
   const db = new URL(request.url).searchParams.get("db");

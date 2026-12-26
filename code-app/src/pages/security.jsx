@@ -3,7 +3,7 @@
  * the secrets found in pushes (redacted), the dependency audit (OSV advisories for the exact versions in the default branch's lockfiles),
  * every package in those lockfiles, the security policy (SECURITY.md) and the audit history. Findings are dismissed with a reason or
  * reopened. Reading needs read; dismissing and running the audit need write.
- *   /code/<o>/<r>/security[/secrets[/<id>]|/dependencies|/advisories/<id>|/packages|/policy|/history]
+ *   /cloud/<o>/<r>/security[/secrets[/<id>]|/dependencies|/advisories/<id>|/packages|/policy|/history]
  */
 import { useMemo, useState } from "preact/hooks";
 import { api, ago, repoApi, repoPath } from "../lib.js";

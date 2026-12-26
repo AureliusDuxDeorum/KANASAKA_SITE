@@ -17,7 +17,8 @@ const RESERVED_ACCOUNT_IDS = {
   www: true,
   null: true,
   undefined: true,
-  // kanasaka.com/code's own paths: an owner (account id or organization) named like one would hide it.
+  // KS_Cloud's own paths (kanasaka.com/cloud, formerly /code): an owner (account id or organization) named like one would hide it.
+  cloud: true,
   code: true,
   me: true,
   inbox: true,
@@ -28,7 +29,7 @@ const RESERVED_ACCOUNT_IDS = {
   search: true,
   settings: true,
   design: true,
-  // Code's global pages (kanasaka.com/code/projects, /code/organizations) share the address space with owners.
+  // KS_Cloud's global pages (kanasaka.com/cloud/projects, /cloud/organizations) share the address space with owners.
   projects: true,
   organizations: true,
   stars: true,
@@ -94,7 +95,7 @@ export async function isAccountIdAvailable(env, accountId, excludeUserId) {
   }
 
   const row = await env.DB.prepare(query).bind(...bindings).first();
-  // Account ids and organization names (kanasaka.com/code) share one namespace, so /code/<name> is never ambiguous.
+  // Account ids and organization names (kanasaka.com/cloud) share one namespace, so /cloud/<name> is never ambiguous.
   const org = row ? null : await env.DB.prepare("SELECT id FROM code_orgs WHERE name = ? COLLATE NOCASE LIMIT 1").bind(validated.value).first().catch(() => null);
   return {
     available: !row && !org,

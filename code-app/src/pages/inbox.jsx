@@ -1,7 +1,7 @@
 /**
  * The inbox (plan Phase 4): what happened in your repos that concerns you -- assignments, mentions, comments on what you took part in,
  * reviews, state changes, your runs, your agents' pull requests. Also the global Issues and Pull requests pages, and a repo's own inbox.
- *   /code/inbox[/issues|/pulls|/mentions|/reviews|/actions|/agents|/done]     /code/issues     /code/pulls     /code/<o>/<r>/inbox
+ *   /cloud/inbox[/issues|/pulls|/mentions|/reviews|/actions|/agents|/done]     /cloud/issues     /cloud/pulls     /cloud/<o>/<r>/inbox
  * Keyboard: j / k move, x selects, e marks done, Enter opens.
  */
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -36,7 +36,7 @@ const markOf = (i) => {
 
 export function InboxPage({ me, kind = null, owner = null, repo = null, view = "", nav = null }) {
   const search = new URLSearchParams(location.search);
-  // The global inbox's views are addresses (/code/inbox/mentions, /code/inbox/done); the old ?f= and ?done=1 still work.
+  // The global inbox's views are addresses (/cloud/inbox/mentions, /cloud/inbox/done); the old ?f= and ?done=1 still work.
   const fromView = FILTERS.some(([id]) => id === view) ? view : null;
   const [filter, setFilter] = useState(kind === "issue" ? "issues" : kind === "pull" ? "pulls" : fromView || search.get("f") || "all");
   const [done, setDone] = useState(view === "done" || search.get("done") === "1");
@@ -49,7 +49,7 @@ export function InboxPage({ me, kind = null, owner = null, repo = null, view = "
   const [picked, setPicked] = useState(new Set());
   const [cursor, setCursor] = useState(0);
   const listRef = useRef(null);
-  const base = owner && repo ? repoPath(owner, repo, "inbox") : kind === "issue" ? "/code/issues" : kind === "pull" ? "/code/pulls" : "/code/inbox";
+  const base = owner && repo ? repoPath(owner, repo, "inbox") : kind === "issue" ? "/cloud/issues" : kind === "pull" ? "/cloud/pulls" : "/cloud/inbox";
   const query = useMemo(() => {
     const q = new URLSearchParams({ ...FILTERS.find(([id]) => id === filter)[2], sort, ...(done ? { done: "1" } : {}), ...(unread ? { unread: "1" } : {}) });
     if (repoPick) {
@@ -110,11 +110,11 @@ export function InboxPage({ me, kind = null, owner = null, repo = null, view = "
   const rail = !kind ? (
     <nav class="code-inbox-rail" aria-label="Filters">
       {FILTERS.map(([id, label]) => (
-        <a key={id} class="code-inbox-filter" href={`/code/inbox${id === "all" ? "" : `/${id}`}`} aria-current={filter === id && !done ? "page" : undefined}>
+        <a key={id} class="code-inbox-filter" href={`/cloud/inbox${id === "all" ? "" : `/${id}`}`} aria-current={filter === id && !done ? "page" : undefined}>
           {label}
         </a>
       ))}
-      <a class="code-inbox-filter" href="/code/inbox/done" aria-current={done ? "page" : undefined}>
+      <a class="code-inbox-filter" href="/cloud/inbox/done" aria-current={done ? "page" : undefined}>
         Done
       </a>
     </nav>

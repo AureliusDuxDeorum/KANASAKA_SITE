@@ -1,6 +1,6 @@
-/* The Code app (/code/): the KS_D repo platform inside kanasaka.com. Built only from the site's tokens (tokens.css, style.css themes):
+/* KS_Cloud (/cloud/): the online repo platform inside kanasaka.com. Built only from the site's tokens (tokens.css, style.css themes):
    no new colours, sizes, radii or tracking. Working surfaces follow the theme; machine output (code, diffs, logs) is black in every theme.
-   Layouts: phone <= 560, tablet 561-1023, desktop 1024-1439, wide >= 1440. Loaded only by code/index.html. See docs/DESIGN.md > Code. */
+   Layouts: phone <= 560, tablet 561-1023, desktop 1024-1439, wide >= 1440. Loaded only by cloud/index.html. See docs/DESIGN.md > Code. */
 
 .code-main {
   min-height: 70vh;

@@ -51,7 +51,7 @@ export async function account(force = false) {
 export const ownerOf = (a) => a?.accountId || null;
 
 export const enc = encodeURIComponent;
-export const repoPath = (owner, repo, section) => `/code/${enc(owner)}/${enc(repo)}${section ? `/${section}` : ""}`;
+export const repoPath = (owner, repo, section) => `/cloud/${enc(owner)}/${enc(repo)}${section ? `/${section}` : ""}`;
 export const repoApi = (owner, repo, what = "") => `/api/code/r/${enc(owner)}/${enc(repo)}${what ? `/${what}` : ""}`;
 
 // Recently opened repos, for this browser only (a convenience; nothing depends on it).

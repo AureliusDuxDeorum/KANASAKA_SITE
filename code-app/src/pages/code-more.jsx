@@ -1,7 +1,7 @@
 /**
  * More of a repo's Code section (plan docs/plans/2026-12-23-code-redesign.md, Phase R3): blame, raw, upload and delete pages for files, a
  * commit's file list, branch views, a new branch, the compare picker, find file, clone, the push log (Activity), the graph of every branch,
- * contributors (to the repo or to a path) and the README on its own page. Addresses, under /code/<o>/<r>/code/:
+ * contributors (to the repo or to a path) and the README on its own page. Addresses, under /cloud/<o>/<r>/cloud/:
  *   blame|raw|upload|delete ?ref=&path=     find ?ref=      clone      activity      graph      contributors ?ref=&path=      readme ?ref=
  *   branches[/yours|active|stale|all]        new-branch ?from=           commit/<sha>/files
  */
@@ -573,7 +573,7 @@ export function Clone({ owner, repo, info }) {
           <Button variant="secondary" onClick={() => copy(url)}>
             Copy
           </Button>
-          <Button variant="secondary" href="/code/settings/tokens">
+          <Button variant="secondary" href="/cloud/settings/tokens">
             Git tokens
           </Button>
         </p>

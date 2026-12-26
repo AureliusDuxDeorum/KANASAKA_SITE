@@ -36,7 +36,7 @@ export function CodeSettings({ me, section, refreshMe }) {
   const props = { me, refreshMe };
   const Page = PAGES[s];
   return (
-    <SectionFrame title="Code settings" subtitle={me.accountId || me.email} sections={SETTINGS_SECTIONS} current={s} base="/code/settings">
+    <SectionFrame title="KS_Cloud settings" subtitle={me.accountId || me.email} sections={SETTINGS_SECTIONS} current={s} base="/cloud/settings">
       <Page {...props} />
     </SectionFrame>
   );
@@ -474,14 +474,14 @@ function Organizations({ me }) {
   return (
     <>
       <p>
-        <Button href="/code/organizations/new">New organization</Button>
+        <Button href="/cloud/organizations/new">New organization</Button>
       </p>
       {orgs.length === 0 ? (
         <Empty title="No organizations" />
       ) : (
         <List label="Your organizations">
           {orgs.map((o) => (
-            <Row key={o.name} href={o.role === "admin" ? `/code/organizations/${enc(o.name)}` : `/code/${enc(o.name)}`} mark={<RepoMark name={o.name} />} title={o.name} meta={[o.role]} />
+            <Row key={o.name} href={o.role === "admin" ? `/cloud/organizations/${enc(o.name)}` : `/cloud/${enc(o.name)}`} mark={<RepoMark name={o.name} />} title={o.name} meta={[o.role]} />
           ))}
         </List>
       )}
@@ -537,7 +537,7 @@ function Runners({ me }) {
       {usage.data.map((u) => (
         <Row
           key={u.owner}
-          href={`/code/${enc(u.owner)}`}
+          href={`/cloud/${enc(u.owner)}`}
           mark={<RepoMark name={u.owner} />}
           title={u.owner}
           meta={u.error ? ["not available"] : [`${Math.round(u.seconds / 60)} of ${Math.round(u.limit / 60)} min`, u.running ? `${u.running} running` : null]}
@@ -613,7 +613,7 @@ function Danger({ refreshMe }) {
       toast(r.kept.length ? `Left ${r.left.length}. Still the only admin of ${r.kept.join(", ")}.` : `Left ${r.left.length}.`);
       refreshMe();
     }, fail);
-  const reset = () => savePrefs({ bio: "", prefs: { theme: "site", motion: "site", density: "comfortable", diff: "auto", tabSize: 4, codeFont: "mono", focus: "keyboard", inbox: Object.fromEntries(REASONS.map(([r]) => [r, true])), rules: [] } }).then(() => (setAsking(null), toast("Code settings reset.")), fail);
+  const reset = () => savePrefs({ bio: "", prefs: { theme: "site", motion: "site", density: "comfortable", diff: "auto", tabSize: 4, codeFont: "mono", focus: "keyboard", inbox: Object.fromEntries(REASONS.map(([r]) => [r, true])), rules: [] } }).then(() => (setAsking(null), toast("KS_Cloud settings reset.")), fail);
   return (
     <>
       <div class="callout code-danger">
@@ -624,7 +624,7 @@ function Danger({ refreshMe }) {
         </Button>
       </div>
       <div class="callout code-danger">
-        <p class="code-state-title">Reset Code settings</p>
+        <p class="code-state-title">Reset KS_Cloud settings</p>
         <p class="code-state-text">Appearance, accessibility, notifications, rules and bio.</p>
         <Button variant="secondary" onClick={() => setAsking("reset")}>
           Reset
@@ -632,7 +632,7 @@ function Danger({ refreshMe }) {
       </div>
       {asking ? (
         <Dialog
-          title={asking === "leave" ? "Leave every organization" : "Reset Code settings"}
+          title={asking === "leave" ? "Leave every organization" : "Reset KS_Cloud settings"}
           onClose={() => setAsking(null)}
           actions={
             <>

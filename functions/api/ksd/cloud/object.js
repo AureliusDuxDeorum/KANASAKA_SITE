@@ -1,4 +1,4 @@
-// /api/ksd/cloud/object?db=<id>&name=<part> -- one encrypted part of a database in KS_D cloud. Authenticated as the person's KS_D app session.
+// /api/ksd/cloud/object?db=<id>&name=<part> -- one encrypted part of a database in KS_Cloud. Authenticated as the person's KS_D app session.
 //   GET -> the bytes   PUT (body = the bytes, Content-Length required) -> { ok: true }   DELETE -> { ok: true, removed } (omit name to drop the whole database)
 import { errorResponse, jsonResponse } from "../../../lib/auth.js";
 import { resolveAppSession } from "../../../lib/app-sessions.js";
@@ -6,7 +6,7 @@ import { MAX_PART_BYTES, deleteParts, objectKey, putPart, sendingTooFast, validD
 import { requireSameOrigin } from "../../../lib/security.js";
 
 async function who({ request, env }) {
-  if (!env.DB || !env.KSD_CLOUD) return { error: errorResponse("KS_D cloud is not available.", 503) };
+  if (!env.DB || !env.KSD_CLOUD) return { error: errorResponse("KS_Cloud is not available.", 503) };
   const { user, session } = await resolveAppSession(request, env);
   if (!user || session.client !== "ks-d") return { error: jsonResponse({ error: "Not signed in." }, 401) };
   const url = new URL(request.url);
@@ -36,7 +36,7 @@ export async function onRequestPut(ctx) {
   if (length > MAX_PART_BYTES) return errorResponse("The part is too large. Send parts of at most 95 MB.", 413);
   if (await sendingTooFast(ctx.env, w.user.id)) return jsonResponse({ error: "Too many parts in a short time. Wait a few minutes." }, 429);
   const r = await putPart(ctx.env, w.user.id, w.db, w.name, ctx.request.body, length);
-  if (!r.ok) return jsonResponse({ error: "KS_D cloud is full for this account." }, 413);
+  if (!r.ok) return jsonResponse({ error: "KS_Cloud is full for this account." }, 413);
   return jsonResponse({ ok: true });
 }
 

@@ -781,3 +781,11 @@ test("code: code search: anyone who reads searches a repo; the query goes to the
   assert.ok(w.hub.calls.some((c) => c.path === "/repos/site/search" && c.method === "GET"));
   assert.equal((await w.louisa("POST", "r/studio/site/search", {})).status, 403);
 });
+
+test("cloud: /api/cloud answers as /api/code does", async () => {
+  const w = await world();
+  const { onRequest: cloudApi } = await import("../functions/api/cloud/[[path]].js");
+  const r = await cloudApi({ request: req("/api/cloud/me", { headers: { Cookie: w.people.max.cookie } }), env: w.env, params: { path: ["me"] } });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).accountId, "max");
+});

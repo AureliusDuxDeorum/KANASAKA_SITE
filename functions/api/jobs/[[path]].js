@@ -7,7 +7,7 @@ const ALLOWED = /^(|[a-f0-9]{32}(\/(log|kill|artifacts\/[A-Za-z0-9._-]{1,100}))?
 
 export async function onRequest({ request, env, params }) {
   if (request.method !== "GET" && request.method !== "POST") return errorResponse("Not allowed.", 405);
-  if (!hubAvailable(env) || !env.DB) return errorResponse("KS_D repos are not available.", 503);
+  if (!hubAvailable(env) || !env.DB) return errorResponse("KS_Cloud is not available.", 503);
   if (request.method === "POST") {
     const bad = requireSameOrigin(request, env);
     if (bad) return bad;

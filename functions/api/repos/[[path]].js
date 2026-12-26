@@ -9,7 +9,7 @@ const METHODS = new Set(["GET", "POST", "DELETE"]);
 
 export async function onRequest({ request, env, params }) {
   if (!METHODS.has(request.method)) return errorResponse("Not allowed.", 405);
-  if (!hubAvailable(env) || !env.DB) return errorResponse("KS_D repos are not available.", 503);
+  if (!hubAvailable(env) || !env.DB) return errorResponse("KS_Cloud is not available.", 503);
   if (request.method !== "GET") {
     const bad = requireSameOrigin(request, env);
     if (bad) return bad;

@@ -1,7 +1,7 @@
 /**
  * Milestones (plan docs/plans/2026-12-23-code-redesign.md, Phase R8), in a repo's Issues: a title, a description and maybe a due date;
  * issues and pull requests carry at most one. Changing them needs write.
- *   /code/<o>/<r>/issues/milestones[/new|/<id>[/edit]]
+ *   /cloud/<o>/<r>/issues/milestones[/new|/<id>[/edit]]
  */
 import { useState } from "preact/hooks";
 import { api, repoApi } from "../lib.js";

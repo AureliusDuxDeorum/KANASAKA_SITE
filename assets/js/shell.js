@@ -40,7 +40,7 @@
       ],
     },
     { label: "Downloads", href: "/downloads/" },
-    { label: "Code", href: "/code/" },
+    { label: "KS_Cloud", href: "/cloud/" },
     {
       label: "Security",
       href: "/legal/security/",
@@ -128,7 +128,7 @@
   ];
   var MENU_QUICK = [
     { label: "Downloads", href: "/downloads/" },
-    { label: "Code", href: "/code/" },
+    { label: "KS_Cloud", href: "/cloud/" },
     { label: "Changelog", href: "/changelog/" },
     { label: "System status", href: "/support/system-status/" },
     { label: "Report a vulnerability", href: "/legal/security/disclosure/" },
@@ -224,30 +224,30 @@
   // The sign-in controls are the one part that depends on who is looking, so
   // the markup is the signed-out state and main.js swaps `.header-auth` once
   // the session is known (the header carries `is-auth-pending` until then).
-  // Code (kanasaka.com/code) keeps this header but with its own entries: Home, Inbox, Issues, Pull requests, Repositories and "+ New" in
+  // KS_Cloud (kanasaka.com/cloud) keeps this header but with its own entries: Home, Inbox, Issues, Pull requests, Repositories and "+ New" in
   // place of Products ... Download. Each entry carries a numbered class (hdr-site-N / hdr-code-N) that motion.css turns into a
   // view-transition-name, so going between the site and Code animates the old set out and the new one in (and two site pages, or two
   // Code pages, share their names and do not animate at all).
   var SITE_ENTRIES = [
     ["/products/", "Products"],
-    ["/code/", "Code"],
+    ["/cloud/", "KS_Cloud"],
     ["/legal/security/", "Security"],
     ["/support/", "Support"],
     ["/company/", "Company"],
   ];
   var CODE_ENTRIES = [
-    ["/code/", "Home"],
-    ["/code/inbox", "Inbox"],
-    ["/code/issues", "Issues"],
-    ["/code/pulls", "Pull requests"],
-    ["/code/repos", "Repositories"],
+    ["/cloud/", "Home"],
+    ["/cloud/inbox", "Inbox"],
+    ["/cloud/issues", "Issues"],
+    ["/cloud/pulls", "Pull requests"],
+    ["/cloud/repos", "Repositories"],
   ];
 
   function renderPrimary(code) {
     var entries = code ? CODE_ENTRIES : SITE_ENTRIES;
     var cls = code ? "hdr-code-" : "hdr-site-";
     return (
-      '<nav class="header-primary' + (code ? " header-primary--code" : "") + '" aria-label="' + (code ? "Code" : "Primary") + '">' +
+      '<nav class="header-primary' + (code ? " header-primary--code" : "") + '" aria-label="' + (code ? "KS_Cloud" : "Primary") + '">' +
       entries
         .map(function (e, i) {
           return '<a class="' + cls + (i + 1) + '" href="' + e[0] + '">' + esc(e[1]) + "</a>";
@@ -260,7 +260,7 @@
   function renderHeader(options) {
     var opts = options || {};
     var pending = opts.authPending !== false;
-    var code = /^\/code(\/|$)/.test(opts.path || "");
+    var code = /^\/cloud(\/|$)/.test(opts.path || "");
     return (
       '<header id="site-header" class="site-header' + (code ? " site-header--code" : "") + (pending ? " is-auth-pending" : "") + '">' +
       '<div class="site-header-inner">' +
@@ -274,7 +274,7 @@
       '<button type="button" class="terminal-link" aria-label="Search the site (opens the KS_Site terminal)" title="Search (Ctrl+K)">' +
       '<span class="terminal-link-mark" aria-hidden="true">//</span><span class="terminal-link-label">Search</span></button>' +
       (code
-        ? '<a class="header-cta header-cta--new hdr-code-6" href="/code/new" aria-haspopup="menu"><span aria-hidden="true">+</span> New</a>'
+        ? '<a class="header-cta header-cta--new hdr-code-6" href="/cloud/new" aria-haspopup="menu"><span aria-hidden="true">+</span> New</a>'
         : '<a class="header-cta hdr-site-6" href="/downloads/">Download</a>') +
       '<div class="header-auth">' +
       '<a class="auth-link" href="/login/">Log In</a>' +

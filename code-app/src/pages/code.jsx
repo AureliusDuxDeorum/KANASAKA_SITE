@@ -1,10 +1,10 @@
 /**
  * A repo's Code section (plan Phase 3): files and folders at a branch, a file (black code view, rendered Markdown, image preview), editing and
  * adding files as commits, a file's or branch's history, one commit's changes, branches, and compare. Addresses:
- *   /code/<o>/<r>/code?ref=&path=            a folder
- *   /code/<o>/<r>/code/blob?ref=&path=       a file          (…/edit, …/new: the editor)
- *   /code/<o>/<r>/code/commits?ref=&path=    history          /code/<o>/<r>/code/commit/<sha>   one commit
- *   /code/<o>/<r>/code/branches              branches         /code/<o>/<r>/code/compare?base=&head=
+ *   /cloud/<o>/<r>/cloud?ref=&path=            a folder
+ *   /cloud/<o>/<r>/cloud/blob?ref=&path=       a file          (…/edit, …/new: the editor)
+ *   /cloud/<o>/<r>/cloud/commits?ref=&path=    history          /cloud/<o>/<r>/cloud/commit/<sha>   one commit
+ *   /cloud/<o>/<r>/cloud/branches              branches         /cloud/<o>/<r>/cloud/compare?base=&head=
  * and the pages in code-more.jsx (blame, raw, upload, delete, find, readme, commit files, branch views, new branch, clone, activity, graph,
  * contributors). Every view has the Code sub-menu on top.
  */

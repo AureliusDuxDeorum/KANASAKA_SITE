@@ -1,8 +1,8 @@
 /**
  * A repo's issues (plan Phase 3, redesign R4): the list with filters and its views, one issue with its timeline, new issue (from a
  * template), labels and one label, and the issue templates.
- *   /code/<o>/<r>/issues?state=&q=&label=&assignee=&sort=     /code/<o>/<r>/issues/assigned | created | mentioned | pinned
- *   /code/<o>/<r>/issues/<n>     /code/<o>/<r>/issues/new[?template=]     /code/<o>/<r>/issues/labels[/<name>]     /code/<o>/<r>/issues/templates
+ *   /cloud/<o>/<r>/issues?state=&q=&label=&assignee=&sort=     /cloud/<o>/<r>/issues/assigned | created | mentioned | pinned
+ *   /cloud/<o>/<r>/issues/<n>     /cloud/<o>/<r>/issues/new[?template=]     /cloud/<o>/<r>/issues/labels[/<name>]     /cloud/<o>/<r>/issues/templates
  * Anyone who may read the repo opens issues and comments; changing labels, assignees and others' issues needs write.
  */
 import { useEffect, useState } from "preact/hooks";

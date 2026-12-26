@@ -21,7 +21,7 @@ export function Repos({ me }) {
   }, [repos.data, q, owner, sort]);
   if (!me.accountId) return <GlobalPage title="Repos"><NeedsAccountId /></GlobalPage>;
   return (
-    <GlobalPage title="Repos" actions={<Button href="/code/new">New repo</Button>}>
+    <GlobalPage title="Repos" actions={<Button href="/cloud/new">New repo</Button>}>
       <div class="code-filter">
         <FilterBar query={q} onQuery={setQ} placeholder="Find a repo" sort={{ value: sort, onChange: setSort, options: [["name", "Name"], ["new", "Newest"]] }} />
         <Select class="code-select" value={owner} onChange={(e) => setOwner(e.currentTarget.value)} aria-label="Owner">
@@ -38,7 +38,7 @@ export function Repos({ me }) {
       ) : !repos.data ? (
         <Loading rows={5} label="Loading repos" />
       ) : repos.data.length === 0 ? (
-        <Empty title="No repos yet" action={{ label: "New repo", href: "/code/new" }} />
+        <Empty title="No repos yet" action={{ label: "New repo", href: "/cloud/new" }} />
       ) : shown.length === 0 ? (
         <Empty title="No repo matches" />
       ) : (
@@ -66,7 +66,7 @@ const ORG_TABS = [
   ["teams", "Teams", "entity"],
 ];
 
-/** /code/<owner>[?tab=…]: a person's own page (only they reach it) or an organization's page (its members reach it), in tabs. */
+/** /cloud/<owner>[?tab=…]: a person's own page (only they reach it) or an organization's page (its members reach it), in tabs. */
 export function Owner({ me, owner }) {
   const repos = useData(() => api(`/api/code/repos?owner=${enc(owner)}`), owner);
   const isOrg = repos.data?.kind === "org";
@@ -85,17 +85,17 @@ export function Owner({ me, owner }) {
       actions={
         <span class="code-actions">
           {isOrg && admin ? (
-            <Button variant="secondary" href={`/code/organizations/${enc(name)}`}>
+            <Button variant="secondary" href={`/cloud/organizations/${enc(name)}`}>
               Settings
             </Button>
           ) : null}
-          {canCreate ? <Button href={`/code/new?owner=${enc(name)}`}>New repo</Button> : null}
+          {canCreate ? <Button href={`/cloud/new?owner=${enc(name)}`}>New repo</Button> : null}
         </span>
       }
     >
       <nav class="code-tabs code-ownertabs" aria-label={`${name} sections`}>
         {tabs.map(([id, label, icon]) => (
-          <a key={id} href={`/code/${enc(name)}${id === "overview" ? "" : `?tab=${id}`}`} aria-current={id === tab ? "page" : undefined}>
+          <a key={id} href={`/cloud/${enc(name)}${id === "overview" ? "" : `?tab=${id}`}`} aria-current={id === tab ? "page" : undefined}>
             <Icon name={icon} size={16} />
             {label}
             {id === "repositories" && repos.data ? <span class="code-tabs-count">{repos.data.repos.length}</span> : null}
@@ -152,7 +152,7 @@ function OwnerOverview({ me, owner, repos, org, isOrg }) {
             <p class="code-profile-name">{s.displayName || owner}</p>
             {prefs?.bio ? <p>{prefs.bio}</p> : null}
           </div>
-          <Button variant="secondary" href="/code/settings/profile">
+          <Button variant="secondary" href="/cloud/settings/profile">
             Edit profile
           </Button>
         </div>
@@ -162,7 +162,7 @@ function OwnerOverview({ me, owner, repos, org, isOrg }) {
         <div class="code-toolbar">
           <h2 class="code-section-title">Newest repos</h2>
           {repos.data.repos.length > list.length ? (
-            <a class="code-linkbtn" href={`/code/${enc(owner)}?tab=repositories`}>
+            <a class="code-linkbtn" href={`/cloud/${enc(owner)}?tab=repositories`}>
               All {repos.data.repos.length}
             </a>
           ) : null}
@@ -230,11 +230,11 @@ function OwnerProjects({ owner, repos }) {
 
 function OwnerOrgs({ me }) {
   const orgs = me.owners.filter((o) => o.kind === "org");
-  if (!orgs.length) return <Empty title="No organizations" action={{ label: "New organization", href: "/code/organizations/new" }} />;
+  if (!orgs.length) return <Empty title="No organizations" action={{ label: "New organization", href: "/cloud/organizations/new" }} />;
   return (
     <List label="Organizations">
       {orgs.map((o) => (
-        <Row key={o.name} href={`/code/${enc(o.name)}`} mark={<RepoMark name={o.name} />} title={o.name} meta={[o.role]} />
+        <Row key={o.name} href={`/cloud/${enc(o.name)}`} mark={<RepoMark name={o.name} />} title={o.name} meta={[o.role]} />
       ))}
     </List>
   );
@@ -248,7 +248,7 @@ function OwnerTeams({ owner, admin }) {
     <>
       {admin ? (
         <p>
-          <Button variant="secondary" href={`/code/organizations/${enc(owner)}/teams`}>
+          <Button variant="secondary" href={`/cloud/organizations/${enc(owner)}/teams`}>
             Manage teams
           </Button>
         </p>
@@ -273,7 +273,7 @@ function OwnerPeople({ owner, org, admin }) {
     <>
       {admin ? (
         <p>
-          <Button variant="secondary" href={`/code/organizations/${enc(owner)}/members`}>
+          <Button variant="secondary" href={`/cloud/organizations/${enc(owner)}/members`}>
             Manage members
           </Button>
         </p>

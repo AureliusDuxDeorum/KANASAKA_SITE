@@ -119,7 +119,7 @@ const data = (id, value) => ok(id, { content: [{ type: "text", text: `${UNTRUSTE
 
 /** A repo tool, answered by the hub as this agent: what it may do to the repo is what the person granted for it ("repo:<name>", else "repo:*"). */
 async function repoCall(env, who, id, name, args) {
-  if (!hubAvailable(env)) return toolError(id, "KS_D repos are not available right now.");
+  if (!hubAvailable(env)) return toolError(id, "KS_Cloud is not available right now.");
   const need = REPO_TIERS[name];
   const prefix = agentPrefix(who.family);
   const as = (tier) => agentIdentity(who, tier, null);

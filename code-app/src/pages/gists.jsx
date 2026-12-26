@@ -1,7 +1,7 @@
 /**
  * Gists (plan docs/plans/2026-12-23-code-redesign.md, Phase R8): your snippets, one or more files, yours alone or readable by anyone
  * signed in who has the link.
- *   /code/gists     /code/gists/new     /code/gists/<id>[/edit]
+ *   /cloud/gists     /cloud/gists/new     /cloud/gists/<id>[/edit]
  */
 import { useState } from "preact/hooks";
 import { ago, api } from "../lib.js";
@@ -22,17 +22,17 @@ export function GistsPage({ view, id }) {
 function Gists() {
   const list = useData(() => api("/api/code/gists"), "gists");
   return (
-    <GlobalPage title="Gists" actions={<Button href="/code/gists/new">New gist</Button>}>
+    <GlobalPage title="Gists" actions={<Button href="/cloud/gists/new">New gist</Button>}>
       {list.error ? (
         <ErrorState error={list.error} onRetry={list.reload} what="Gists" />
       ) : !list.data ? (
         <Loading rows={4} />
       ) : !list.data.gists.length ? (
-        <Empty title="No gists yet" action={{ label: "New gist", href: "/code/gists/new" }} />
+        <Empty title="No gists yet" action={{ label: "New gist", href: "/cloud/gists/new" }} />
       ) : (
         <List label="Gists">
           {list.data.gists.map((g) => (
-            <Row key={g.id} href={`/code/gists/${g.id}`} mark={<span class="code-mono">{"{}"}</span>} title={g.description || g.names[0]} meta={[g.names.join(", "), g.visibility === "link" ? "shared by link" : "private"]} end={when(g.updated_at)} />
+            <Row key={g.id} href={`/cloud/gists/${g.id}`} mark={<span class="code-mono">{"{}"}</span>} title={g.description || g.names[0]} meta={[g.names.join(", "), g.visibility === "link" ? "shared by link" : "private"]} end={when(g.updated_at)} />
           ))}
         </List>
       )}
@@ -45,14 +45,14 @@ function Gist({ id }) {
   if (g.error) return <GlobalPage title="Gist">{g.error.status === 404 ? <NotFound /> : <ErrorState error={g.error} onRetry={g.reload} what="This gist" />}</GlobalPage>;
   if (!g.data) return <GlobalPage title="Gist"><Loading rows={5} /></GlobalPage>;
   const x = g.data;
-  const remove = () => api(`/api/code/gists/${id}`, { method: "DELETE" }).then(() => navigate("/code/gists"), (e) => toast(e.message, "error"));
+  const remove = () => api(`/api/code/gists/${id}`, { method: "DELETE" }).then(() => navigate("/cloud/gists"), (e) => toast(e.message, "error"));
   return (
     <GlobalPage
       title={x.description || x.files[0].name}
       actions={
         x.mine ? (
           <span class="code-actions">
-            <Button variant="secondary" href={`/code/gists/${id}/edit`}>
+            <Button variant="secondary" href={`/cloud/gists/${id}/edit`}>
               Edit
             </Button>
             <Button variant="secondary" onClick={remove}>
@@ -94,7 +94,7 @@ function GistForm({ id = null }) {
     e.preventDefault();
     setBusy(true);
     api(id ? `/api/code/gists/${id}` : "/api/code/gists", { method: "POST", body: f }).then(
-      (r) => navigate(`/code/gists/${r.id || id}`),
+      (r) => navigate(`/cloud/gists/${r.id || id}`),
       (err) => (toast(err.message, "error"), setBusy(false)),
     );
   };

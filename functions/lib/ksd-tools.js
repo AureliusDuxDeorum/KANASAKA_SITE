@@ -545,7 +545,7 @@ export const KSD_TOOLS = [
     "name": "exec_kill"
   },
   {
-    "description": "Where a database stands against its copy in KS_D cloud: its cloud mode (on, live or paused), whether it is in sync, ahead (changed here, not pushed), behind (changed in the cloud, not pulled) or diverged (both).",
+    "description": "Where a database stands against its copy in KS_Cloud: its cloud mode (on, live or paused), whether it is in sync, ahead (changed here, not pushed), behind (changed in the cloud, not pulled) or diverged (both).",
     "inputSchema": {
       "properties": {
         "db": {
@@ -561,7 +561,7 @@ export const KSD_TOOLS = [
     "name": "cloud_status"
   },
   {
-    "description": "The commit history of a database in KS_D cloud, newest first: id, when, which device, message, size.",
+    "description": "The commit history of a database in KS_Cloud, newest first: id, when, which device, message, size.",
     "inputSchema": {
       "properties": {
         "db": {
@@ -581,7 +581,7 @@ export const KSD_TOOLS = [
     "name": "cloud_log"
   },
   {
-    "description": "Commit the database as it is now and push it to KS_D cloud. Refused when the cloud has newer changes (pull first) or when the database is cloud-only. Only Live and Paused databases can be pushed.",
+    "description": "Commit the database as it is now and push it to KS_Cloud. Refused when the cloud has newer changes (pull first) or when the database is cloud-only. Only Live and Paused databases can be pushed.",
     "inputSchema": {
       "properties": {
         "db": {
@@ -601,7 +601,7 @@ export const KSD_TOOLS = [
     "name": "cloud_push"
   },
   {
-    "description": "Bring the latest commit from KS_D cloud into the database here, replacing the local copy. Refused when the database has local changes that were not pushed, when it is open, or when it is cloud-only.",
+    "description": "Bring the latest commit from KS_Cloud into the database here, replacing the local copy. Refused when the database has local changes that were not pushed, when it is open, or when it is cloud-only.",
     "inputSchema": {
       "properties": {
         "db": {

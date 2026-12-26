@@ -40,7 +40,7 @@ export function NewOrg({ me, refreshMe }) {
       const made = await api("/api/code/orgs", { method: "POST", body: { name, description } });
       await refreshMe();
       toast(`Created ${made.name}.`);
-      navigate(`/code/organizations/${enc(made.name)}/members`);
+      navigate(`/cloud/organizations/${enc(made.name)}/members`);
     } catch (err) {
       toast(err.message, "error");
       setBusy(false);
@@ -74,13 +74,13 @@ export function NewOrg({ me, refreshMe }) {
 
 export function OrgSettings({ me, org, section, refreshMe }) {
   const info = useData(() => api(`/api/code/orgs/${enc(org)}`), `${org}-info`);
-  const base = `/code/organizations/${enc(org)}`;
+  const base = `/cloud/organizations/${enc(org)}`;
   if (info.error && info.error.status === 404) return <GlobalPage title="Not found"><NotFound /></GlobalPage>;
   if (!info.data) return <GlobalPage title={org}>{info.error ? <ErrorState error={info.error} onRetry={info.reload} what={org} /> : <Loading rows={4} />}</GlobalPage>;
   if (info.data.role !== "admin")
     return (
       <GlobalPage title={info.data.name}>
-        <Empty title="Only admins change an organization's settings" action={{ label: "Organization page", href: `/code/${enc(org)}` }} />
+        <Empty title="Only admins change an organization's settings" action={{ label: "Organization page", href: `/cloud/${enc(org)}` }} />
       </GlobalPage>
     );
   const s = ORG_SECTIONS.some((x) => x[0] === section) ? section : "general";
@@ -131,7 +131,7 @@ function Members({ org, info, reload, me }) {
   return (
     <>
       <p>
-        <Button href={`/code/organizations/${enc(org)}/invitations`}>Invite</Button>
+        <Button href={`/cloud/organizations/${enc(org)}/invitations`}>Invite</Button>
       </p>
       <List label="Members">
         {info.members.map((m) => (
@@ -497,7 +497,7 @@ function Danger({ org, refreshMe }) {
               <Button variant="secondary" onClick={() => setRename(false)}>
                 Cancel
               </Button>
-              <Button onClick={() => post(org, "rename", { name: newName }).then((r) => (refreshMe(), toast("Renamed."), navigate(`/code/organizations/${enc(r.name)}/danger`)), (err) => toast(err.message, "error"))}>Rename</Button>
+              <Button onClick={() => post(org, "rename", { name: newName }).then((r) => (refreshMe(), toast("Renamed."), navigate(`/cloud/organizations/${enc(r.name)}/danger`)), (err) => toast(err.message, "error"))}>Rename</Button>
             </>
           }
         >
@@ -515,7 +515,7 @@ function Danger({ org, refreshMe }) {
               <Button variant="secondary" onClick={() => setDel(false)}>
                 Cancel
               </Button>
-              <Button disabled={typed !== org} onClick={() => api(`/api/code/orgs/${enc(org)}`, { method: "DELETE" }).then(() => (refreshMe(), toast(`${org} deleted.`), navigate("/code/")), (err) => toast(err.message, "error"))}>
+              <Button disabled={typed !== org} onClick={() => api(`/api/code/orgs/${enc(org)}`, { method: "DELETE" }).then(() => (refreshMe(), toast(`${org} deleted.`), navigate("/cloud/")), (err) => toast(err.message, "error"))}>
                 Delete
               </Button>
             </>
