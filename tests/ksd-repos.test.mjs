@@ -216,6 +216,18 @@ test("repos: deleting the account erases its repos at the hub and its git tokens
   assert.equal((await w.env.DB.prepare("SELECT COUNT(*) AS n FROM ksd_git_tokens").first()).n, 0);
 });
 
+test("repos: deleting the account erases the person's Local task backups in every organization they belong to", async () => {
+  const w = await world();
+  const other = await insertUser(w.env, { email: "boss@example.com", account_id: "boss" });
+  await w.env.DB.prepare("INSERT INTO code_orgs (id, name) VALUES (41, 'studio')").run();
+  await w.env.DB.prepare("INSERT INTO code_org_members (org_id, user_id, role) VALUES (41, ?, 'admin'), (41, ?, 'member')").bind(other.id, w.user.id).run();
+  const r = await deleteAccount({ request: req("/api/account/delete", { method: "POST", headers: { Cookie: w.cookie }, body: { password: PASSWORD, confirmation: "DELETE" } }), env: w.env });
+  assert.equal(r.status, 200);
+  const erased = w.hub.calls.find((c) => c.method === "DELETE" && c.path === "/account/backups");
+  assert.ok(erased, "asked");
+  assert.deepEqual([erased.headers["x-ksd-account"], erased.headers["x-ksd-user"]], ["o41", `u${w.user.id}`]);
+});
+
 test("repos: running commands needs the run-commands grant; a push goes to the agent's own branch, a plain run does not move", async () => {
   const w = await world();
   const writer = await agentToken(w, { "repo:site": "write" });

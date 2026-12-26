@@ -64,6 +64,8 @@ function hubHeaders(env, id, base) {
   h.set("x-ksd-access", id.access);
   if (id.prefix) h.set("x-ksd-write-prefix", id.prefix);
   if (id.user) h.set("x-ksd-user", id.user);
+  // A deploy key acts for its repo, not for the person who added it (the hub then shows it no one's Local task backups).
+  if (id.deployKey) h.set("x-ksd-deploy-key", "1");
   if (id.runnerCap != null) h.set("x-ksd-runner-cap", String(Math.max(0, Math.trunc(id.runnerCap))));
   if (id.monthCap != null) h.set("x-ksd-month-cap", String(Math.max(0, Math.trunc(id.monthCap))));
   h.set("x-ksd-author-name", String(id.author?.name || "").replace(/[^\x20-\x7e]/g, "").slice(0, 100));

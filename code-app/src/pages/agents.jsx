@@ -193,7 +193,13 @@ function CloudTasks({ owner, repo }) {
 /** Your Local tasks' backups here (KS_C saves uncommitted work from each of your computers), each restorable into a branch of its own. */
 function Backups({ owner, repo }) {
   const list = useData(() => api(repoApi(owner, repo, "backups")), `${owner}/${repo}:backups`);
+  const [deleting, setDeleting] = useState(null);
   if (list.error || !list.data?.backups.length) return null;
+  const remove = (b) =>
+    api(repoApi(owner, repo, `backups/${encodeURIComponent(b.device)}/${encodeURIComponent(b.task)}`), { method: "DELETE" }).then(
+      () => (setDeleting(null), toast("Deleted."), list.reload()),
+      (e) => toast(e.message, "error"),
+    );
   const restore = (b) =>
     api(repoApi(owner, repo, "backups/restore"), { method: "POST", body: { device: b.device, task: b.task } }).then(
       (r) => (toast(`Restored to ${r.branch}.`), navigate(`${repoPath(owner, repo, "code")}?ref=${encodeURIComponent(r.branch)}`)),
@@ -215,11 +221,30 @@ function Backups({ owner, repo }) {
                 <Button variant="secondary" onClick={() => restore(b)}>
                   Restore
                 </Button>
+                <Button variant="secondary" onClick={() => setDeleting(b)}>
+                  Delete
+                </Button>
               </>
             }
           />
         ))}
       </List>
+      {deleting ? (
+        <Dialog
+          title="Delete this backup?"
+          onClose={() => setDeleting(null)}
+          actions={
+            <>
+              <Button variant="secondary" onClick={() => setDeleting(null)}>
+                Cancel
+              </Button>
+              <Button onClick={() => remove(deleting)}>Delete</Button>
+            </>
+          }
+        >
+          <p>{`The uncommitted work saved from task ${deleting.task.slice(0, 8)} goes now. What it committed or pushed stays.`}</p>
+        </Dialog>
+      ) : null}
     </section>
   );
 }

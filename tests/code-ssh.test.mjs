@@ -75,7 +75,10 @@ test("ssh keys: the gateway looks keys up with its secret only; git as a key get
     git({ request: req(`/git/max/lab.git/${p}`, { method, headers: { "x-ksd-gateway": secret, Authorization: "Basic " + Buffer.from(`ssh:${fp}`).toString("base64") } }), env: w.env, params: { path: ["max", "lab.git", ...p.split("?")[0].split("/")] } });
   assert.equal((await gitAs(ED.fp, "info/refs?service=git-receive-pack")).status, 200);
   assert.equal(w.hubCalls.at(-1).headers["x-ksd-access"], "write");
+  assert.equal(w.hubCalls.at(-1).headers["x-ksd-deploy-key"], undefined, "a person's own key is the person");
   assert.equal((await gitAs(ED2.fp, "info/refs?service=git-upload-pack")).status, 200);
+  // A deploy key acts for its repo, not for the person who added it: the hub shows it nobody's Local task backups.
+  assert.equal(w.hubCalls.at(-1).headers["x-ksd-deploy-key"], "1");
   assert.equal((await gitAs(ED2.fp, "info/refs?service=git-receive-pack")).status, 403, "a deploy key reads unless allowed to push");
   assert.equal((await gitAs(ED.fp, "info/refs?service=git-upload-pack", "GET", "wrong")).status, 401, "a fingerprint alone is not a password");
 });

@@ -25,7 +25,7 @@ function fakeHub() {
       if (url.pathname === "/repos" && request.method === "POST") return Response.json({ name: JSON.parse(body).name }, { status: 201 });
       if (url.pathname.endsWith("/cloud-tasks") && request.method === "POST") return Response.json({ id: TASK, status: "queued" }, { status: 201 });
       if (url.pathname.startsWith("/account/model-keys")) return Response.json({ keys: [{ provider: "anthropic", at: 1 }] });
-      if (url.pathname.endsWith("/backups")) {
+      if (url.pathname.endsWith("/backups") && request.method === "GET") {
         const prefix = url.searchParams.get("prefix");
         return Response.json({ backups: [{ device: `${prefix.slice(15)}dev1`, task: "task-a", oid: "c".repeat(40), at: 5 }] });
       }
@@ -179,6 +179,21 @@ test("backups: each person sees only their own devices' backups, and restores on
   assert.equal(ok.body.branch, "ksc/restored-task-a-ccccccc");
   assert.equal((await w.lena("POST", "r/studio/site/backups/restore", { device: `u${w.people.max.id}-dev1`, task: "task-a" })).status, 404, "never another person's");
   assert.equal((await w.louisa("POST", "r/studio/site/backups/restore", { device: `u${w.people.louisa.id}-dev1`, task: "task-a" })).status, 403, "restoring writes a branch");
+});
+
+test("backups: a person deletes their own backups, one at a time, and never someone else's", async () => {
+  const w = await world();
+  const device = `u${w.people.lena.id}-dev1`;
+  const r = await w.lena("DELETE", `r/studio/site/backups/${device}/task-a`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([w.hub.last().method, w.hub.last().path, w.hub.last().headers["x-ksd-user"]], ["DELETE", `/repos/site/backups?ref=${encodeURIComponent(`refs/ksc/local/${device}/task-a`)}`, `u${w.people.lena.id}`]);
+  const before = w.hub.calls.length;
+  assert.equal((await w.lena("DELETE", `r/studio/site/backups/u${w.people.max.id}-dev1/task-a`)).status, 404, "never another person's");
+  assert.equal((await w.lena("DELETE", `r/studio/site/backups/${device}/bad id`)).status, 404);
+  assert.equal(w.hub.calls.length, before, "refused before KS_Cloud is asked");
+  assert.equal((await w.louisa("DELETE", `r/studio/site/backups/u${w.people.louisa.id}-dev1/task-a`)).status, 200, "your own, with read access too");
+  const { results } = await w.env.DB.prepare("SELECT action FROM code_activity WHERE user_id = ? AND action = 'backup.delete'").bind(w.people.lena.id).all();
+  assert.equal(results.length, 1);
 });
 
 test("cloud tasks: a task moved from a computer brings its backup and history; moving one away needs write and is logged", async () => {

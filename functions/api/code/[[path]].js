@@ -809,9 +809,17 @@ async function backupsRoute(env, me, owner, repo, acc, method, more, body) {
   const mine = `refs/ksc/local/u${me.id}-`;
   const list = () => hubCall(env, id, `/repos/${encodeURIComponent(repo)}/backups?prefix=${encodeURIComponent(mine)}`);
   if (!more.length && method === "GET") return fromHub(await list());
+  const plain = /^[A-Za-z0-9_-]{1,64}$/;
+  // Delete one of your own backups: they are yours alone, so read access is enough.
+  if (more.length === 2 && method === "DELETE") {
+    const [device, task] = more;
+    if (!plain.test(device) || !plain.test(task) || !device.startsWith(mine.slice(15))) return nope();
+    const r = await hubCall(env, id, `/repos/${encodeURIComponent(repo)}/backups?ref=${encodeURIComponent(`refs/ksc/local/${device}/${task}`)}`, { method: "DELETE" });
+    if (r.status < 300) await logActivity(env, me.id, "backup.delete", `${owner.name}/${repo} · ${task}`, me.actor);
+    return fromHub(r);
+  }
   if (more.length !== 1 || more[0] !== "restore" || method !== "POST") return nope();
   if (rank(acc.level) < rank("write")) return forbidden(`Restoring makes a branch: it needs write access to ${owner.name}/${repo}.`);
-  const plain = /^[A-Za-z0-9_-]{1,64}$/;
   if (!plain.test(String(body.device || "")) || !plain.test(String(body.task || "")) || !String(body.device).startsWith(mine.slice(15))) return nope();
   const r = await list();
   const found = (r.body?.backups || []).find((b) => b.device === body.device && b.task === body.task);

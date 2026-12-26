@@ -87,7 +87,7 @@ export async function onRequest({ request, env, params }) {
       if (d.owner_key !== owner.key || d.repo.toLowerCase() !== repo.toLowerCase()) return plain("There is no such repo, or you may not use it.", 404);
       if (pushing && !d.write) return plain("This deploy key may only read.", 403);
       const by = (d.created_by && (await env.DB.prepare("SELECT id, email, account_id, display_name FROM users WHERE id = ?").bind(d.created_by).first())) || { id: 0, email: "noreply@kanasaka.com", account_id: "", display_name: "" };
-      id = hubIdentity({ ...by, display_name: `${d.title} (deploy key)` }, owner, { level: d.write ? "write" : "read" });
+      id = { ...hubIdentity({ ...by, display_name: `${d.title} (deploy key)` }, owner, { level: d.write ? "write" : "read" }), deployKey: true };
       await env.DB.prepare("UPDATE code_deploy_keys SET last_used_at = datetime('now') WHERE id = ?").bind(d.id).run();
     }
     return sendToHub(env, id, request, repo, service, pushing);

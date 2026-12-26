@@ -65,6 +65,12 @@ export async function onRequestPost(context) {
     .catch(() => ({ results: [] }));
   const blocking = (adminOf || []).filter((o) => o.admins <= 1 && o.members > 1);
   if (blocking.length) return errorResponse(`Make another member admin of ${blocking.map((o) => o.name).join(", ")} first, or remove its other members.`, 409);
+  // Their KS_C Local task backups (uncommitted work) go from every organization they belong to; what they committed stays.
+  const { results: memberOf } = await env.DB.prepare("SELECT org_id FROM code_org_members WHERE user_id = ?")
+    .bind(user.id)
+    .all()
+    .catch(() => ({ results: [] }));
+  if (hubAvailable(env)) for (const m of memberOf || []) await hubCall(env, { account: `o${m.org_id}`, access: "read", prefix: null, user: `u${user.id}`, author: {} }, "/account/backups", { method: "DELETE" });
   for (const o of (adminOf || []).filter((x) => x.members <= 1)) {
     if (hubAvailable(env)) await hubCall(env, { account: `o${o.id}`, access: "admin", prefix: null, author: {} }, "/account", { method: "DELETE" });
     await env.DB.prepare("DELETE FROM code_agent_access WHERE owner_key = ?").bind(`o${o.id}`).run();
