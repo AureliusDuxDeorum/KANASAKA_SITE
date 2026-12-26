@@ -108,3 +108,27 @@ export const infoOf = (owner, repo) => infos.get(`${owner}/${repo}`.toLowerCase(
 
 /** Where the KS_C task that made a change is read: a cloud task's page, or a Local task's record sent with its pushes. */
 export const taskHref = (owner, repo, t) => repoPath(owner, repo, t.kind === "cloud" ? `agents/cloud/${t.id}` : `agents/tasks/${t.id}`);
+
+const LEVELS = ["none", "read", "write", "maintain", "admin"];
+const atLeast = (level, want) => LEVELS.indexOf(level) >= LEVELS.indexOf(want);
+
+/**
+ * What a person may do on a cloud task's page (the hub decides the same, index.js cloudTaskRoute): everyone who reads the repo watches it,
+ * write follows up and resumes, and the one who started it or maintain and up stops, pauses, keeps and deletes it.
+ */
+export function cloudTaskPowers(task, me, level) {
+  const write = atLeast(level, "write");
+  return { followUp: write, control: write && (atLeast(level, "maintain") || (Boolean(me?.userKey) && task?.who?.id === me.userKey)) };
+}
+
+/** What a cloud task's events say, as lines of the machine's output. A follow-up from someone other than the starter names them. */
+export function taskLines(events) {
+  const out = [];
+  for (const e of events) {
+    if (e.type === "message") out.push(e.role === "user" ? `> ${e.by ? `${e.by}: ` : ""}${e.text}` : e.text);
+    else if (e.type === "state") out.push(`-- ${e.state}${e.reason ? `: ${e.reason}` : ""}`);
+    else if (e.type === "step" && e.step) out.push(`[${e.step.kind}] ${e.step.label || e.step.text || ""}`.trimEnd());
+    else if (e.type === "command" && e.run) out.push(`$ ${e.run.command || ""}${e.run.code != null ? `  (exit ${e.run.code})` : ""}`);
+  }
+  return out;
+}

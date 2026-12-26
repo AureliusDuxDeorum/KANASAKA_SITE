@@ -192,3 +192,29 @@ test("cloud tasks: a task moved from a computer brings its backup and history; m
   const { results } = await w.env.DB.prepare("SELECT action FROM code_activity WHERE user_id = ? AND action LIKE 'cloud-task.%' ORDER BY id").bind(w.people.lena.id).all();
   assert.deepEqual(results.map((r) => r.action), ["cloud-task.start", "cloud-task.hand-off"]);
 });
+
+// Watching together (docs plan 2026-12-26-ks-cloud-platform, Task 11.1): read watches, write follows up and resumes, and the one who started
+// it or maintain and up stops, pauses, keeps and deletes (hub index.js, cloudTaskRoute, enforces the same).
+test("cloud tasks: who may do what on a cloud task's page", async () => {
+  const { cloudTaskPowers } = await import("../code-app/src/lib.js");
+  const t = { who: { id: "u7", name: "Ada" } };
+  assert.deepEqual(cloudTaskPowers(t, { userKey: "u9" }, "read"), { followUp: false, control: false });
+  assert.deepEqual(cloudTaskPowers(t, { userKey: "u9" }, "write"), { followUp: true, control: false });
+  assert.deepEqual(cloudTaskPowers(t, { userKey: "u7" }, "write"), { followUp: true, control: true });
+  assert.deepEqual(cloudTaskPowers(t, { userKey: "u9" }, "maintain"), { followUp: true, control: true });
+  assert.deepEqual(cloudTaskPowers(t, { userKey: "u9" }, "admin"), { followUp: true, control: true });
+  assert.deepEqual(cloudTaskPowers(t, null, "write"), { followUp: true, control: false });
+  // The starter without write any more (removed from the repo) only watches.
+  assert.deepEqual(cloudTaskPowers(t, { userKey: "u7" }, "read"), { followUp: false, control: false });
+});
+
+test("cloud tasks: a follow-up from someone else says who sent it in the transcript", async () => {
+  const { taskLines } = await import("../code-app/src/lib.js");
+  const lines = taskLines([
+    { type: "message", role: "user", text: "Fix the build" },
+    { type: "message", role: "user", text: "Also the docs", by: "Grace" },
+    { type: "message", role: "assistant", text: "On it", by: "ignored" },
+    { type: "state", state: "idle" },
+  ]);
+  assert.deepEqual(lines, ["> Fix the build", "> Grace: Also the docs", "On it", "-- idle"]);
+});

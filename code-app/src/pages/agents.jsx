@@ -5,7 +5,7 @@
  *   /cloud/<o>/<r>/agents     /cloud/<o>/<r>/agents/<id>[/branches|/pulls|/jobs]     /cloud/<o>/<r>/agents/add | activity | policies
  */
 import { useEffect, useState } from "preact/hooks";
-import { api, ago, repoApi, repoPath } from "../lib.js";
+import { account, api, ago, cloudTaskPowers, repoApi, repoPath, taskLines } from "../lib.js";
 import { navigate } from "../router.js";
 import { Facts, NotFound } from "../components/ui.jsx";
 import { RepoFrame } from "../components/frame.jsx";
@@ -224,19 +224,6 @@ function Backups({ owner, repo }) {
   );
 }
 
-/** What a task's events say, as lines of the machine's output. */
-function taskLines(events) {
-  const out = [];
-  for (const e of events) {
-    if (e.type === "message") out.push(`${e.role === "user" ? "> " : ""}${e.text}`);
-    else if (e.type === "state") out.push(`-- ${e.state}${e.reason ? `: ${e.reason}` : ""}`);
-    else if (e.type === "step" && e.step) out.push(`[${e.step.kind}] ${e.step.label || e.step.text || ""}`.trimEnd());
-    else if (e.type === "command" && e.run) out.push(`$ ${e.run.command || ""}${e.run.code != null ? `  (exit ${e.run.code})` : ""}`);
-  }
-  return out;
-}
-
-/** One cloud task: its facts, its transcript (read as it grows), a follow-up and Stop. */
 /**
  * Start a cloud task from here (an issue, a pull request, a failed run): a model of a provider you have a key for, and a note. The request
  * is the issue's or pull request's thread, or the run's log, built by KS_Cloud. Opens the task.
@@ -349,6 +336,7 @@ function CloudTask({ owner, repo, id, info }) {
   const [text, setText] = useState("");
   const [round, setRound] = useState(0);
   const [deleting, setDeleting] = useState(false);
+  const me = useData(() => account(), "me");
   useEffect(() => {
     let live = true;
     let next = state.next;
@@ -371,7 +359,7 @@ function CloudTask({ owner, repo, id, info }) {
   if (!state.task) return <Loading rows={4} />;
   const t = state.task;
   const ended = ENDED.includes(t.status);
-  const write = ["write", "maintain", "admin"].includes(info?.level);
+  const { followUp: write, control } = cloudTaskPowers(t, me.data, info?.level);
   // Read again after anything that starts it: a resumed task runs once more.
   const say = (path, body, done, method = "POST") => api(repoApi(owner, repo, `cloud-tasks/${id}${path ? `/${path}` : ""}`), { method, body }).then((r) => (done?.(r), setRound((n) => n + 1)), (e) => toast(e.message, "error"));
   const code = repoPath(owner, repo, "code");
@@ -399,14 +387,16 @@ function CloudTask({ owner, repo, id, info }) {
       {write ? (
         <div class="code-form-actions">
           {!ended ? (
-            <>
-              <Button variant="secondary" onClick={() => say("pause", {}, () => toast("Saving, then pausing."))}>
-                Pause
-              </Button>
-              <Button variant="secondary" onClick={() => say("stop", {}, () => toast("Stopping."))}>
-                Stop
-              </Button>
-            </>
+            control ? (
+              <>
+                <Button variant="secondary" onClick={() => say("pause", {}, () => toast("Saving, then pausing."))}>
+                  Pause
+                </Button>
+                <Button variant="secondary" onClick={() => say("stop", {}, () => toast("Stopping."))}>
+                  Stop
+                </Button>
+              </>
+            ) : null
           ) : conflict ? (
             <>
               <Button onClick={() => say("resume", { from: "merge" })}>Resume, merging</Button>
@@ -417,12 +407,12 @@ function CloudTask({ owner, repo, id, info }) {
           ) : (
             <Button onClick={() => say("resume", {})}>Resume</Button>
           )}
-          {ended && t.persistence !== "keep" ? (
+          {control && ended && t.persistence !== "keep" ? (
             <Button variant="secondary" onClick={() => say("keep", {}, () => toast("Kept until deleted."))}>
               Keep
             </Button>
           ) : null}
-          {ended ? (
+          {control && ended ? (
             <Button variant="secondary" onClick={() => setDeleting(true)}>
               Delete
             </Button>
