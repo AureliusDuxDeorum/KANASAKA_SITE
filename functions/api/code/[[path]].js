@@ -65,7 +65,8 @@ export async function onRequest({ request, env, params }) {
     const bad = requireSameOrigin(request, env);
     if (bad) return bad;
   }
-  const { user } = await ownerFrom(request, env);
+  // The site, and the KS_D app and KS_C (desktop and phone) with their own sessions: KS_C picks KS_Cloud repos and runs cloud tasks.
+  const { user } = await ownerFrom(request, env, ["ks-d", "ks-c1", "ks-c1-mobile"]);
   if (!user) return errorResponse("Log in to use Code.", 401);
   const full = await env.DB.prepare("SELECT id, email, account_id, display_name, tos_version FROM users WHERE id = ?").bind(user.id).first();
   // The Terms changed: Code waits until this account has accepted them again (the site shows them).

@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { onRequest as code } from "../functions/api/cloud/[[path]].js";
+import { onRequest as reposApi } from "../functions/api/repos/[[path]].js";
+import { createAppSession } from "../functions/lib/app-sessions.js";
 import { hashPassword } from "../functions/lib/auth.js";
 import { insertUser, makeEnv, req, sessionCookieFor } from "./helpers.mjs";
 
@@ -91,4 +93,30 @@ test("model keys: kept in the person's own hub account, names out only, and chec
   assert.equal(w.hub.last().method, "DELETE");
   const { results } = await w.env.DB.prepare("SELECT action, target FROM code_activity WHERE user_id = ? AND action LIKE 'model-key.%' ORDER BY id").bind(w.people.lena.id).all();
   assert.deepEqual(results.map((r) => `${r.action} ${r.target}`), ["model-key.save anthropic", "model-key.delete anthropic"]);
+});
+
+test("KS_C: its own app session reaches KS_Cloud's API as the person (to pick a repo and run cloud tasks), and nothing else KS_D's session reaches", async () => {
+  const w = await world();
+  const ksc = (await createAppSession(w.env, { userId: w.people.lena.id, client: "ks-c1", device: "Laptop" })).token;
+  const mesh = (await createAppSession(w.env, { userId: w.people.lena.id, client: "ks-mesh", device: "Laptop" })).token;
+  const call = (token, method, path, body) => code({ request: req("/api/cloud/" + path, { method, origin: null, headers: { Authorization: `Bearer ${token}` }, body }), env: w.env, params: { path: path.split("?")[0].split("/").filter(Boolean) } });
+  const me = await call(ksc, "GET", "me");
+  assert.equal(me.status, 200);
+  assert.equal((await me.json()).accountId, "lena");
+  assert.equal((await call(ksc, "POST", "r/studio/site/cloud-tasks", start)).status, 201);
+  assert.equal(w.hub.last().headers["x-ksd-user"], `u${w.people.lena.id}`);
+  assert.equal((await call(mesh, "GET", "me")).status, 401);
+  const repos = await reposApi({ request: req("/api/repos/", { headers: { Authorization: `Bearer ${ksc}` } }), env: w.env, params: { path: [] } });
+  assert.equal(repos.status, 401, "the KS_D app's own routes stay KS_D's");
+});
+
+test("KS_C phone: its own session reaches KS_Cloud as the person, to run cloud tasks", async () => {
+  const w = await world();
+  const phone = (await createAppSession(w.env, { userId: w.people.lena.id, client: "ks-c1-mobile", device: "Pixel" })).token;
+  const call = (method, path, body) => code({ request: req("/api/cloud/" + path, { method, origin: null, headers: { Authorization: `Bearer ${phone}` }, body }), env: w.env, params: { path: path.split("?")[0].split("/").filter(Boolean) } });
+  const me = await call("GET", "me");
+  assert.equal(me.status, 200);
+  assert.equal((await me.json()).accountId, "lena");
+  assert.equal((await call("POST", "r/studio/site/cloud-tasks", start)).status, 201);
+  assert.equal(w.hub.last().headers["x-ksd-user"], `u${w.people.lena.id}`);
 });

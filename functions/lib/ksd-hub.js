@@ -32,12 +32,12 @@ export function repoTierFor(grants, name) {
 }
 export const hasRepoGrant = (grants) => Object.keys(grants).some((k) => k.startsWith("repo:"));
 
-/** The account's owner behind a request: a website session (cookie), or the KS_D app's own session (bearer). */
-export async function ownerFrom(request, env) {
+/** The account's owner behind a request: a website session (cookie), or the own session (bearer) of one of `clients` (KS_D's by default). */
+export async function ownerFrom(request, env, clients = ["ks-d"]) {
   const { user } = await resolveSession(request, env);
   if (user) return { user, via: "web" };
   const app = await resolveAppSession(request, env);
-  if (app.user && app.session?.client === "ks-d") return { user: app.user, via: "app" };
+  if (app.user && clients.includes(app.session?.client)) return { user: app.user, via: "app" };
   return { user: null };
 }
 
