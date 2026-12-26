@@ -180,3 +180,15 @@ test("backups: each person sees only their own devices' backups, and restores on
   assert.equal((await w.lena("POST", "r/studio/site/backups/restore", { device: `u${w.people.max.id}-dev1`, task: "task-a" })).status, 404, "never another person's");
   assert.equal((await w.louisa("POST", "r/studio/site/backups/restore", { device: `u${w.people.louisa.id}-dev1`, task: "task-a" })).status, 403, "restoring writes a branch");
 });
+
+test("cloud tasks: a task moved from a computer brings its backup and history; moving one away needs write and is logged", async () => {
+  const w = await world();
+  const ctx = { plan: "Plan.", todoLib: { lists: [], activeId: null }, gates: [], messages: [{ role: "user", text: "Add a page" }] };
+  assert.equal((await w.lena("POST", "r/studio/site/cloud-tasks", { ...start, from: "ksc/main", fromSnapshot: `refs/ksc/local/u${w.people.lena.id}-dev/t1`, context: ctx })).status, 201);
+  assert.deepEqual([w.hub.last().body.from, w.hub.last().body.fromSnapshot, w.hub.last().body.context.plan], ["ksc/main", `refs/ksc/local/u${w.people.lena.id}-dev/t1`, "Plan."]);
+  assert.equal((await w.louisa("POST", `r/studio/site/cloud-tasks/${TASK}/hand-off`, { device: "Laptop" })).status, 403);
+  assert.equal((await w.lena("POST", `r/studio/site/cloud-tasks/${TASK}/hand-off`, { device: "Laptop" })).status, 200);
+  assert.deepEqual([w.hub.last().path, w.hub.last().body], [`/repos/site/cloud-tasks/${TASK}/hand-off`, { device: "Laptop" }]);
+  const { results } = await w.env.DB.prepare("SELECT action FROM code_activity WHERE user_id = ? AND action LIKE 'cloud-task.%' ORDER BY id").bind(w.people.lena.id).all();
+  assert.deepEqual(results.map((r) => r.action), ["cloud-task.start", "cloud-task.hand-off"]);
+});

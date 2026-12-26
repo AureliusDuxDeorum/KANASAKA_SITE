@@ -532,6 +532,7 @@ const ACTIONS = {
   "cloud-task.pause": "Paused a cloud task",
   "backup.restore": "Restored a backup into a branch",
   "cloud-task.resume": "Resumed a cloud task",
+  "cloud-task.hand-off": "Moved a cloud task to a computer",
   "cloud-task.delete": "Deleted a cloud task",
   "git-token.mint": "Made a git token for KS_C",
   "repo.fork": "Forked a repo",
