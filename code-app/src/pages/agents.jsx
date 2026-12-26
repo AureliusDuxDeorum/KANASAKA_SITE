@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from "preact/hooks";
 import { api, ago, repoApi, repoPath } from "../lib.js";
+import { navigate } from "../router.js";
 import { Facts, NotFound } from "../components/ui.jsx";
 import { RepoFrame } from "../components/frame.jsx";
 import { Black, Button, Dialog, Empty, ErrorState, List, Loading, Row, Select, StatusMark, toast } from "../components/ui.jsx";
@@ -151,8 +152,8 @@ function AgentActivity({ owner, repo }) {
   );
 }
 
-const TASK_MARK = { queued: "draft", running: "running", done: "passed", failed: "failed", stopped: "closed" };
-const TASK_WORDS = { queued: "Queued", running: "Running", done: "Done", failed: "Failed", stopped: "Stopped" };
+const TASK_MARK = { queued: "draft", running: "running", idle: "running", paused: "draft", done: "passed", failed: "failed", stopped: "closed" };
+const TASK_WORDS = { queued: "Queued", running: "Running", idle: "Waiting for a follow-up", paused: "Paused", done: "Done", failed: "Failed", stopped: "Stopped" };
 const PHASE_WORDS = { planning: "planning", working: "working", pushing: "pushing" };
 
 /** Cloud tasks: KS_C's agent run in a KS_Cloud container on its own branch cloud/<id>, started from KS_C. */
@@ -193,12 +194,28 @@ function taskLines(events) {
 }
 
 /** One cloud task: its facts, its transcript (read as it grows), a follow-up and Stop. */
+/** No container: the run ended or it was paused (cloud-tasks.js, ENDED). A follow-up or Resume starts it again from its workspace. */
+const ENDED = ["done", "failed", "stopped", "paused"];
+const two = (n) => String(n).padStart(2, "0");
+
+/** When the workspace was last saved, or why it was not. */
+function savedText(t) {
+  if (t.snapshotError) return `Not saved: ${t.snapshotError}`;
+  if (!t.lastSnapshot) return "Not saved yet";
+  const d = new Date(t.lastSnapshot.at);
+  const left = t.lastSnapshot.skipped?.length ? ` · ${t.lastSnapshot.skipped.length} left out` : "";
+  return `${two(d.getHours())}:${two(d.getMinutes())}${left}`;
+}
+
+/** One cloud task: its facts, its transcript (read as it grows), a follow-up, and Stop, Pause, Resume, Keep and Delete. */
 function CloudTask({ owner, repo, id, info }) {
   const [state, setState] = useState({ task: null, events: [], next: 0, error: null });
   const [text, setText] = useState("");
+  const [round, setRound] = useState(0);
+  const [deleting, setDeleting] = useState(false);
   useEffect(() => {
     let live = true;
-    let next = 0;
+    let next = state.next;
     let timer;
     const get = () =>
       api(repoApi(owner, repo, `cloud-tasks/${id}?since=${next}`)).then(
@@ -206,29 +223,33 @@ function CloudTask({ owner, repo, id, info }) {
           if (!live) return;
           next = r.next;
           setState((s) => ({ task: r.task, events: r.events.length ? [...s.events, ...r.events] : s.events, next, error: null }));
-          if (r.task && !["done", "failed", "stopped"].includes(r.task.status)) timer = setTimeout(get, r.events.length ? 1500 : 4000);
+          if (r.task && !ENDED.includes(r.task.status)) timer = setTimeout(get, r.events.length ? 1500 : 4000);
         },
         (error) => live && setState((s) => ({ ...s, error })),
       );
     get();
     return () => ((live = false), clearTimeout(timer));
-  }, [owner, repo, id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [owner, repo, id, round]);
   if (state.error && !state.task) return state.error.status === 404 ? <NotFound /> : <ErrorState error={state.error} what="This task" />;
   if (!state.task) return <Loading rows={4} />;
   const t = state.task;
-  const ended = ["done", "failed", "stopped"].includes(t.status);
+  const ended = ENDED.includes(t.status);
   const write = ["write", "maintain", "admin"].includes(info?.level);
-  const say = (path, body, done) => api(repoApi(owner, repo, `cloud-tasks/${id}/${path}`), { method: "POST", body }).then(done, (e) => toast(e.message, "error"));
+  // Read again after anything that starts it: a resumed task runs once more.
+  const say = (path, body, done, method = "POST") => api(repoApi(owner, repo, `cloud-tasks/${id}${path ? `/${path}` : ""}`), { method, body }).then((r) => (done?.(r), setRound((n) => n + 1)), (e) => toast(e.message, "error"));
   const code = repoPath(owner, repo, "code");
   const lines = taskLines(state.events);
   // A task the hub ended (no container, the time cap, a stop before it began) says why at the end of its transcript.
   if (ended && t.reason && !lines.some((l) => l.includes(t.reason))) lines.push(`-- ${t.status}: ${t.reason}`);
+  const conflict = t.status === "paused" && /^The branch changed/.test(t.reason || "");
   return (
     <>
       <h2 class="code-section-title">{t.prompt.split("\n")[0].slice(0, 200)}</h2>
       <Facts
         items={[
           ["Status", TASK_WORDS[t.status] + (t.status === "running" && PHASE_WORDS[t.phase] ? `, ${PHASE_WORDS[t.phase]}` : "")],
+          ["Saved", savedText(t)],
           ["From", t.from],
           ["Model", t.modelId],
           ["Started by", t.who?.name || "—"],
@@ -239,8 +260,41 @@ function CloudTask({ owner, repo, id, info }) {
       <p class="code-mono">
         <a href={`${code}?ref=${encodeURIComponent(t.branch)}`}>{t.branch}</a>
       </p>
+      {write ? (
+        <div class="code-form-actions">
+          {!ended ? (
+            <>
+              <Button variant="secondary" onClick={() => say("pause", {}, () => toast("Saving, then pausing."))}>
+                Pause
+              </Button>
+              <Button variant="secondary" onClick={() => say("stop", {}, () => toast("Stopping."))}>
+                Stop
+              </Button>
+            </>
+          ) : conflict ? (
+            <>
+              <Button onClick={() => say("resume", { from: "merge" })}>Resume, merging</Button>
+              <Button variant="secondary" onClick={() => say("resume", { from: "branch" })}>
+                Resume from the branch
+              </Button>
+            </>
+          ) : (
+            <Button onClick={() => say("resume", {})}>Resume</Button>
+          )}
+          {ended && t.persistence !== "keep" ? (
+            <Button variant="secondary" onClick={() => say("keep", {}, () => toast("Kept until deleted."))}>
+              Keep
+            </Button>
+          ) : null}
+          {ended ? (
+            <Button variant="secondary" onClick={() => setDeleting(true)}>
+              Delete
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       <Black label="Transcript">{lines.join("\n") || (ended ? "No transcript." : "Waiting for the container.")}</Black>
-      {!ended && write ? (
+      {write ? (
         <form
           class="code-form"
           aria-label="Follow up"
@@ -254,11 +308,26 @@ function CloudTask({ owner, repo, id, info }) {
             <Button type="submit" disabled={!text.trim()}>
               Send
             </Button>
-            <Button variant="secondary" onClick={() => say("stop", {}, () => toast("Stopping."))}>
-              Stop
-            </Button>
           </div>
         </form>
+      ) : null}
+      {deleting ? (
+        <Dialog
+          title="Delete this cloud task?"
+          onClose={() => setDeleting(false)}
+          actions={
+            <>
+              <Button variant="secondary" onClick={() => setDeleting(false)}>
+                Cancel
+              </Button>
+              <Button onClick={() => say("", undefined, () => (toast("Deleted."), navigate(repoPath(owner, repo, "agents/cloud"))), "DELETE")}>
+                Delete
+              </Button>
+            </>
+          }
+        >
+          <p>{`Its transcript and its saved workspace go now${t.lastSnapshot ? ", with any edits that were not committed" : ""}. Its branch ${t.branch}${t.pull ? ` and pull request #${t.pull}` : ""} stay.`}</p>
+        </Dialog>
       ) : null}
     </>
   );
