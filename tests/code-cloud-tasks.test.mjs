@@ -149,3 +149,15 @@ test("cloud tasks: Keep and Delete need write here (the hub lets the starter or 
   assert.deepEqual(await log("lena"), ["cloud-task.keep"]);
   assert.deepEqual(await log("max"), ["cloud-task.delete"]);
 });
+
+test("cloud tasks: Pause and Resume need write here, go to the hub as they are, and are in the security log", async () => {
+  const w = await world();
+  assert.equal((await w.louisa("POST", `r/studio/site/cloud-tasks/${TASK}/pause`, {})).status, 403);
+  assert.equal((await w.lena("POST", `r/studio/site/cloud-tasks/${TASK}/pause`, {})).status, 200);
+  assert.deepEqual([w.hub.last().method, w.hub.last().path], ["POST", `/repos/site/cloud-tasks/${TASK}/pause`]);
+  assert.equal((await w.lena("POST", `r/studio/site/cloud-tasks/${TASK}/resume`, { from: "branch" })).status, 200);
+  assert.deepEqual([w.hub.last().path, w.hub.last().body], [`/repos/site/cloud-tasks/${TASK}/resume`, { from: "branch" }]);
+  assert.equal((await w.lena("GET", `r/studio/site/cloud-tasks/${TASK}/resume`)).status, 404);
+  const { results } = await w.env.DB.prepare("SELECT action FROM code_activity WHERE user_id = ? AND action LIKE 'cloud-task.%' ORDER BY id").bind(w.people.lena.id).all();
+  assert.deepEqual(results.map((r) => r.action), ["cloud-task.pause", "cloud-task.resume"]);
+});

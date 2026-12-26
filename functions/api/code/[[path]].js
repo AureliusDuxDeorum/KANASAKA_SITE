@@ -724,7 +724,7 @@ async function actionsRoute(env, me, owner, repo, acc, method, more, url, body) 
  */
 async function cloudTasksRoute(env, me, owner, repo, acc, method, more, url, body) {
   const [task, act, extra] = more;
-  if (extra !== undefined || (task !== undefined && !JOB.test(task)) || (act !== undefined && !["stop", "messages", "keep"].includes(act))) return nope();
+  if (extra !== undefined || (task !== undefined && !JOB.test(task)) || (act !== undefined && !["stop", "messages", "keep", "pause", "resume"].includes(act))) return nope();
   if ((act && method !== "POST") || (task && !act && method === "POST") || (!task && method === "DELETE")) return nope();
   if (method !== "GET" && rank(acc.level) < rank("write")) return forbidden(`Cloud tasks need write access to ${owner.name}/${repo}.`);
   const path = `/repos/${encodeURIComponent(repo)}/cloud-tasks${task ? `/${task}` : ""}${act ? `/${act}` : ""}${method === "GET" && task ? url.search : ""}`;
