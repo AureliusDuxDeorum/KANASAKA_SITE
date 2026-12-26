@@ -38,7 +38,8 @@ import { countVisit, trafficFor } from "../../lib/code-traffic.js";
 import { LEVELS, accessFor, audit, hubIdentity, membership, orgNameFree, ownersFor, rank, redirectFor, resolveOwner } from "../../lib/code-owners.js";
 import { IGNORE_TEMPLATES, LICENSES, licenseFile, startingFiles } from "../../lib/code-templates.js";
 import { MAX_BIO, cleanPrefs, inboxAllows, logActivity, readPrefs, savePrefs } from "../../lib/code-prefs.js";
-import { deleteAppSessionById, listAppSessions } from "../../lib/app-sessions.js";
+import { deleteAppSessionById, listAppSessions, resolveAppSession } from "../../lib/app-sessions.js";
+import { mintShortGitToken } from "../../lib/git-tokens-short.js";
 import { MAX_KEYS, fingerprintTaken, parsePublicKey } from "../../lib/ssh-keys.js";
 import { readGpgKey, verifyCommit } from "../../lib/code-signatures.js";
 
@@ -227,6 +228,7 @@ export async function onRequest({ request, env, params }) {
     return nope();
   }
 
+  if (head === "git-token" && method === "POST" && !rest.length) return gitTokenRoute(request, env, me, body);
   if (head === "model-keys") return modelKeysRoute(env, me, method, rest, body);
   if (head === "inbox") return inboxRoute(env, me, method, rest, url, body);
   if (head === "gists") return gistsRoute(env, me, method, rest, body);
@@ -727,6 +729,20 @@ async function cloudTasksRoute(env, me, owner, repo, acc, method, more, url, bod
   const r = await hubCall(env, hubIdentity(me, owner, acc), path, { method, body: method === "POST" ? body : undefined });
   if (r.status < 300 && method === "POST" && !task) await logActivity(env, me.id, "cloud-task.start", `${owner.name}/${repo}`);
   return fromHub(r);
+}
+
+/** A short git token for KS_C's git with a KS_Cloud repo (lib/git-tokens-short.js): only KS_C's own session mints one, at most at the access the person has. */
+async function gitTokenRoute(request, env, me, body) {
+  const app = await resolveAppSession(request, env);
+  if (app.session?.client !== "ks-c1" || app.user?.id !== me.id) return forbidden("Only KS_C makes git tokens here.");
+  const access = body.access === "write" ? "write" : body.access === "read" ? "read" : null;
+  if (!access) return errorResponse("Access is read or write.");
+  const owner = await resolveOwner(env, String(body.owner || ""));
+  if (!owner || !REPO.test(String(body.repo || ""))) return nope();
+  const acc = await accessFor(env, me, owner, body.repo);
+  if (rank(acc.level) < rank("read")) return nope();
+  if (rank(acc.level) < rank(access)) return forbidden(`You may only read ${owner.name}/${body.repo}.`);
+  return jsonResponse(await mintShortGitToken(env, { userId: me.id, sessionId: app.session.id, ownerKey: owner.key, repo: body.repo, access }));
 }
 
 /** A person's model keys for cloud tasks, kept sealed in their own hub account: a key goes in, only provider names come out. */

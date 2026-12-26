@@ -1,7 +1,8 @@
 // /git/<owner>/<repo>.git/... (and /git/<repo>.git/... for one's own) -- KS_D repos over git's smart HTTP, for people's git and for agents.
 //
 // git sends Basic auth; the password is the credential (the user name is ignored): a git token from the Repos page (ksgt_...), the KS_D app's
-// own session (its git credential helper hands it over for kanasaka.com only), or an agent's OAuth
+// own session (its git credential helper hands it over for kanasaka.com only), KS_C's short token for one repo (ksst_..., which may push
+// only to task branches ksc/... and its device's backups), or an agent's OAuth
 // access token (ksat_...), which may push only to its own agent/<id>/ branches: in its person's own repos as granted, in an organization's repos
 // as the organization's Agents settings allow (code-agents.js).
 import { resolveBearer } from "../lib/oauth-mcp.js";
@@ -12,6 +13,7 @@ import { countVisit } from "../lib/code-traffic.js";
 import { gatewayOk, keyOwner } from "../lib/ssh-keys.js";
 import { logEvent, tooManyRecentEvents } from "../lib/throttle.js";
 import { clientIp } from "../lib/security.js";
+import { resolveShortGitToken, shortGitPrefix } from "../lib/git-tokens-short.js";
 
 const SERVICES = new Set(["info/refs", "git-upload-pack", "git-receive-pack"]);
 
@@ -35,6 +37,16 @@ function password(request) {
 /** A fetch's first step (the ref list for git-upload-pack) counts once toward the repo's traffic (code-traffic.js). */
 async function countClone(env, id, repo, service, pushing, res) {
   if (service === "info/refs" && !pushing && res.status === 200) await countVisit(env, id.account, repo, "clone", id.user);
+}
+
+/** git's request, sent on to the hub as `id`; the answer is never cached. */
+async function sendToHub(env, id, request, repo, service, pushing) {
+  const res = await hubGit(env, id, request, `${repo}.git/${service}`);
+  await countClone(env, id, repo, service, pushing, res);
+  const out = new Response(res.body, res);
+  out.headers.set("Cache-Control", "no-store");
+  out.headers.set("X-Content-Type-Options", "nosniff");
+  return out;
 }
 
 export async function onRequest({ request, env, params }) {
@@ -78,12 +90,22 @@ export async function onRequest({ request, env, params }) {
       id = hubIdentity({ ...by, display_name: `${d.title} (deploy key)` }, owner, { level: d.write ? "write" : "read" });
       await env.DB.prepare("UPDATE code_deploy_keys SET last_used_at = datetime('now') WHERE id = ?").bind(d.id).run();
     }
-    const res = await hubGit(env, id, request, `${repo}.git/${service}`);
-    await countClone(env, id, repo, service, pushing, res);
-    const out = new Response(res.body, res);
-    out.headers.set("Cache-Control", "no-store");
-    out.headers.set("X-Content-Type-Options", "nosniff");
-    return out;
+    return sendToHub(env, id, request, repo, service, pushing);
+  }
+  const short = await resolveShortGitToken(env, raw);
+  if (short) {
+    // Its one repo, at the access the person still has; writing only where KS_C's tasks write.
+    const owner = ownerName ? await resolveOwner(env, ownerName) : { kind: "user", userId: short.user.id, key: `u${short.user.id}`, name: "" };
+    if (!owner || owner.key !== short.ownerKey || repo.toLowerCase() !== short.repo.toLowerCase()) {
+      await logEvent(env, "ksd_git_bad_token", { ip });
+      return askForSignIn();
+    }
+    const acc = await accessFor(env, short.user, owner, repo);
+    if (rank(acc.level) < rank("read")) return plain("There is no such repo, or you may not use it.", 404);
+    if (pushing && (short.access !== "write" || rank(acc.level) < rank("write"))) return plain("You may only read this repo.", 403);
+    const write = short.access === "write" && rank(acc.level) >= rank("write");
+    id = { ...hubIdentity(short.user, owner, { ...acc, level: write ? "write" : "read" }), prefix: write ? shortGitPrefix(short.device) : null };
+    return sendToHub(env, id, request, repo, service, pushing);
   }
   const person = await resolveGitToken(env, raw);
   const app = person ? null : await resolveAppGitPassword(env, raw);
@@ -113,10 +135,5 @@ export async function onRequest({ request, env, params }) {
     await logEvent(env, "ksd_git_bad_token", { ip });
     return askForSignIn();
   }
-  const res = await hubGit(env, id, request, `${repo}.git/${service}`);
-  await countClone(env, id, repo, service, pushing, res);
-  const out = new Response(res.body, res);
-  out.headers.set("Cache-Control", "no-store");
-  out.headers.set("X-Content-Type-Options", "nosniff");
-  return out;
+  return sendToHub(env, id, request, repo, service, pushing);
 }
