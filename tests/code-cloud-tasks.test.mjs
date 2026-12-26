@@ -135,3 +135,17 @@ test("security log: starting and stopping cloud tasks is logged with the app tha
     ["cloud-task.stop", "studio/site", "person", ""],
   ]);
 });
+
+test("cloud tasks: Keep and Delete need write here (the hub lets the starter or a maintainer), and are in the security log", async () => {
+  const w = await world();
+  assert.equal((await w.louisa("POST", `r/studio/site/cloud-tasks/${TASK}/keep`, {})).status, 403);
+  assert.equal((await w.lena("POST", `r/studio/site/cloud-tasks/${TASK}/keep`, {})).status, 200);
+  assert.deepEqual([w.hub.last().method, w.hub.last().path], ["POST", `/repos/site/cloud-tasks/${TASK}/keep`]);
+  assert.equal((await w.louisa("DELETE", `r/studio/site/cloud-tasks/${TASK}`)).status, 403);
+  assert.equal((await w.max("DELETE", `r/studio/site/cloud-tasks/${TASK}`)).status, 200);
+  assert.deepEqual([w.hub.last().method, w.hub.last().path, w.hub.last().headers["x-ksd-access"]], ["DELETE", `/repos/site/cloud-tasks/${TASK}`, "admin"]);
+  assert.equal((await w.lena("DELETE", "r/studio/site/cloud-tasks")).status, 404, "not the list");
+  const log = async (who) => (await w.env.DB.prepare("SELECT action FROM code_activity WHERE user_id = ? AND action LIKE 'cloud-task.%' ORDER BY id").bind(w.people[who].id).all()).results.map((r) => r.action);
+  assert.deepEqual(await log("lena"), ["cloud-task.keep"]);
+  assert.deepEqual(await log("max"), ["cloud-task.delete"]);
+});

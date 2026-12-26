@@ -719,17 +719,18 @@ async function actionsRoute(env, me, owner, repo, acc, method, more, url, body) 
 // ── Agents ──
 
 /**
- * Cloud tasks (KS_C's agent in a KS_Cloud container on the repo's branch cloud/<id>): read to watch, write to start or follow up. Stop needs
- * write here; the hub lets the one who started it, or a maintainer (maintain reaches the hub as admin), stop it.
+ * Cloud tasks (KS_C's agent in a KS_Cloud container on the repo's branch cloud/<id>): read to watch, write to start or follow up. Stop,
+ * Keep and Delete need write here; the hub lets the one who started it, or a maintainer (maintain reaches the hub as admin), do them.
  */
 async function cloudTasksRoute(env, me, owner, repo, acc, method, more, url, body) {
   const [task, act, extra] = more;
-  if (extra !== undefined || (task !== undefined && !JOB.test(task)) || (act !== undefined && act !== "stop" && act !== "messages")) return nope();
-  if ((act && method !== "POST") || (task && !act && method !== "GET") || (!task && method === "DELETE")) return nope();
-  if (method === "POST" && rank(acc.level) < rank("write")) return forbidden(`Cloud tasks need write access to ${owner.name}/${repo}.`);
+  if (extra !== undefined || (task !== undefined && !JOB.test(task)) || (act !== undefined && !["stop", "messages", "keep"].includes(act))) return nope();
+  if ((act && method !== "POST") || (task && !act && method === "POST") || (!task && method === "DELETE")) return nope();
+  if (method !== "GET" && rank(acc.level) < rank("write")) return forbidden(`Cloud tasks need write access to ${owner.name}/${repo}.`);
   const path = `/repos/${encodeURIComponent(repo)}/cloud-tasks${task ? `/${task}` : ""}${act ? `/${act}` : ""}${method === "GET" && task ? url.search : ""}`;
   const r = await hubCall(env, hubIdentity(me, owner, acc), path, { method, body: method === "POST" ? body : undefined });
-  if (r.status < 300 && method === "POST" && (!task || act === "stop")) await logActivity(env, me.id, task ? "cloud-task.stop" : "cloud-task.start", `${owner.name}/${repo}`, me.actor);
+  const done = !task ? "start" : method === "DELETE" ? "delete" : act === "messages" ? null : act;
+  if (r.status < 300 && method !== "GET" && done) await logActivity(env, me.id, `cloud-task.${done}`, `${owner.name}/${repo}`, me.actor);
   return fromHub(r);
 }
 

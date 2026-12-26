@@ -528,6 +528,8 @@ const ACTIONS = {
   "model-key.delete": "Removed a model key",
   "cloud-task.start": "Started a cloud task",
   "cloud-task.stop": "Stopped a cloud task",
+  "cloud-task.keep": "Kept a cloud task",
+  "cloud-task.delete": "Deleted a cloud task",
   "git-token.mint": "Made a git token for KS_C",
   "repo.fork": "Forked a repo",
 };
