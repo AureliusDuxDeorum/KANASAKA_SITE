@@ -62,14 +62,14 @@ function needed(method, what) {
 export async function onRequest({ request, env, params }) {
   const method = request.method;
   if (!["GET", "POST", "DELETE"].includes(method)) return errorResponse("Not allowed.", 405);
-  if (!hubAvailable(env) || !env.DB) return errorResponse("Code is not available.", 503);
+  if (!hubAvailable(env) || !env.DB) return errorResponse("KS_Cloud is not available.", 503);
   if (method !== "GET") {
     const bad = requireSameOrigin(request, env);
     if (bad) return bad;
   }
   // The site, and the KS_D app and KS_C (desktop and phone) with their own sessions: KS_C picks KS_Cloud repos and runs cloud tasks.
   const { user, client } = await ownerFrom(request, env, ["ks-d", "ks-c1", "ks-c1-mobile"]);
-  if (!user) return errorResponse("Log in to use Code.", 401);
+  if (!user) return errorResponse("Log in to use KS_Cloud.", 401);
   const full = await env.DB.prepare("SELECT id, email, account_id, display_name, tos_version FROM users WHERE id = ?").bind(user.id).first();
   // The Terms changed: Code waits until this account has accepted them again (the site shows them).
   if (full && full.tos_version !== CURRENT_TOS_VERSION) return jsonResponse({ error: "Accept the updated Terms of Service first.", terms: true }, 403);
@@ -151,6 +151,7 @@ export async function onRequest({ request, env, params }) {
     if (what === "actions") return actionsRoute(env, me, owner, repo, acc, method, more, url, body);
     if (what === "agents") return agentsRoute(env, me, owner, repo, acc, method, more, body);
     if (what === "cloud-tasks") return cloudTasksRoute(env, me, owner, repo, acc, method, more, url, body);
+    if (what === "backups") return backupsRoute(env, me, owner, repo, acc, method, more, body);
     if (what === "issues" || what === "labels" || what === "people" || what === "pulls") return issuesRoute(env, me, owner, repo, acc, method, what, more, url, body);
     if (what === "deploy-keys") return deployKeysRoute(env, me, owner, repo, acc, method, more, body);
     if (["tags", "releases", "milestones", "hooks", "secrets"].includes(what)) return extrasRoute(env, me, owner, repo, acc, method, what, more, url, body);
@@ -732,6 +733,29 @@ async function cloudTasksRoute(env, me, owner, repo, acc, method, more, url, bod
   const done = !task ? "start" : method === "DELETE" ? "delete" : act === "messages" ? null : act;
   if (r.status < 300 && method !== "GET" && done) await logActivity(env, me.id, `cloud-task.${done}`, `${owner.name}/${repo}`, me.actor);
   return fromHub(r);
+}
+
+/**
+ * A person's Local tasks' backups in a repo (KS_C saves uncommitted work under refs/ksc/local/u<person>-<session>/<task>): each person
+ * sees only their own devices'. Restore makes a branch of its own from one (write access), ksc/restored-<task>-<commit>.
+ */
+async function backupsRoute(env, me, owner, repo, acc, method, more, body) {
+  const id = hubIdentity(me, owner, acc);
+  const mine = `refs/ksc/local/u${me.id}-`;
+  const list = () => hubCall(env, id, `/repos/${encodeURIComponent(repo)}/backups?prefix=${encodeURIComponent(mine)}`);
+  if (!more.length && method === "GET") return fromHub(await list());
+  if (more.length !== 1 || more[0] !== "restore" || method !== "POST") return nope();
+  if (rank(acc.level) < rank("write")) return forbidden(`Restoring makes a branch: it needs write access to ${owner.name}/${repo}.`);
+  const plain = /^[A-Za-z0-9_-]{1,64}$/;
+  if (!plain.test(String(body.device || "")) || !plain.test(String(body.task || "")) || !String(body.device).startsWith(mine.slice(15))) return nope();
+  const r = await list();
+  const found = (r.body?.backups || []).find((b) => b.device === body.device && b.task === body.task);
+  if (!found) return nope();
+  const branch = `ksc/restored-${body.task}-${found.oid.slice(0, 7)}`;
+  const made = await hubCall(env, id, `/repos/${encodeURIComponent(repo)}/branches`, { method: "POST", body: { name: branch, from: found.oid } });
+  if (made.status >= 300) return fromHub(made);
+  await logActivity(env, me.id, "backup.restore", `${owner.name}/${repo} · ${branch}`, me.actor);
+  return jsonResponse({ branch });
 }
 
 /** A short git token for KS_C's git with a KS_Cloud repo (lib/git-tokens-short.js): only KS_C's own session mints one, at most at the access the person has. */

@@ -25,6 +25,10 @@ function fakeHub() {
       if (url.pathname === "/repos" && request.method === "POST") return Response.json({ name: JSON.parse(body).name }, { status: 201 });
       if (url.pathname.endsWith("/cloud-tasks") && request.method === "POST") return Response.json({ id: TASK, status: "queued" }, { status: 201 });
       if (url.pathname.startsWith("/account/model-keys")) return Response.json({ keys: [{ provider: "anthropic", at: 1 }] });
+      if (url.pathname.endsWith("/backups")) {
+        const prefix = url.searchParams.get("prefix");
+        return Response.json({ backups: [{ device: `${prefix.slice(15)}dev1`, task: "task-a", oid: "c".repeat(40), at: 5 }] });
+      }
       return Response.json({ ok: true });
     },
   };
@@ -160,4 +164,19 @@ test("cloud tasks: Pause and Resume need write here, go to the hub as they are, 
   assert.equal((await w.lena("GET", `r/studio/site/cloud-tasks/${TASK}/resume`)).status, 404);
   const { results } = await w.env.DB.prepare("SELECT action FROM code_activity WHERE user_id = ? AND action LIKE 'cloud-task.%' ORDER BY id").bind(w.people.lena.id).all();
   assert.deepEqual(results.map((r) => r.action), ["cloud-task.pause", "cloud-task.resume"]);
+});
+
+test("backups: each person sees only their own devices' backups, and restores one into a branch of its own with write access", async () => {
+  const w = await world();
+  const list = await w.lena("GET", "r/studio/site/backups");
+  assert.equal(list.status, 200);
+  assert.equal(w.hub.last().path, `/repos/site/backups?prefix=${encodeURIComponent(`refs/ksc/local/u${w.people.lena.id}-`)}`);
+  assert.deepEqual(list.body.backups.map((b) => b.task), ["task-a"]);
+  const device = list.body.backups[0].device;
+  const ok = await w.lena("POST", "r/studio/site/backups/restore", { device, task: "task-a" });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.deepEqual([w.hub.last().method, w.hub.last().path, w.hub.last().body], ["POST", "/repos/site/branches", { name: "ksc/restored-task-a-ccccccc", from: "c".repeat(40) }]);
+  assert.equal(ok.body.branch, "ksc/restored-task-a-ccccccc");
+  assert.equal((await w.lena("POST", "r/studio/site/backups/restore", { device: `u${w.people.max.id}-dev1`, task: "task-a" })).status, 404, "never another person's");
+  assert.equal((await w.louisa("POST", "r/studio/site/backups/restore", { device: `u${w.people.louisa.id}-dev1`, task: "task-a" })).status, 403, "restoring writes a branch");
 });

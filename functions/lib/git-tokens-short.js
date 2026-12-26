@@ -8,7 +8,10 @@ export const SHORT_GIT_SECONDS = 3600;
 
 const hashOf = (env, raw) => hashSecret("shortgit:" + raw, env);
 
-/** The refs a write token may move, for the device (app session) it was made for. */
+/** The name a device's backups go under: the person's, then the KS_C session's, so they stay the person's after that session ends. */
+export const deviceName = (userId, sessionId) => `u${userId}-${sessionId}`;
+
+/** The refs a write token may move: task branches, and the backups of the device it was made for. */
 export const shortGitPrefix = (device) => `refs/heads/ksc/ refs/ksc/local/${device}/`;
 
 export async function mintShortGitToken(env, { userId, sessionId, ownerKey, repo, access }) {
@@ -19,7 +22,7 @@ export async function mintShortGitToken(env, { userId, sessionId, ownerKey, repo
   await env.DB.prepare("INSERT INTO code_short_git_tokens (token_hash, user_id, session_id, owner_key, repo, access, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
     .bind(await hashOf(env, raw), userId, sessionId, ownerKey, repo, access, expiresAt)
     .run();
-  return { token: raw, expiresAt };
+  return { token: raw, expiresAt, device: deviceName(userId, sessionId) };
 }
 
 /** The token's person, repo and access, or null when it is unknown, expired, or its session has ended. */
@@ -35,5 +38,5 @@ export async function resolveShortGitToken(env, raw) {
     .bind(await hashOf(env, raw))
     .first();
   if (!row) return null;
-  return { user: { id: row.user_id, email: row.email, display_name: row.display_name, account_id: row.account_id }, ownerKey: row.owner_key, repo: row.repo, access: row.access, device: row.session_id };
+  return { user: { id: row.user_id, email: row.email, display_name: row.display_name, account_id: row.account_id }, ownerKey: row.owner_key, repo: row.repo, access: row.access, device: deviceName(row.user_id, row.session_id) };
 }

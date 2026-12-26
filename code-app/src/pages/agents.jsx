@@ -159,25 +159,67 @@ const PHASE_WORDS = { planning: "planning", working: "working", pushing: "pushin
 /** Cloud tasks: KS_C's agent run in a KS_Cloud container on its own branch cloud/<id>, started from KS_C. */
 function CloudTasks({ owner, repo }) {
   const list = useData(() => api(repoApi(owner, repo, "cloud-tasks")), `${owner}/${repo}:cloud-tasks`);
-  if (list.error) return <ErrorState error={list.error} onRetry={list.reload} what="Cloud tasks" />;
-  if (!list.data) return <Loading rows={3} />;
-  if (!list.data.tasks.length) return <Empty title="No cloud tasks" />;
   const base = repoPath(owner, repo, "agents/cloud");
+  let tasks;
+  if (list.error) tasks = <ErrorState error={list.error} onRetry={list.reload} what="Cloud tasks" />;
+  else if (!list.data) tasks = <Loading rows={3} />;
+  else if (!list.data.tasks.length) tasks = <Empty title="No cloud tasks" />;
+  else
+    tasks = (
+      <List label="Cloud tasks">
+        {[...list.data.tasks]
+          .sort((a, b) => b.created - a.created)
+          .map((t) => (
+            <Row
+              key={t.id}
+              href={`${base}/${t.id}`}
+              mark={<StatusMark status={TASK_MARK[t.status] || "open"} />}
+              title={t.prompt.split("\n")[0].slice(0, 120)}
+              meta={[TASK_WORDS[t.status] + (t.status === "running" && PHASE_WORDS[t.phase] ? `, ${PHASE_WORDS[t.phase]}` : ""), t.who?.name, t.branch]}
+              end={ago(t.created)}
+            />
+          ))}
+      </List>
+    );
   return (
-    <List label="Cloud tasks">
-      {[...list.data.tasks]
-        .sort((a, b) => b.created - a.created)
-        .map((t) => (
+    <>
+      {tasks}
+      <Backups owner={owner} repo={repo} />
+    </>
+  );
+}
+
+/** Your Local tasks' backups here (KS_C saves uncommitted work from each of your computers), each restorable into a branch of its own. */
+function Backups({ owner, repo }) {
+  const list = useData(() => api(repoApi(owner, repo, "backups")), `${owner}/${repo}:backups`);
+  if (list.error || !list.data?.backups.length) return null;
+  const restore = (b) =>
+    api(repoApi(owner, repo, "backups/restore"), { method: "POST", body: { device: b.device, task: b.task } }).then(
+      (r) => (toast(`Restored to ${r.branch}.`), navigate(`${repoPath(owner, repo, "code")}?ref=${encodeURIComponent(r.branch)}`)),
+      (e) => toast(e.message, "error"),
+    );
+  return (
+    <section class="code-section" aria-label="Backups">
+      <h2 class="code-section-title">Backups</h2>
+      <List label="Backups">
+        {list.data.backups.map((b) => (
           <Row
-            key={t.id}
-            href={`${base}/${t.id}`}
-            mark={<StatusMark status={TASK_MARK[t.status] || "open"} />}
-            title={t.prompt.split("\n")[0].slice(0, 120)}
-            meta={[TASK_WORDS[t.status] + (t.status === "running" && PHASE_WORDS[t.phase] ? `, ${PHASE_WORDS[t.phase]}` : ""), t.who?.name, t.branch]}
-            end={ago(t.created)}
+            key={`${b.device}/${b.task}`}
+            mark={<StatusMark status="draft" />}
+            title={`Task ${b.task.slice(0, 8)}`}
+            meta={[`device ${b.device.split("-").slice(1).join("-")}`, b.oid.slice(0, 7)]}
+            end={
+              <>
+                <span class="code-mono">{ago(b.at)}</span>
+                <Button variant="secondary" onClick={() => restore(b)}>
+                  Restore
+                </Button>
+              </>
+            }
           />
         ))}
-    </List>
+      </List>
+    </section>
   );
 }
 

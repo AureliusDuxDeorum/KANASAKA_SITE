@@ -66,7 +66,9 @@ test("git token: KS_C's session mints one for a repo it may use; the token pushe
   assert.ok(left > 3500_000 && left <= 3600_000, "an hour");
   assert.equal((await w.git(made.body.token, "studio/site.git/git-receive-pack")).status, 200);
   const sent = w.hub.last().headers;
-  assert.deepEqual([sent["x-ksd-access"], sent["x-ksd-write-prefix"], sent["x-ksd-user"]], ["write", `refs/heads/ksc/ refs/ksc/local/${lena.device}/`, `u${w.people.lena.id}`]);
+  const device = `u${w.people.lena.id}-${lena.device}`;
+  assert.equal(made.body.device, device, "KS_C learns the name its backups go under: the person's, then this session's");
+  assert.deepEqual([sent["x-ksd-access"], sent["x-ksd-write-prefix"], sent["x-ksd-user"]], ["write", `refs/heads/ksc/ refs/ksc/local/${device}/`, `u${w.people.lena.id}`]);
 });
 
 test("git token: only for KS_C's own session, only at the access the person has, and only for its one repo", async () => {
