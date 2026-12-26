@@ -29,11 +29,11 @@
 //   GET    connections  DELETE connections/<family>  your agents' grants and the repos they reach; revoke one
 //   GET    sessions  DELETE sessions/<id>            your signed-in apps
 //   POST   leave-orgs                                leave every organization you are not the only admin of
-import { errorResponse, jsonResponse } from "../../lib/auth.js";
+import { errorResponse, jsonResponse, verifyPassword } from "../../lib/auth.js";
 import { CURRENT_TOS_VERSION } from "../../lib/terms.js";
 import { agentPrefix, hubAvailable, hubCall, hubRaw, ownerFrom, repoTierFor } from "../../lib/ksd-hub.js";
 import { AGENT_LEVELS, agentAccess, agentIdOf, agentsOf, saveAccess } from "../../lib/code-agents.js";
-import { requireSameOrigin } from "../../lib/security.js";
+import { logAuthEvent, requireSameOrigin, tooManyRecentFailures } from "../../lib/security.js";
 import { countVisit, trafficFor } from "../../lib/code-traffic.js";
 import { LEVELS, accessFor, audit, hubIdentity, membership, orgNameFree, ownersFor, rank, redirectFor, resolveOwner } from "../../lib/code-owners.js";
 import { IGNORE_TEMPLATES, LICENSES, licenseFile, startingFiles } from "../../lib/code-templates.js";
@@ -41,6 +41,7 @@ import { MAX_BIO, cleanPrefs, inboxAllows, logActivity, readPrefs, savePrefs } f
 import { deleteAppSessionById, listAppSessions, resolveAppSession } from "../../lib/app-sessions.js";
 import { mintShortGitToken } from "../../lib/git-tokens-short.js";
 import { CLOUD_MODELS, cloudModel } from "../../lib/cloud-models.js";
+import { verifyAccountCode } from "../../lib/two-factor.js";
 import { MAX_KEYS, fingerprintTaken, parsePublicKey } from "../../lib/ssh-keys.js";
 import { readGpgKey, verifyCommit } from "../../lib/code-signatures.js";
 
@@ -249,6 +250,7 @@ export async function onRequest({ request, env, params }) {
 
   if (head === "git-token" && method === "POST" && !rest.length) return gitTokenRoute(request, env, me, body);
   if (head === "model-keys") return modelKeysRoute(env, me, method, rest, body);
+  if (head === "plugins") return pluginsRoute(request, env, me, method, rest, body);
   if (head === "inbox") return inboxRoute(env, me, method, rest, url, body);
   if (head === "gists") return gistsRoute(env, me, method, rest, body);
   if (head === "orgs") return orgs(env, me, method, rest, body);
@@ -913,6 +915,61 @@ async function originRequest(env, id, repo, origin, note) {
   const branch = String(got.body.ref || "").replace(/^refs\/heads\//, "");
   const prompt = `Run ${run.slice(0, 8)} (${got.body.workflow || "a workflow"}) failed on ${branch || "its branch"}.\n\nThe end of its log:\n${tail}\n\nFind why it failed and fix it.${extra}`;
   return { prompt: prompt.slice(-20_000), origin: { kind: "check", run }, ...(branch ? { from: branch } : {}) };
+}
+
+/** How long a desktop may copy plugin keys after its second step. */
+const UNLOCK_MINUTES = 10;
+
+/**
+ * A person's plugins, which belong to the account (hub: /account/plugins): the set, settings and keys, from the website, KS_C and the
+ * phone. Keys come out only to a KS_C desktop session that passed a second step (the password, or an authenticator or backup code) in the
+ * last 10 minutes, to go into that computer's keychain.
+ */
+async function pluginsRoute(request, env, me, method, rest, body) {
+  const id = hubIdentity(me, { kind: "user", key: `u${me.id}` }, { level: "admin" });
+  const [plugin, sub, name, extra] = rest;
+  if (extra !== undefined) return nope();
+  if (!plugin) return method === "GET" ? fromHub(await hubCall(env, id, "/account/plugins")) : nope();
+  if (plugin === "unlock" || plugin === "keys") {
+    const app = await resolveAppSession(request, env);
+    if (app.session?.client !== "ks-c1" || app.user?.id !== me.id) return forbidden("Plugin keys come out only to KS_C on a computer.");
+    if (plugin === "unlock" && method === "POST" && !sub) {
+      if (await tooManyRecentFailures(env, "plugin_unlock_failed", me.email, { max: 5, windowMinutes: 15 })) return errorResponse("Too many tries. Wait a few minutes.", 429);
+      const row = await env.DB.prepare("SELECT password_hash FROM users WHERE id = ?").bind(me.id).first();
+      const ok = (body.password && row?.password_hash && (await verifyPassword(String(body.password), row.password_hash, env))) || (body.code && (await verifyAccountCode(env, me.id, String(body.code), "plugin_unlock")));
+      if (!ok) {
+        await logAuthEvent(env, "plugin_unlock_failed", { email: me.email, userId: me.id });
+        return errorResponse("That is not right.", 401);
+      }
+      await env.DB.prepare(`INSERT INTO code_plugin_unlocks (session_id, user_id, until) VALUES (?, ?, datetime('now', '+${UNLOCK_MINUTES} minutes')) ON CONFLICT (session_id) DO UPDATE SET until = excluded.until`).bind(app.session.id, me.id).run();
+      await logActivity(env, me.id, "plugin-keys.unlock", "", me.actor);
+      return jsonResponse({ ok: true, minutes: UNLOCK_MINUTES });
+    }
+    if (plugin === "keys" && method === "GET" && !sub) {
+      const live = await env.DB.prepare("SELECT 1 FROM code_plugin_unlocks WHERE session_id = ? AND user_id = ? AND datetime(until) > datetime('now')").bind(app.session.id, me.id).first();
+      if (!live) return forbidden("Confirm it is you first.");
+      await logActivity(env, me.id, "plugin-keys.copy", "", me.actor);
+      return fromHub(await hubCall(env, id, "/account/plugins/keys"));
+    }
+    return nope();
+  }
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(plugin)) return nope();
+  if (!sub && method === "POST") {
+    const r = await hubCall(env, id, `/account/plugins/${plugin}`, { method, body: { enabled: body.enabled, config: body.config } });
+    if (r.status < 300) await logActivity(env, me.id, "plugin.set", plugin, me.actor);
+    return fromHub(r);
+  }
+  if (sub === "key" && method === "POST" && !name) {
+    const r = await hubCall(env, id, `/account/plugins/${plugin}/key`, { method, body: { name: body.name, value: body.value } });
+    if (r.status < 300) await logActivity(env, me.id, "plugin-key.save", `${plugin} · ${body.name}`, me.actor);
+    return fromHub(r);
+  }
+  if (sub === "key" && method === "DELETE" && /^[A-Z][A-Z0-9_]{0,63}$/.test(name || "")) {
+    const r = await hubCall(env, id, `/account/plugins/${plugin}/key?name=${name}`, { method });
+    if (r.status < 300) await logActivity(env, me.id, "plugin-key.delete", `${plugin} · ${name}`, me.actor);
+    return fromHub(r);
+  }
+  return nope();
 }
 
 /** A person's model keys for cloud tasks, kept sealed in their own hub account: a key goes in, only provider names come out. */

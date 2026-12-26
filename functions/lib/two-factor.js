@@ -240,6 +240,13 @@ async function verifyTotpOrBackup(env, userId, sealed, code, purpose) {
   return verifyBackupCode(env, userId, code);
 }
 
+/** A person's authenticator or backup code outside sign-in (a second step for a sensitive action), checked the same way: counted, rate limited, never replayed. False when they have no authenticator. */
+export async function verifyAccountCode(env, userId, code, purpose) {
+  const row = await env.DB.prepare("SELECT totp_enabled, totp_secret FROM users WHERE id = ?").bind(userId).first();
+  if (!row?.totp_enabled || !row.totp_secret) return false;
+  return verifyTotpOrBackup(env, userId, row.totp_secret, code, purpose);
+}
+
 async function loadMethodState(env, userId) {
   const row = await env.DB.prepare(
     `SELECT u.email, u.totp_enabled, ${await twoFactorColumns(env, "u")} FROM users u WHERE u.id = ?`
