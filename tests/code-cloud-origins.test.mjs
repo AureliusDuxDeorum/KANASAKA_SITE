@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { onRequest as code } from "../functions/api/cloud/[[path]].js";
 import { hashPassword } from "../functions/lib/auth.js";
 import { insertUser, makeEnv, req, sessionCookieFor } from "./helpers.mjs";
+import { createAppSession } from "../functions/lib/app-sessions.js";
 
 function fakeHub() {
   const calls = [];
@@ -17,6 +18,7 @@ function fakeHub() {
       const body = request.method === "GET" ? null : await request.text();
       calls.push({ method: request.method, path: url.pathname + url.search, headers: Object.fromEntries(request.headers), body: body && body.startsWith("{") ? JSON.parse(body) : body });
       if (url.pathname === "/repos" && request.method === "POST") return Response.json({ name: "site" }, { status: 201 });
+      if (url.pathname === "/account/events") return Response.json({ events: [{ id: 4, type: "task.queued", account: "o1", repo: "site", task: "c".repeat(32), at: 5 }, { id: 5, type: "task.done", account: "u999", repo: "gone", task: "d".repeat(32), at: 6 }], next: 5 });
       if (url.pathname === "/account/model-keys") return Response.json({ keys: [{ provider: "anthropic", updated_at: 1 }] });
       if (url.pathname === "/repos/site/issues/12" && request.method === "GET") return Response.json({ number: 12, title: "The footer is broken", body: "It overlaps on phones.", timeline: [{ kind: "comment", author: { name: "Lena" }, body: "Also on tablets." }, { kind: "labeled", author: { name: "Max" }, body: "" }] });
       if (url.pathname === "/repos/site/pulls/7" && request.method === "GET") return Response.json({ number: 7, title: "New header", body: "Adds the header.", timeline: [{ kind: "comment", author: { name: "Max" }, body: "The logo is too big." }], pull: { head: "header", base: "main" } });
@@ -114,4 +116,26 @@ test("a run's log is read by its job's id, which the hub gives inside the run's 
   assert.equal(r.status, 200);
   assert.match(r.body, /line 299/);
   assert.ok(w.hub.calls.some((c) => c.path === `/jobs/${"f".repeat(32)}/log`));
+});
+
+test("the feed: the person's cloud task events with each repo's owner by name; ones whose owner is gone are left out", async () => {
+  const w = await world();
+  assert.equal((await w.env.DB.prepare("SELECT id FROM code_orgs WHERE name = 'studio'").first()).id, 1, "the stand-in hub names org 1");
+  const phone = (await createAppSession(w.env, { userId: w.people.lena.id, client: "ks-c1-mobile", device: "Pixel" })).token;
+  const r = await code({ request: req("/api/cloud/events?since=3", { origin: null, headers: { Authorization: `Bearer ${phone}` } }), env: w.env, params: { path: ["events"] } });
+  assert.equal(r.status, 200);
+  const body = await r.json();
+  assert.equal(w.hub.calls.at(-1).path, "/account/events?since=3");
+  assert.equal(w.hub.calls.at(-1).headers["x-ksd-account"], `u${w.people.lena.id}`);
+  assert.deepEqual(body.events.map((e) => [e.id, e.type, e.owner, e.repo]), [[4, "task.queued", "studio", "site"]]);
+  assert.equal(body.next, 5);
+});
+
+test("from the phone: a cloud task with one of the cloud models, its provider filled in by KS_Cloud", async () => {
+  const w = await world();
+  const phone = (await createAppSession(w.env, { userId: w.people.lena.id, client: "ks-c1-mobile", device: "Pixel" })).token;
+  const r = await code({ request: req("/api/cloud/r/studio/site/cloud-tasks", { method: "POST", origin: null, headers: { Authorization: `Bearer ${phone}` }, body: { prompt: "Add a footer", modelId: "claude-sonnet-5-5", origin: { kind: "phone" } } }), env: w.env, params: { path: ["r", "studio", "site", "cloud-tasks"] } });
+  assert.equal(r.status, 201);
+  const sent = w.hub.started().at(-1).body;
+  assert.deepEqual([sent.prompt, sent.modelId, sent.provider, sent.origin], ["Add a footer", "claude-sonnet-5-5", { id: "anthropic", kind: "anthropic", baseUrl: "https://api.anthropic.com" }, { kind: "phone" }]);
 });

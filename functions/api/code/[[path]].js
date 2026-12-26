@@ -251,6 +251,7 @@ export async function onRequest({ request, env, params }) {
   if (head === "git-token" && method === "POST" && !rest.length) return gitTokenRoute(request, env, me, body);
   if (head === "model-keys") return modelKeysRoute(env, me, method, rest, body);
   if (head === "plugins") return pluginsRoute(request, env, me, method, rest, body);
+  if (head === "events" && method === "GET" && !rest.length) return eventsRoute(env, me, url);
   if (head === "inbox") return inboxRoute(env, me, method, rest, url, body);
   if (head === "gists") return gistsRoute(env, me, method, rest, body);
   if (head === "orgs") return orgs(env, me, method, rest, body);
@@ -774,6 +775,12 @@ async function cloudTasksRoute(env, me, owner, repo, acc, method, more, url, bod
     const have = new Set((keys.body?.keys || []).map((k) => k.provider));
     return jsonResponse({ models: CLOUD_MODELS.filter((m) => have.has(m.provider.id)).map((m) => ({ id: m.id, label: m.label, provider: m.provider.id })) });
   }
+  // Started on the phone: a request and one of KS_C's cloud models, whose provider KS_Cloud fills in (the phone has no provider settings).
+  if (!task && method === "POST" && body.origin?.kind === "phone") {
+    const model = cloudModel(body.modelId);
+    if (!model) return errorResponse("Pick a model.");
+    body = { prompt: body.prompt, modelId: model.id, provider: model.provider, origin: { kind: "phone" }, ...(typeof body.from === "string" ? { from: body.from } : {}) };
+  }
   // Started here from an issue, a pull request or a failed check: the request is built from it, the model is one of CLOUD_MODELS.
   if (!task && method === "POST" && ["issue", "pull", "check"].includes(body.origin?.kind)) {
     if (rank(acc.level) < rank("write")) return forbidden(`Cloud tasks need write access to ${owner.name}/${repo}.`);
@@ -915,6 +922,33 @@ async function originRequest(env, id, repo, origin, note) {
   const branch = String(got.body.ref || "").replace(/^refs\/heads\//, "");
   const prompt = `Run ${run.slice(0, 8)} (${got.body.workflow || "a workflow"}) failed on ${branch || "its branch"}.\n\nThe end of its log:\n${tail}\n\nFind why it failed and fix it.${extra}`;
   return { prompt: prompt.slice(-20_000), origin: { kind: "check", run }, ...(branch ? { from: branch } : {}) };
+}
+
+/**
+ * The person's feed (hub: /account/events): what happened to their cloud tasks, from a number on, each with its repo's owner by name for
+ * KS_C and the phone. Events of an owner that is gone are left out.
+ */
+async function eventsRoute(env, me, url) {
+  const since = /^\d{1,12}$/.test(url.searchParams.get("since") || "") ? url.searchParams.get("since") : "0";
+  const r = await hubCall(env, hubIdentity(me, { kind: "user", key: `u${me.id}` }, { level: "admin" }), `/account/events?since=${since}`);
+  if (r.status !== 200) return fromHub(r);
+  const names = new Map();
+  const nameOf = async (key) => {
+    if (names.has(key)) return names.get(key);
+    const m = String(key).match(/^([uo])(\d{1,12})$/);
+    const row = !m ? null : m[1] === "u" ? await env.DB.prepare("SELECT account_id AS name FROM users WHERE id = ?").bind(Number(m[2])).first() : await env.DB.prepare("SELECT name FROM code_orgs WHERE id = ?").bind(Number(m[2])).first();
+    names.set(key, row?.name || null);
+    return row?.name || null;
+  };
+  const events = [];
+  for (const e of r.body.events || []) {
+    const owner = await nameOf(e.account);
+    if (owner) {
+      const { account: _a, ...rest } = e;
+      events.push({ ...rest, owner });
+    }
+  }
+  return jsonResponse({ events, next: r.body.next });
 }
 
 /** How long a desktop may copy plugin keys after its second step. */
