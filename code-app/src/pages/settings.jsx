@@ -19,6 +19,7 @@ export const SETTINGS_SECTIONS = [
   ["tokens", "Git tokens", "key"],
   ["ssh-keys", "SSH keys", "ssh"],
   ["gpg-keys", "GPG keys", "keyCert"],
+  ["model-keys", "Model keys", "key"],
   ["connections", "Agents & connections", "plugins"],
   ["agent-log", "Agent activity", "timeline"],
   ["organizations", "Organizations", "repo"],
@@ -364,6 +365,77 @@ function GpgKeys() {
   );
 }
 
+/** The providers a cloud task may call, as KS_C names them. */
+export const MODEL_PROVIDERS = [
+  ["anthropic", "Anthropic"],
+  ["openai", "OpenAI"],
+  ["gemini", "Google Gemini"],
+  ["openrouter", "OpenRouter"],
+  ["groq", "Groq"],
+  ["deepseek", "DeepSeek"],
+  ["mistral", "Mistral"],
+  ["ollama-cloud", "Ollama cloud"],
+];
+
+/** Keys for cloud tasks: sealed in this account, used only by the hub on a task's model calls, never shown again. */
+function ModelKeys() {
+  const list = useData(() => api("/api/code/model-keys"), "model-keys");
+  const [provider, setProvider] = useState("anthropic");
+  const [key, setKey] = useState("");
+  const add = (e) => {
+    e.preventDefault();
+    api(`/api/code/model-keys/${provider}`, { method: "POST", body: { key } }).then(() => (setKey(""), list.reload(), toast("Saved.")), fail);
+  };
+  const remove = (id) => api(`/api/code/model-keys/${id}`, { method: "DELETE" }).then(() => list.reload(), fail);
+  const label = (id) => MODEL_PROVIDERS.find((p) => p[0] === id)?.[1] || id;
+  return (
+    <>
+      <form class="code-form" onSubmit={add} aria-label="Save a model key">
+        <Field label="Provider" id="mk-provider">
+          <Select id="mk-provider" class="code-select" value={provider} onChange={(e) => setProvider(e.currentTarget.value)} aria-label="Provider">
+            {MODEL_PROVIDERS.map(([value, name]) => (
+              <option key={value} value={value}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Key" id="mk-key">
+          <input id="mk-key" class="code-input code-mono" type="password" autocomplete="off" value={key} onInput={(e) => setKey(e.currentTarget.value)} spellcheck={false} />
+        </Field>
+        <div class="code-form-actions">
+          <Button type="submit" disabled={!key.trim()}>
+            Save key
+          </Button>
+        </div>
+      </form>
+      {list.error ? (
+        <ErrorState error={list.error} onRetry={list.reload} what="Model keys" />
+      ) : !list.data ? (
+        <Loading rows={2} />
+      ) : !list.data.keys.length ? (
+        <Empty title="No model keys" />
+      ) : (
+        <List label="Model keys">
+          {list.data.keys.map((k) => (
+            <Row
+              key={k.provider}
+              mark={<RepoMark name={k.provider} />}
+              title={label(k.provider)}
+              meta={[k.updated_at ? `saved ${ago(k.updated_at)}` : null].filter(Boolean)}
+              end={
+                <Button variant="secondary" onClick={() => remove(k.provider)}>
+                  Remove
+                </Button>
+              }
+            />
+          ))}
+        </List>
+      )}
+    </>
+  );
+}
+
 const grantWords = (grants) =>
   Object.entries(grants)
     .map(([k, v]) => `${k.replace(/^repo:\*$/, "all repos").replace(/^repo:/, "").replace(/^db:\*$/, "all databases").replace(/^db:/, "database ")} ${v}`)
@@ -452,6 +524,9 @@ const ACTIONS = {
   "ssh.remove": "Removed an SSH key",
   "gpg.add": "Added a GPG key",
   "gpg.remove": "Removed a GPG key",
+  "model-key.save": "Saved a model key",
+  "model-key.delete": "Removed a model key",
+  "cloud-task.start": "Started a cloud task",
   "repo.fork": "Forked a repo",
 };
 
@@ -659,6 +734,7 @@ const PAGES = {
   tokens: Tokens,
   "ssh-keys": () => <KeyList api="/api/code/ssh-keys" label="SSH keys" />,
   "gpg-keys": GpgKeys,
+  "model-keys": ModelKeys,
   connections: () => <Connections repos />,
   "agent-log": () => <Log agent />,
   organizations: Organizations,

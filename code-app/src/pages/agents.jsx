@@ -4,11 +4,11 @@
  * pause, change or remove any. A person may end their own agent's connection entirely (redesign R5: pages of their own).
  *   /cloud/<o>/<r>/agents     /cloud/<o>/<r>/agents/<id>[/branches|/pulls|/jobs]     /cloud/<o>/<r>/agents/add | activity | policies
  */
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { api, ago, repoApi, repoPath } from "../lib.js";
 import { Facts, NotFound } from "../components/ui.jsx";
 import { RepoFrame } from "../components/frame.jsx";
-import { Button, Dialog, Empty, ErrorState, List, Loading, Row, Select, StatusMark, toast } from "../components/ui.jsx";
+import { Black, Button, Dialog, Empty, ErrorState, List, Loading, Row, Select, StatusMark, toast } from "../components/ui.jsx";
 import { useData } from "./common.jsx";
 
 const LEVEL_WORDS = { none: "No access", read: "Read", write: "Write own branches", admin: "Write and run" };
@@ -16,6 +16,7 @@ const LEVEL_WORDS = { none: "No access", read: "Read", write: "Write own branche
 const AGENT_PAGES = [
   ["", "Overview"],
   ["add", "Add agent"],
+  ["cloud", "Cloud tasks"],
   ["activity", "Activity"],
   ["policies", "Policies"],
 ];
@@ -35,8 +36,9 @@ export function AgentsSection({ owner, repo, info, rest = [] }) {
         {!d.allowed ? <p class="code-state-text">This organization allows no agents.</p> : null}
         {part === "add" ? <AddAgents d={d} send={send} /> : null}
         {part === "activity" ? <AgentActivity owner={owner} repo={repo} /> : null}
+        {part === "cloud" ? (tab ? <CloudTask owner={owner} repo={repo} id={tab} info={info} /> : <CloudTasks owner={owner} repo={repo} />) : null}
         {part === "policies" ? <Policies d={d} owner={owner} info={info} /> : null}
-        {part && !["add", "activity", "policies"].includes(part) ? <OneAgent d={d} id={part} tab={tab} owner={owner} repo={repo} send={send} onEnd={(a) => setEnding(a)} /> : null}
+        {part && !["add", "activity", "policies", "cloud"].includes(part) ? <OneAgent d={d} id={part} tab={tab} owner={owner} repo={repo} send={send} onEnd={(a) => setEnding(a)} /> : null}
         {!part && d.addable.length ? (
           <section class="code-section code-section--first" aria-label="Add an agent">
             <h2 class="code-section-title">Your agents</h2>
@@ -146,6 +148,119 @@ function AgentActivity({ owner, repo }) {
         );
       })}
     </List>
+  );
+}
+
+const TASK_MARK = { queued: "draft", running: "running", done: "passed", failed: "failed", stopped: "closed" };
+const TASK_WORDS = { queued: "Queued", running: "Running", done: "Done", failed: "Failed", stopped: "Stopped" };
+const PHASE_WORDS = { planning: "planning", working: "working", pushing: "pushing" };
+
+/** Cloud tasks: KS_C's agent run in a KS_Cloud container on its own branch cloud/<id>, started from KS_C. */
+function CloudTasks({ owner, repo }) {
+  const list = useData(() => api(repoApi(owner, repo, "cloud-tasks")), `${owner}/${repo}:cloud-tasks`);
+  if (list.error) return <ErrorState error={list.error} onRetry={list.reload} what="Cloud tasks" />;
+  if (!list.data) return <Loading rows={3} />;
+  if (!list.data.tasks.length) return <Empty title="No cloud tasks" />;
+  const base = repoPath(owner, repo, "agents/cloud");
+  return (
+    <List label="Cloud tasks">
+      {[...list.data.tasks]
+        .sort((a, b) => b.created - a.created)
+        .map((t) => (
+          <Row
+            key={t.id}
+            href={`${base}/${t.id}`}
+            mark={<StatusMark status={TASK_MARK[t.status] || "open"} />}
+            title={t.prompt.split("\n")[0].slice(0, 120)}
+            meta={[TASK_WORDS[t.status] + (t.status === "running" && PHASE_WORDS[t.phase] ? `, ${PHASE_WORDS[t.phase]}` : ""), t.who?.name, t.branch]}
+            end={ago(t.created)}
+          />
+        ))}
+    </List>
+  );
+}
+
+/** What a task's events say, as lines of the machine's output. */
+function taskLines(events) {
+  const out = [];
+  for (const e of events) {
+    if (e.type === "message") out.push(`${e.role === "user" ? "> " : ""}${e.text}`);
+    else if (e.type === "state") out.push(`-- ${e.state}${e.reason ? `: ${e.reason}` : ""}`);
+    else if (e.type === "step" && e.step) out.push(`[${e.step.kind}] ${e.step.label || e.step.text || ""}`.trimEnd());
+    else if (e.type === "command" && e.run) out.push(`$ ${e.run.command || ""}${e.run.code != null ? `  (exit ${e.run.code})` : ""}`);
+  }
+  return out;
+}
+
+/** One cloud task: its facts, its transcript (read as it grows), a follow-up and Stop. */
+function CloudTask({ owner, repo, id, info }) {
+  const [state, setState] = useState({ task: null, events: [], next: 0, error: null });
+  const [text, setText] = useState("");
+  useEffect(() => {
+    let live = true;
+    let next = 0;
+    let timer;
+    const get = () =>
+      api(repoApi(owner, repo, `cloud-tasks/${id}?since=${next}`)).then(
+        (r) => {
+          if (!live) return;
+          next = r.next;
+          setState((s) => ({ task: r.task, events: r.events.length ? [...s.events, ...r.events] : s.events, next, error: null }));
+          if (r.task && !["done", "failed", "stopped"].includes(r.task.status)) timer = setTimeout(get, r.events.length ? 1500 : 4000);
+        },
+        (error) => live && setState((s) => ({ ...s, error })),
+      );
+    get();
+    return () => ((live = false), clearTimeout(timer));
+  }, [owner, repo, id]);
+  if (state.error && !state.task) return state.error.status === 404 ? <NotFound /> : <ErrorState error={state.error} what="This task" />;
+  if (!state.task) return <Loading rows={4} />;
+  const t = state.task;
+  const ended = ["done", "failed", "stopped"].includes(t.status);
+  const write = ["write", "maintain", "admin"].includes(info?.level);
+  const say = (path, body, done) => api(repoApi(owner, repo, `cloud-tasks/${id}/${path}`), { method: "POST", body }).then(done, (e) => toast(e.message, "error"));
+  const code = repoPath(owner, repo, "code");
+  const lines = taskLines(state.events);
+  // A task the hub ended (no container, the time cap, a stop before it began) says why at the end of its transcript.
+  if (ended && t.reason && !lines.some((l) => l.includes(t.reason))) lines.push(`-- ${t.status}: ${t.reason}`);
+  return (
+    <>
+      <h2 class="code-section-title">{t.prompt.split("\n")[0].slice(0, 200)}</h2>
+      <Facts
+        items={[
+          ["Status", TASK_WORDS[t.status] + (t.status === "running" && PHASE_WORDS[t.phase] ? `, ${PHASE_WORDS[t.phase]}` : "")],
+          ["From", t.from],
+          ["Model", t.modelId],
+          ["Started by", t.who?.name || "—"],
+          ["Ran", t.seconds ? `${Math.max(1, Math.round(t.seconds / 60))} min` : "—"],
+          ...(t.pull ? [["Pull request", <a href={repoPath(owner, repo, `pulls/${t.pull}`)}>#{t.pull}</a>]] : []),
+        ]}
+      />
+      <p class="code-mono">
+        <a href={`${code}?ref=${encodeURIComponent(t.branch)}`}>{t.branch}</a>
+      </p>
+      <Black label="Transcript">{lines.join("\n") || (ended ? "No transcript." : "Waiting for the container.")}</Black>
+      {!ended && write ? (
+        <form
+          class="code-form"
+          aria-label="Follow up"
+          onSubmit={(e) => {
+            e.preventDefault();
+            say("messages", { text }, () => (setText(""), toast("Sent.")));
+          }}
+        >
+          <textarea class="code-input code-textarea" rows={3} aria-label="Follow-up" value={text} onInput={(e) => setText(e.currentTarget.value)} />
+          <div class="code-form-actions">
+            <Button type="submit" disabled={!text.trim()}>
+              Send
+            </Button>
+            <Button variant="secondary" onClick={() => say("stop", {}, () => toast("Stopping."))}>
+              Stop
+            </Button>
+          </div>
+        </form>
+      ) : null}
+    </>
   );
 }
 

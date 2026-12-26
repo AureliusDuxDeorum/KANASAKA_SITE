@@ -146,6 +146,7 @@ export async function onRequest({ request, env, params }) {
     if (what === "projects" || what === "security" || what === "insights") return workspaceRoute(env, me, owner, repo, acc, method, what, more, url, body);
     if (what === "actions") return actionsRoute(env, me, owner, repo, acc, method, more, url, body);
     if (what === "agents") return agentsRoute(env, me, owner, repo, acc, method, more, body);
+    if (what === "cloud-tasks") return cloudTasksRoute(env, me, owner, repo, acc, method, more, url, body);
     if (what === "issues" || what === "labels" || what === "people" || what === "pulls") return issuesRoute(env, me, owner, repo, acc, method, what, more, url, body);
     if (what === "deploy-keys") return deployKeysRoute(env, me, owner, repo, acc, method, more, body);
     if (["tags", "releases", "milestones", "hooks", "secrets"].includes(what)) return extrasRoute(env, me, owner, repo, acc, method, what, more, url, body);
@@ -225,6 +226,7 @@ export async function onRequest({ request, env, params }) {
     return nope();
   }
 
+  if (head === "model-keys") return modelKeysRoute(env, me, method, rest, body);
   if (head === "inbox") return inboxRoute(env, me, method, rest, url, body);
   if (head === "gists") return gistsRoute(env, me, method, rest, body);
   if (head === "orgs") return orgs(env, me, method, rest, body);
@@ -710,6 +712,42 @@ async function actionsRoute(env, me, owner, repo, acc, method, more, url, body) 
 }
 
 // ── Agents ──
+
+/**
+ * Cloud tasks (KS_C's agent in a KS_Cloud container on the repo's branch cloud/<id>): read to watch, write to start or follow up. Stop needs
+ * write here; the hub lets the one who started it, or a maintainer (maintain reaches the hub as admin), stop it.
+ */
+async function cloudTasksRoute(env, me, owner, repo, acc, method, more, url, body) {
+  const [task, act, extra] = more;
+  if (extra !== undefined || (task !== undefined && !JOB.test(task)) || (act !== undefined && act !== "stop" && act !== "messages")) return nope();
+  if ((act && method !== "POST") || (task && !act && method !== "GET") || (!task && method === "DELETE")) return nope();
+  if (method === "POST" && rank(acc.level) < rank("write")) return forbidden(`Cloud tasks need write access to ${owner.name}/${repo}.`);
+  const path = `/repos/${encodeURIComponent(repo)}/cloud-tasks${task ? `/${task}` : ""}${act ? `/${act}` : ""}${method === "GET" && task ? url.search : ""}`;
+  const r = await hubCall(env, hubIdentity(me, owner, acc), path, { method, body: method === "POST" ? body : undefined });
+  if (r.status < 300 && method === "POST" && !task) await logActivity(env, me.id, "cloud-task.start", `${owner.name}/${repo}`);
+  return fromHub(r);
+}
+
+/** A person's model keys for cloud tasks, kept sealed in their own hub account: a key goes in, only provider names come out. */
+async function modelKeysRoute(env, me, method, rest, body) {
+  const [provider, extra] = rest;
+  if (extra !== undefined || (provider !== undefined && !/^[A-Za-z0-9_-]{1,64}$/.test(provider))) return nope();
+  const id = hubIdentity(me, { kind: "user", key: `u${me.id}` }, { level: "admin" });
+  if (!provider) return method === "GET" ? fromHub(await hubCall(env, id, "/account/model-keys")) : nope();
+  if (method === "POST") {
+    const key = typeof body.key === "string" ? body.key.trim() : "";
+    if (!key || key.length > 4096) return errorResponse("Paste the key.");
+    const r = await hubCall(env, id, `/account/model-keys/${provider}`, { method, body: { key } });
+    if (r.status < 300) await logActivity(env, me.id, "model-key.save", provider);
+    return fromHub(r);
+  }
+  if (method === "DELETE") {
+    const r = await hubCall(env, id, `/account/model-keys/${provider}`, { method });
+    if (r.status < 300) await logActivity(env, me.id, "model-key.delete", provider);
+    return fromHub(r);
+  }
+  return nope();
+}
 
 /**
  * The agents of a repo: in a personal repo the owner's connected agents with a repo grant (or a row); in an organization's repo the agents

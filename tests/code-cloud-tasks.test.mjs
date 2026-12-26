@@ -1,0 +1,94 @@
+// KS_Cloud cloud tasks and model keys through the site (KS_C1 docs/superpowers/plans/2026-12-26-cloud-tasks.md, step 5): read to watch a
+// repo's tasks, write to start one or follow up, the starter or a maintainer to stop (the hub decides which, from maintain sent as admin);
+// a person's model keys go to the hub under their own account and only the names come back. With a recording stand-in for the hub.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { onRequest as code } from "../functions/api/cloud/[[path]].js";
+import { hashPassword } from "../functions/lib/auth.js";
+import { insertUser, makeEnv, req, sessionCookieFor } from "./helpers.mjs";
+
+const TASK = "c".repeat(32);
+
+function fakeHub() {
+  const calls = [];
+  return {
+    calls,
+    last: () => calls[calls.length - 1],
+    async fetch(request) {
+      const url = new URL(request.url);
+      const body = request.method === "GET" ? null : await request.text();
+      calls.push({ method: request.method, path: url.pathname + url.search, headers: Object.fromEntries(request.headers), body: body && body.startsWith("{") ? JSON.parse(body) : body });
+      if (url.pathname === "/repos" && request.method === "GET") return Response.json({ repos: [{ name: "site" }], trash: [] });
+      if (url.pathname === "/repos" && request.method === "POST") return Response.json({ name: JSON.parse(body).name }, { status: 201 });
+      if (url.pathname.endsWith("/cloud-tasks") && request.method === "POST") return Response.json({ id: TASK, status: "queued" }, { status: 201 });
+      if (url.pathname.startsWith("/account/model-keys")) return Response.json({ keys: [{ provider: "anthropic", at: 1 }] });
+      return Response.json({ ok: true });
+    },
+  };
+}
+
+async function world() {
+  const hub = fakeHub();
+  const env = makeEnv({ KSD_HUB: hub, KSD_HUB_KEY: "k" });
+  const people = {};
+  for (const name of ["max", "lena", "louisa"]) {
+    const user = await insertUser(env, { email: `${name}@example.com`, account_id: name, display_name: name[0].toUpperCase() + name.slice(1), password_hash: await hashPassword("Correct-Horse-9-Battery!", env) });
+    people[name] = { ...user, cookie: await sessionCookieFor(env, user.id) };
+  }
+  const as = (who) => async (method, path, body) => {
+    const r = await code({ request: req("/api/cloud/" + path, { method, headers: { Cookie: people[who].cookie }, body }), env, params: { path: path.split("?")[0].split("/").filter(Boolean) } });
+    return { status: r.status, body: r.headers.get("Content-Type")?.includes("json") ? await r.json() : await r.text() };
+  };
+  const w = { env, hub, people, max: as("max"), lena: as("lena"), louisa: as("louisa") };
+  await w.max("POST", "orgs", { name: "studio" });
+  await w.max("POST", "repos", { owner: "studio", name: "site" });
+  for (const p of ["lena", "louisa"]) {
+    await w.max("POST", "orgs/studio/invites", { accountId: p });
+    await w[p]("POST", "invites/studio/accept");
+  }
+  await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "write" });
+  await w.max("POST", "orgs/studio/access", { accountId: "louisa", repo: "site", level: "read" });
+  return w;
+}
+
+const start = { prompt: "Add an about page", modelId: "claude-sonnet-4-6", provider: { id: "anthropic", kind: "anthropic", baseUrl: "https://api.anthropic.com" } };
+
+test("cloud tasks: read watches, write starts and follows up, and each reaches the hub as the person in the organization's repo", async () => {
+  const w = await world();
+  assert.equal((await w.louisa("GET", "r/studio/site/cloud-tasks")).status, 200);
+  assert.equal(w.hub.last().path, "/repos/site/cloud-tasks");
+  assert.equal(w.hub.last().headers["x-ksd-access"], "read");
+  assert.equal((await w.louisa("POST", "r/studio/site/cloud-tasks", start)).status, 403, "read may not start one");
+  const made = await w.lena("POST", "r/studio/site/cloud-tasks", start);
+  assert.equal(made.status, 201);
+  const sent = w.hub.last();
+  assert.deepEqual([sent.method, sent.path, sent.headers["x-ksd-access"], sent.headers["x-ksd-user"]], ["POST", "/repos/site/cloud-tasks", "write", `u${w.people.lena.id}`]);
+  assert.equal(sent.body.prompt, "Add an about page");
+  assert.equal((await w.louisa("GET", `r/studio/site/cloud-tasks/${TASK}?since=4`)).status, 200);
+  assert.equal(w.hub.last().path, `/repos/site/cloud-tasks/${TASK}?since=4`);
+  assert.equal((await w.louisa("POST", `r/studio/site/cloud-tasks/${TASK}/messages`, { text: "Also contact" })).status, 403);
+  assert.equal((await w.lena("POST", `r/studio/site/cloud-tasks/${TASK}/messages`, { text: "Also contact" })).status, 200);
+  assert.deepEqual(w.hub.last().body, { text: "Also contact" });
+  assert.equal((await w.louisa("POST", `r/studio/site/cloud-tasks/${TASK}/stop`, {})).status, 403, "read may not stop");
+  assert.equal((await w.max("POST", `r/studio/site/cloud-tasks/${TASK}/stop`, {})).status, 200);
+  assert.equal(w.hub.last().headers["x-ksd-access"], "admin", "a maintainer reaches the hub as admin, who may stop anyone's task");
+  assert.equal((await w.lena("GET", "r/studio/site/cloud-tasks/not-a-task")).status, 404);
+  assert.equal((await w.lena("GET", `r/studio/site/cloud-tasks/${TASK}/other`)).status, 404);
+});
+
+test("model keys: kept in the person's own hub account, names out only, and checked before they go", async () => {
+  const w = await world();
+  const list = await w.lena("GET", "model-keys");
+  assert.deepEqual(list.body, { keys: [{ provider: "anthropic", at: 1 }] });
+  assert.equal(w.hub.last().headers["x-ksd-account"], `u${w.people.lena.id}`);
+  assert.equal(w.hub.last().headers["x-ksd-user"], `u${w.people.lena.id}`);
+  assert.equal((await w.lena("POST", "model-keys/anthropic", { key: "sk-ant-x" })).status, 200);
+  assert.deepEqual([w.hub.last().method, w.hub.last().path, w.hub.last().body], ["POST", "/account/model-keys/anthropic", { key: "sk-ant-x" }]);
+  assert.equal((await w.lena("POST", "model-keys/anthropic", { key: "" })).status, 400);
+  assert.equal((await w.lena("POST", "model-keys/bad id", { key: "x" })).status, 404);
+  assert.equal((await w.lena("DELETE", "model-keys/anthropic")).status, 200);
+  assert.equal(w.hub.last().method, "DELETE");
+  const { results } = await w.env.DB.prepare("SELECT action, target FROM code_activity WHERE user_id = ? AND action LIKE 'model-key.%' ORDER BY id").bind(w.people.lena.id).all();
+  assert.deepEqual(results.map((r) => `${r.action} ${r.target}`), ["model-key.save anthropic", "model-key.delete anthropic"]);
+});
