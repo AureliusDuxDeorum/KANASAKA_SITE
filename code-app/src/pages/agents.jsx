@@ -5,12 +5,13 @@
  *   /cloud/<o>/<r>/agents     /cloud/<o>/<r>/agents/<id>[/branches|/pulls|/jobs]     /cloud/<o>/<r>/agents/add | activity | policies
  */
 import { useEffect, useState } from "preact/hooks";
-import { account, api, ago, cloudTaskPowers, repoApi, repoPath, taskLines } from "../lib.js";
+import { account, api, ago, cloudTaskPowers, repoApi, repoPath, taskLines, taskRun } from "../lib.js";
 import { navigate } from "../router.js";
 import { Facts, NotFound } from "../components/ui.jsx";
 import { RepoFrame } from "../components/frame.jsx";
 import { Black, Button, Dialog, Empty, ErrorState, List, Loading, Row, Select, StatusMark, toast } from "../components/ui.jsx";
 import { useData } from "./common.jsx";
+import { CloudRun } from "../components/orchestra.jsx";
 
 const LEVEL_WORDS = { none: "No access", read: "Read", write: "Write own branches", admin: "Write and run" };
 
@@ -153,8 +154,8 @@ function AgentActivity({ owner, repo }) {
   );
 }
 
-const TASK_MARK = { queued: "draft", running: "running", idle: "running", paused: "draft", done: "passed", failed: "failed", stopped: "closed" };
-const TASK_WORDS = { queued: "Queued", running: "Running", idle: "Waiting for a follow-up", paused: "Paused", done: "Done", failed: "Failed", stopped: "Stopped" };
+const TASK_MARK = { queued: "draft", running: "running", idle: "running", paused: "draft", done: "passed", blocked: "blocked", failed: "failed", stopped: "closed" };
+const TASK_WORDS = { queued: "Queued", running: "Running", idle: "Waiting for a follow-up", paused: "Paused", done: "Done", blocked: "Blocked", failed: "Failed", stopped: "Stopped" };
 const PHASE_WORDS = { planning: "planning", working: "working", pushing: "pushing" };
 
 /** Cloud tasks: KS_C's agent run in a KS_Cloud container on its own branch cloud/<id>, started from KS_C. */
@@ -330,6 +331,7 @@ function TaskRecord({ owner, repo, id }) {
         ]}
       />
       {t.context?.plan ? <Black label="Plan">{t.context.plan}</Black> : null}
+      {state.run ? <CloudRun run={state.run} prefix={`cloud-${id}`} /> : null}
       <Black label="Transcript">{(t.context?.messages || []).map((m) => `${m.role === "user" ? "> " : ""}${m.text}`).join("\n\n") || "No transcript."}</Black>
       {t.commits?.length ? (
         <List label="Commits">
@@ -343,7 +345,7 @@ function TaskRecord({ owner, repo, id }) {
 }
 
 /** No container: the run ended or it was paused (cloud-tasks.js, ENDED). A follow-up or Resume starts it again from its workspace. */
-const ENDED = ["done", "failed", "stopped", "paused"];
+const ENDED = ["done", "blocked", "failed", "stopped", "paused"];
 const two = (n) => String(n).padStart(2, "0");
 
 /** When the workspace was last saved, or why it was not. */
@@ -355,9 +357,9 @@ function savedText(t) {
   return `${two(d.getHours())}:${two(d.getMinutes())}${left}`;
 }
 
-/** One cloud task: its facts, its transcript (read as it grows), a follow-up, and Stop, Pause, Resume, Keep and Delete. */
+/** One cloud task: its facts, its run (the orchestrator's, from its events), its transcript (read as it grows), a follow-up, and Stop, Pause, Resume, Keep and Delete. */
 function CloudTask({ owner, repo, id, info }) {
-  const [state, setState] = useState({ task: null, events: [], next: 0, error: null });
+  const [state, setState] = useState({ task: null, events: [], next: 0, run: null, error: null });
   const [text, setText] = useState("");
   const [round, setRound] = useState(0);
   const [deleting, setDeleting] = useState(false);
@@ -371,7 +373,7 @@ function CloudTask({ owner, repo, id, info }) {
         (r) => {
           if (!live) return;
           next = r.next;
-          setState((s) => ({ task: r.task, events: r.events.length ? [...s.events, ...r.events] : s.events, next, error: null }));
+          setState((s) => ({ task: r.task, events: r.events.length ? [...s.events, ...r.events] : s.events, next, run: taskRun(s.run, r), error: null }));
           if (r.task && !ENDED.includes(r.task.status)) timer = setTimeout(get, r.events.length ? 1500 : 4000);
         },
         (error) => live && setState((s) => ({ ...s, error })),
@@ -598,7 +600,7 @@ function Agent({ a, d, owner, repo, send, onEnd, only = null, tabs = null }) {
           {a.jobs.length ? (
             <List label="Jobs">
               {a.jobs.map((j) => (
-                <Row key={j.id} href={`${repoPath(owner, repo, "actions")}/runs/${j.id}`} mark={<StatusMark status={j.status === "done" ? "passed" : j.status === "failed" || j.status === "error" ? "failed" : "running"} />} title={j.command} meta={[j.branch]} end={ago(j.created_at)} />
+                <Row key={j.id} href={`${repoPath(owner, repo, "actions")}/runs/${j.id}`} mark={<StatusMark status={j.status === "done" ? "passed" : j.status === "blocked" ? "blocked" : j.status === "failed" || j.status === "error" ? "failed" : "running"} />} title={j.command} meta={[j.branch]} end={ago(j.created_at)} />
               ))}
             </List>
           ) : (

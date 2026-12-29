@@ -233,3 +233,74 @@ test("cloud tasks: a follow-up from someone else says who sent it in the transcr
   ]);
   assert.deepEqual(lines, ["> Fix the build", "> Grace: Also the docs", "On it", "-- idle"]);
 });
+
+// A cloud task on KS_C's orchestrator (KS_C1 adaptive orchestration, Task 10.3): the page draws the run its events carry with read-only
+// versions of KS_C's track, badge, graph, checklist, lanes and outcome. The view logic is lib.js's, ported from KS_C's view.ts (KS_C1
+// tests/orchestrator-view.test.ts checks the two give the same answers).
+function cloudRun(over = {}) {
+  const node = (id, dependsOn, status, extra = {}) => ({ id, objective: `Do ${id}`, kind: "implement", status, priority: 1, dependsOn, capabilities: [], files: [`src/${id}.ts`], inputs: [], expectedOutputs: [], criteria: [{ id: `c-${id}`, text: `${id} works` }], risk: "low", reversibility: "high", retry: { maxAttempts: 2, onExhaustion: "replan" }, attempts: 1, createdReason: `needed for ${id}`, evidence: [], version: 1, ...extra });
+  const ev = (seq, type, extra = {}) => ({ seq, at: seq, type, actor: "orchestrator", payload: {}, ...extra });
+  const signals = Object.fromEntries(["scope", "complexity", "uncertainty", "risk", "reversibility", "dependencies", "verification"].map((k) => [k, { level: k === "risk" ? "high" : "medium", reason: `${k} reason` }]));
+  return {
+    id: "run-1", objective: "Rotate refresh tokens", stage: "executing", reviewPlanFirst: false, limitations: [],
+    assessment: { objective: "Rotate refresh tokens", constraints: [], assumptions: [], signals, proposedMode: "strategic", mode: "strategic", budget: 4, rationale: "" },
+    completionCriteria: [], excluded: [], replansWithoutProgress: 0, metrics: {}, createdAt: 0, updatedAt: 9, laneRounds: { 4: 6 },
+    graph: { version: 2, tasks: [node("t1", [], "completed"), node("t2", ["t1"], "running", { role: "coder" }), node("t3", ["t1"], "blocked", { endedReason: "waits on the key store" }), node("t4", ["t2", "t3"], "proposed")] },
+    events: [
+      ev(1, "assessed"), ev(2, "planned"),
+      ev(3, "subagent_started", { taskId: "t1", actor: "coder", payload: { role: "coder", modelId: "sonnet", budget: { rounds: 20 } } }),
+      ev(5, "subagent_finished", { taskId: "t1", actor: "coder", payload: { status: "done", cost: { rounds: 8 } } }),
+      ev(4, "subagent_started", { taskId: "t2", actor: "coder", payload: { role: "coder", modelId: "sonnet", budget: { rounds: 30 } } }),
+      ev(6, "tool_invoked", { taskId: "t2", actor: "coder", payload: { name: "read_file" } }),
+      ev(7, "tool_invoked", { taskId: "t2", actor: "coder", payload: { name: "run_command", command: "npm test" } }),
+      ev(8, "tool_invoked", { taskId: "t2", actor: "coder", payload: { name: "report_result" } }),
+      ev(9, "graph_mutated", { payload: { version: 2 } }),
+      ev(10, "plan_revised", { payload: { outcome: "committed", version: 2, expectedBenefit: "The worker refreshes tokens too" } }),
+    ],
+    ...over,
+  };
+}
+
+test("cloud task page: the run's elements from its events", async () => {
+  const lib = await import("../code-app/src/lib.js");
+  const run = cloudRun();
+  // The run its events carry: a run event, or a pointer to one the hub keeps apart (the page carries it); a damaged one changes nothing.
+  assert.equal(lib.taskRun(null, { events: [{ seq: 1, type: "state", state: "working" }] }), null);
+  assert.deepEqual(lib.taskRun(null, { events: [{ seq: 1, type: "run", run }] }), run);
+  const big = cloudRun({ id: "run-2" });
+  assert.deepEqual(lib.taskRun(run, { events: [{ seq: 2, type: "run_ref", version: 2 }], run: big }), big);
+  assert.deepEqual(lib.taskRun(run, { events: [{ seq: 3, type: "run", run: { id: "broken" } }, { seq: 4, type: "run_ref" }] }), run);
+  // Track: assess and plan passed, execute now with 1 of 4 done, a replan back to plan with its version and reason.
+  assert.deepEqual(lib.trackStations(run), [
+    { id: "assessing", state: "passed" }, { id: "planning", state: "passed" }, { id: "executing", state: "current" },
+    { id: "planning", state: "branch", version: 2, reason: "The worker refreshes tokens too" }, { id: "verifying", state: "next" }, { id: "done", state: "next" },
+  ]);
+  assert.deepEqual(lib.trackCounts(run), { done: 1, total: 4 });
+  // Badge: the mode, risk and reversibility on three steps, the budget of five, every signal's reason for the info tag.
+  const badge = lib.assessmentBadge(run.assessment);
+  assert.deepEqual([badge.mode, badge.risk, badge.reversibility, badge.budget, badge.reasons.length, badge.reasons[3]], ["strategic", "high", "medium", 4, 7, "risk: high, risk reason"]);
+  // Graph: layered by dependency depth; the blocked task's edge is dashed.
+  const g = lib.graphLayout(run.graph.tasks);
+  assert.deepEqual(g.nodes.map((n) => [n.id, n.layer, n.slot]), [["t1", 0, 0], ["t2", 1, 0], ["t3", 1, 1], ["t4", 2, 0]]);
+  assert.deepEqual(g.edges.filter((e) => e.dashed).map((e) => `${e.from}>${e.to}`), ["t1>t3"]);
+  assert.equal(g.nodes[3].x, 2 * (lib.LAYOUT.nodeW + lib.LAYOUT.gapX));
+  // Checklist: by depth, with why each exists or ended.
+  assert.deepEqual(lib.checklist(run).map((r) => [r.id, r.depth, r.status, r.why]), [["t1", 0, "completed", "needed for t1"], ["t2", 1, "running", "needed for t2"], ["t3", 1, "blocked", "waits on the key store"], ["t4", 2, "proposed", "needed for t4"]]);
+  // Lanes: t1's finished coder is a passed chip; t2's runs, its rounds against its budget, a tick per tool call (bookkeeping is none).
+  assert.deepEqual(lib.lanes(run).map((l) => [l.taskId, l.state, l.rounds, l.budget, l.ticks.join(" ")]), [["t1", "passed", 8, 20, ""], ["t2", "running", 6, 30, "read test"]]);
+  // Outcome: running while open; a blocked run is blocked, with what is not proven.
+  assert.deepEqual(lib.outcomeView(run), { outcome: "running", limitations: [] });
+  assert.deepEqual(lib.outcomeView({ ...run, stage: "closed", outcome: "blocked", limitations: ["t3 not proven"] }), { outcome: "blocked", limitations: ["t3 not proven"] });
+  for (const el of ["track", "badge", "graph", "list", "lanes", "outcome"]) assert.ok(lib.ELEMENT_NAME[el] && lib.INFO[el], el);
+});
+
+test("cloud task page: a blocked task shows blocked, and the run's text is never HTML", async () => {
+  const fs = await import("node:fs");
+  const page = fs.readFileSync(new URL("../code-app/src/pages/agents.jsx", import.meta.url), "utf8");
+  assert.match(page, /blocked: "Blocked"/, "its status word");
+  assert.match(page, /ENDED = \["done", "blocked", "failed", "stopped", "paused"\]/, "it has ended: Resume, Keep and Delete");
+  assert.doesNotMatch(page.match(/TASK_MARK = \{[^}]*\}/)[0], /blocked: "failed"/, "not marked failed");
+  const orchestra = fs.readFileSync(new URL("../code-app/src/components/orchestra.jsx", import.meta.url), "utf8");
+  assert.doesNotMatch(orchestra, /dangerouslySetInnerHTML|innerHTML/, "the model's words are text, never markup");
+  for (const name of ["RunTrack", "AssessmentBadge", "TaskGraph", "Checklist", "SubagentLanes", "Outcome", "CloudRun"]) assert.match(orchestra, new RegExp(`export function ${name}\\b`), name);
+});

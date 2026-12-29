@@ -15,7 +15,7 @@ export function Icon({ name, size = 20, label }) {
   );
 }
 
-/** Status by shape (colour only adds): open, closed, merged, draft, running, passed, failed. */
+/** Status by shape (colour only adds): open, closed, merged, draft, running, passed, blocked, failed. */
 const MARKS = {
   open: <rect x="5" y="5" width="14" height="14" />,
   closed: <rect x="5" y="5" width="14" height="14" fill="currentColor" />,
@@ -29,9 +29,15 @@ const MARKS = {
   draft: <rect x="5" y="5" width="14" height="14" stroke-dasharray="3 3" />,
   running: <path d="M6 12 L12 6 L18 12 L12 18 Z" />,
   passed: <path d="M5 12 L10 17 L19 8" />,
+  blocked: (
+    <>
+      <rect x="5" y="5" width="14" height="14" />
+      <path d="M5 12 L19 12" stroke-width="4" />
+    </>
+  ),
   failed: <path d="M6 6 L18 18 M18 6 L6 18" />,
 };
-const MARK_WORDS = { open: "Open", closed: "Closed", merged: "Merged", draft: "Draft", running: "Running", passed: "Passed", failed: "Failed" };
+const MARK_WORDS = { open: "Open", closed: "Closed", merged: "Merged", draft: "Draft", running: "Running", passed: "Passed", blocked: "Blocked", failed: "Failed" };
 
 export function StatusMark({ status, size = 16 }) {
   return (

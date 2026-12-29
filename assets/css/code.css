@@ -2530,3 +2530,820 @@ html[data-code-font="system"] :is(.code-black, .code-lines, .code-diff-table) {
 .code-answer {
   margin: var(--space-6) 0;
 }
+
+/* ── A cloud task's run (code-app/src/components/orchestra.jsx): read-only versions of KS_C's track, badge, graph, checklist, lanes and
+   outcome, ported from KS_C1 src/styles/orchestra.css (the owner-approved mockup). Status is shape, fill, weight and motion, never hue;
+   the lanes are machine output, black in both themes. No inline styles: what KS_C sets per element (the track's columns, a row's depth)
+   is a data attribute here. Every loop runs only at full motion and has its still form. ── */
+.oc-run {
+  display: grid;
+  gap: var(--space-8);
+  margin: var(--space-6) 0;
+  min-width: 0;
+}
+.oc-el {
+  position: relative;
+  min-width: 0;
+}
+.oc-i:focus-visible,
+.oc-row:focus-visible,
+.oc-node:focus-visible,
+.oc-chip:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+/* ── An element's label and its info tag ── */
+.oc-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+/* The name only is spaced and in capitals: the tag beside it reads as words. */
+.oc-label > span:first-child {
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.oc-i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--color-text-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1;
+  text-transform: none;
+  cursor: help;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.oc-i:hover,
+.oc-i:focus-visible,
+.oc-i[aria-expanded="true"] {
+  color: var(--color-text);
+  border-color: var(--color-text);
+}
+.oc-tag {
+  position: absolute;
+  z-index: 40;
+  top: 22px;
+  left: 0;
+  width: min(300px, 100%);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-light);
+  background: var(--color-base);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  line-height: 1.5;
+  text-transform: none;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  visibility: hidden;
+  opacity: 0;
+}
+.oc-tag::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: -2px;
+  width: 12px;
+  height: 1px;
+  background: var(--color-border-light);
+  transform: rotate(45deg);
+}
+.oc-label:hover .oc-tag,
+.oc-i:focus-visible + .oc-tag,
+.oc-i[aria-expanded="true"] + .oc-tag {
+  visibility: visible;
+  opacity: 1;
+}
+/* Escape dismisses the tag however it is shown, until the pointer or focus leaves (WCAG 1.4.13). After the show rules, same weight. */
+.oc-label[data-dismissed="true"] .oc-tag {
+  visibility: hidden;
+  opacity: 0;
+}
+.oc-tag ul {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-muted);
+}
+.oc-tag li b {
+  margin-right: 0.4em;
+  color: var(--color-text);
+  font-weight: 400;
+}
+.oc-none {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+/* ── Glyphs and marks: straight strokes on a 24 grid, square caps ── */
+.oc-g {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+  vertical-align: middle;
+}
+.oc-sm {
+  flex: none;
+  vertical-align: middle;
+}
+.oc-sm rect,
+.oc-sm path {
+  stroke: currentColor;
+  stroke-width: 1.4;
+  fill: none;
+}
+.oc-sm .f {
+  fill: currentColor;
+  stroke: none;
+}
+.oc-sm .k {
+  stroke: var(--color-base);
+  stroke-width: 1.6;
+}
+.oc-sm[data-s="proposed"] rect {
+  stroke-dasharray: 2 2;
+}
+.oc-sm[data-s="skipped"],
+.oc-sm[data-s="cancelled"] {
+  opacity: 0.45;
+}
+/* ── 1 Run track ── */
+.oc-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+  padding: 0 0 34px;
+  list-style: none;
+}
+.oc-st {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.oc-st::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 20px;
+  right: 0;
+  height: 1px;
+  background: var(--color-border-light);
+}
+.oc-st:last-child::before {
+  display: none;
+}
+.oc-st[data-p="passed"]::before {
+  height: 2px;
+  top: 8px;
+  background: var(--color-text);
+}
+.oc-st-mark {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--color-border-light);
+  background: var(--color-base);
+}
+.oc-st[data-p="passed"] .oc-st-mark {
+  border-color: var(--color-text);
+  background: var(--color-text);
+}
+/* The heavy box: weight says "now" (the owner approved it in the mockup). */
+.oc-st[data-p="current"] .oc-st-mark {
+  border: 2px solid var(--color-text);
+}
+.oc-st[data-p="current"] .oc-st-mark::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  background: var(--color-text);
+}
+.oc-st[data-p="end"] .oc-st-mark {
+  border: 0;
+  background: none;
+}
+.oc-st[data-p="end"] .oc-om rect,
+.oc-st[data-p="end"] .oc-om path {
+  stroke-width: 5;
+}
+.oc-st-name {
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+  overflow-wrap: anywhere;
+}
+.oc-st[data-p="passed"] .oc-st-name {
+  color: var(--color-text-muted);
+}
+.oc-st[data-p="current"] .oc-st-name,
+.oc-st[data-p="end"] .oc-st-name {
+  color: var(--color-text);
+}
+.oc-st-sub {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--color-text-subtle);
+}
+.oc-el[data-el="track"] {
+  position: relative;
+}
+.oc-replan {
+  position: absolute;
+  bottom: 4px;
+  height: 26px;
+  border: 1px solid var(--color-text);
+  border-top: 0;
+}
+/* The arrowhead back into plan: a 45 degree triangle. */
+.oc-replan::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: -6.5px;
+  width: 12px;
+  height: 6px;
+  background: var(--color-text);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.oc-replan-mark {
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  transform: translateX(-8px);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--color-text);
+}
+.oc-replan-mark i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--color-text);
+  background: var(--color-base);
+  transform: rotate(45deg);
+}
+.oc-replan-mark i.f {
+  background: var(--color-text);
+}
+.oc-replan-mark span {
+  white-space: nowrap;
+  padding: 0 4px;
+  background: var(--color-base);
+}
+
+/* ── 2 Assessment badge ── */
+.oc-badge {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius);
+}
+.oc-badge-mode {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-right: 1px solid var(--color-border-light);
+}
+.oc-badge-mode b {
+  font-family: var(--font-display);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.oc-badge-rows {
+  display: grid;
+  gap: 6px;
+  padding: var(--space-3) var(--space-4);
+}
+.oc-badge-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--color-text-muted);
+}
+.oc-pips {
+  display: inline-flex;
+  gap: 3px;
+}
+.oc-pips i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--color-text);
+}
+.oc-pips i.on {
+  background: var(--color-text);
+}
+.oc-pips.lv i {
+  width: 5px;
+  height: 12px;
+}
+
+/* ── 4 Graph ── */
+.oc-graphwrap {
+  overflow-x: auto;
+  padding-bottom: var(--space-2);
+  scrollbar-width: thin;
+}
+.oc-graph {
+  display: block;
+  font-family: var(--font-body);
+  color: var(--color-text);
+}
+.oc-gver {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  fill: var(--color-text-subtle);
+}
+.oc-edge {
+  fill: none;
+  stroke: var(--color-border-light);
+  stroke-width: 1;
+}
+.oc-edge.done {
+  stroke: var(--color-text-muted);
+}
+.oc-edge.dash {
+  stroke: var(--color-text);
+  stroke-dasharray: 4 3;
+}
+.oc-edge.faded {
+  opacity: 0.35;
+}
+.oc-node {
+  outline: none;
+}
+.oc-node .fr {
+  fill: var(--color-base);
+  stroke: var(--color-border-light);
+  stroke-width: 1;
+}
+.oc-node:focus-visible .fr {
+  stroke: var(--color-focus);
+  stroke-width: 2;
+}
+.oc-node .id {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  fill: var(--color-text-muted);
+  white-space: pre;
+}
+.oc-node .tx {
+  font-size: var(--text-xs);
+  fill: var(--color-text);
+}
+.oc-node .gl {
+  color: var(--color-text);
+}
+.oc-node[data-s="proposed"] .fr {
+  stroke-dasharray: 3 3;
+}
+.oc-node[data-s="proposed"] .tx {
+  fill: var(--color-text-muted);
+}
+.oc-node[data-s="running"] .fr,
+.oc-node[data-s="validating"] .fr {
+  stroke: var(--color-text);
+  stroke-width: 2;
+}
+.oc-node[data-s="completed"] .fr,
+.oc-node[data-s="failed"] .fr {
+  fill: var(--color-text);
+  stroke: var(--color-text);
+}
+.oc-node[data-s="completed"] .tx,
+.oc-node[data-s="failed"] .tx {
+  fill: var(--color-base);
+}
+.oc-node[data-s="completed"] .id,
+.oc-node[data-s="failed"] .id {
+  fill: var(--color-base);
+  opacity: 0.7;
+}
+.oc-node[data-s="completed"] .gl,
+.oc-node[data-s="failed"] .gl {
+  color: var(--color-base);
+}
+.oc-node[data-s="completed"] .oc-sm .k,
+.oc-node[data-s="failed"] .oc-sm .k {
+  stroke: var(--color-text);
+}
+.oc-node[data-s="blocked"] .fr {
+  stroke: var(--color-text);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+.oc-node[data-s="skipped"],
+.oc-node[data-s="cancelled"] {
+  opacity: 0.4;
+}
+.oc-node[data-s="cancelled"] .tx {
+  text-decoration: line-through;
+}
+.oc-node .scan {
+  fill: var(--color-text);
+}
+
+/* ── 5 Checklist ── */
+.oc-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--color-border);
+}
+.oc-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+}
+.oc-row .id {
+  margin-right: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-text-subtle);
+}
+.oc-row .st {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+.oc-row[data-s="completed"] .st {
+  color: var(--color-text);
+}
+.oc-row[data-s="skipped"] .tx,
+.oc-row[data-s="cancelled"] .tx {
+  color: var(--color-text-subtle);
+}
+.oc-row[data-s="cancelled"] .tx {
+  text-decoration: line-through;
+}
+.oc-row[data-s="blocked"] {
+  background: linear-gradient(var(--color-text), var(--color-text)) left / 2px 100% no-repeat;
+}
+.oc-row[data-s="running"] .tx {
+  font-weight: 600;
+}
+.oc-row:hover {
+  background: var(--color-glow);
+}
+
+/* ── Machine views: black in both themes, the site's dark colours inside ── */
+.oc-black {
+  --color-border: var(--code-black-line);
+  --color-border-light: #444444;
+  --color-text: var(--code-black-text);
+  --color-text-muted: #a0a0a0;
+  --color-text-subtle: #8a8a8a;
+  padding: var(--space-4);
+  border: 1px solid var(--code-black-line);
+  background: var(--code-black);
+  color: var(--code-black-text);
+}
+
+/* ── 6 Sub-agent lanes ── */
+.oc-lanes {
+  padding: 0;
+}
+.oc-lanes > .oc-none {
+  padding: var(--space-3) var(--space-4);
+}
+.oc-lane-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oc-lane {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 200px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 64px;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+.oc-lane:last-child {
+  border-bottom: 0;
+}
+.oc-lane-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+.oc-lane-who b {
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.oc-lane-who span {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oc-staff {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  height: 28px;
+  overflow: hidden;
+}
+.oc-staff::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: var(--color-border-light);
+}
+.oc-tick {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  background: var(--code-black);
+  color: var(--color-text-muted);
+}
+.oc-tick.live {
+  color: var(--color-text);
+  outline: 1px solid var(--color-text);
+}
+.oc-tick.ask {
+  color: var(--color-text);
+  outline: 1px solid var(--color-text);
+  outline-offset: 2px;
+}
+.oc-ring {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+.oc-ring rect {
+  fill: none;
+}
+.oc-ring .t {
+  stroke: var(--color-border-light);
+  stroke-width: 1;
+}
+.oc-ring .v {
+  stroke: var(--color-text);
+  stroke-width: 3;
+}
+.oc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+}
+.oc-lane-list + .oc-chips {
+  border-top: 1px solid var(--color-border);
+}
+.oc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px var(--space-2);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius);
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  text-transform: none;
+}
+button.oc-chip {
+  cursor: pointer;
+}
+.oc-chip b {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-text);
+}
+.oc-chip[data-r="done"] {
+  border-color: var(--color-text);
+}
+.oc-chip[data-r="incomplete"] {
+  border-style: dashed;
+}
+.oc-chip[data-r="failed"] {
+  background: var(--color-text);
+  color: var(--color-base);
+  border-color: var(--color-text);
+}
+.oc-chip[data-r="failed"] b {
+  color: var(--color-base);
+}
+.oc-chip-result {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  white-space: pre-wrap;
+}
+
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.oc-pc .id {
+  margin-right: 4px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--color-text-subtle);
+}
+
+/* ── 12 Outcome ── */
+.oc-outcome {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+}
+.oc-outcome-word {
+  font-family: var(--font-headline);
+  font-weight: 300;
+  font-size: var(--text-2xl);
+  line-height: 1.05;
+  letter-spacing: var(--tracking-display);
+}
+.oc-outcome[data-o="running"] .oc-outcome-word {
+  color: var(--color-text-subtle);
+}
+.oc-limits {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--color-border);
+}
+.oc-limits li {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: 7px 0;
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--text-xs);
+}
+.oc-limits li::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border: 1px solid var(--color-text);
+}
+.oc-om {
+  display: block;
+}
+.oc-om rect,
+.oc-om path {
+  stroke: var(--color-text);
+  stroke-width: 3;
+  fill: none;
+}
+.oc-om .f {
+  fill: var(--color-text);
+  stroke: none;
+}
+/* The track's columns (five stations, six when the plan is reviewed first) and the replan bracket from plan back to execute. */
+.oc-track[data-n="6"] {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.oc-replan {
+  left: calc(20% + 9px);
+  width: 20%;
+}
+.oc-replan[data-n="6"] {
+  left: calc(16.6667% + 9px);
+  width: 33.3333%;
+}
+/* A checklist row's depth: what it waits for, 18 px a step. */
+.oc-row[data-d="1"] { padding-left: calc(var(--space-2) + 18px); }
+.oc-row[data-d="2"] { padding-left: calc(var(--space-2) + 36px); }
+.oc-row[data-d="3"] { padding-left: calc(var(--space-2) + 54px); }
+.oc-row[data-d="4"] { padding-left: calc(var(--space-2) + 72px); }
+.oc-row[data-d="5"] { padding-left: calc(var(--space-2) + 90px); }
+.oc-row[data-d="6"] { padding-left: calc(var(--space-2) + 108px); }
+.oc-row[data-d="7"] { padding-left: calc(var(--space-2) + 126px); }
+.oc-row[data-d="8"] { padding-left: calc(var(--space-2) + 144px); }
+
+@keyframes oc-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+@keyframes oc-scan {
+  from { transform: translateX(0); }
+  to { transform: translateX(166px); }
+}
+@keyframes oc-breathe {
+  0%, 100% { outline-color: var(--color-text); }
+  50% { outline-color: transparent; }
+}
+@keyframes oc-tick-in {
+  0% { opacity: 0; transform: translateX(6px); }
+  100% { opacity: 1; transform: none; }
+}
+html[data-motion="full"] .oc-st[data-p="current"] .oc-st-mark::after {
+  animation: oc-pulse 1.6s var(--ease) infinite;
+}
+html[data-motion="full"] .oc-node .scan {
+  animation: oc-scan 1.8s linear infinite alternate;
+}
+html[data-motion="full"] .oc-tick.live {
+  animation: oc-tick-in 0.9s var(--ease) infinite;
+}
+html[data-motion="full"] .oc-tick.ask {
+  animation: oc-breathe 2.2s ease-in-out infinite;
+}
+html[data-motion="full"] .oc-ring .v {
+  transition: stroke-dasharray var(--duration-base) var(--ease);
+}
+html[data-motion="full"] .oc-tag {
+  transition: opacity var(--duration-fast) var(--ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-motion] .oc-run *,
+  html[data-motion] .oc-run *::before,
+  html[data-motion] .oc-run *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (max-width: 560px) {
+  .oc-lane {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    grid-template-areas: "g who ring" "staff staff staff";
+    gap: var(--space-2) var(--space-3);
+  }
+  .oc-lane > .oc-g { grid-area: g; }
+  .oc-lane-who { grid-area: who; }
+  .oc-ring { grid-area: ring; }
+  .oc-staff { grid-area: staff; }
+  .oc-st-name {
+    font-size: var(--text-2xs);
+  }
+  .oc-st-sub {
+    display: none;
+  }
+  .oc-outcome-word {
+    font-size: var(--text-xl);
+  }
+}
