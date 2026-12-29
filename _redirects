@@ -2,3 +2,16 @@
 /repos /cloud/repos 301
 /repos/ /cloud/repos 301
 /repos/* /cloud/repos 301
+# KS_C's pages after the adaptive orchestrator: modes and Craft pages that described the removed workflow.
+/products/ks-c/craft/switch-it-off/ /products/ks-c/craft/ 301
+/products/ks-c/craft/switch-it-off /products/ks-c/craft/ 301
+/products/ks-c/models/plan/ /products/ks-c/models/review-the-plan-first/ 301
+/products/ks-c/models/plan /products/ks-c/models/review-the-plan-first/ 301
+/products/ks-c/models/code/ /products/ks-c/models/ask/ 301
+/products/ks-c/models/code /products/ks-c/models/ask/ 301
+/products/ks-c/models/security/ /products/ks-c/craft/security-by-design-at-every-stage/ 301
+/products/ks-c/models/security /products/ks-c/craft/security-by-design-at-every-stage/ 301
+/products/ks-c/remote/craft-stage-tracker/ /products/ks-c/remote/the-run/ 301
+/products/ks-c/remote/craft-stage-tracker /products/ks-c/remote/the-run/ 301
+/support/faq/what-are-the-stage-reviews/ /support/faq/how-does-ks-c-check-its-work/ 301
+/support/faq/what-are-the-stage-reviews /support/faq/how-does-ks-c-check-its-work/ 301
