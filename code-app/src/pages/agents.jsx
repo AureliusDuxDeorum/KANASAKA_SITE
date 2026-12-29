@@ -312,7 +312,7 @@ export function kscReply(owner, repo, r) {
 }
 
 /** A Local KS_C task, as it was sent with its pushes: its request, plan, to-do list, chat and the commits it made. Read only. */
-function TaskRecord({ owner, repo, id }) {
+export function TaskRecord({ owner, repo, id }) {
   const rec = useData(() => api(repoApi(owner, repo, `task-records/${id}`)), `${owner}/${repo}:task:${id}`);
   if (rec.error) return rec.error.status === 404 ? <NotFound /> : <ErrorState error={rec.error} onRetry={rec.reload} what="This task" />;
   if (!rec.data) return <Loading rows={4} />;
@@ -331,7 +331,6 @@ function TaskRecord({ owner, repo, id }) {
         ]}
       />
       {t.context?.plan ? <Black label="Plan">{t.context.plan}</Black> : null}
-      {state.run ? <CloudRun run={state.run} prefix={`cloud-${id}`} /> : null}
       <Black label="Transcript">{(t.context?.messages || []).map((m) => `${m.role === "user" ? "> " : ""}${m.text}`).join("\n\n") || "No transcript."}</Black>
       {t.commits?.length ? (
         <List label="Commits">
@@ -358,7 +357,7 @@ function savedText(t) {
 }
 
 /** One cloud task: its facts, its run (the orchestrator's, from its events), its transcript (read as it grows), a follow-up, and Stop, Pause, Resume, Keep and Delete. */
-function CloudTask({ owner, repo, id, info }) {
+export function CloudTask({ owner, repo, id, info }) {
   const [state, setState] = useState({ task: null, events: [], next: 0, run: null, error: null });
   const [text, setText] = useState("");
   const [round, setRound] = useState(0);
@@ -446,6 +445,7 @@ function CloudTask({ owner, repo, id, info }) {
           ) : null}
         </div>
       ) : null}
+      {state.run ? <CloudRun run={state.run} prefix={`cloud-${id}`} /> : null}
       <Black label="Transcript">{lines.join("\n") || (ended ? "No transcript." : "Waiting for the container.")}</Black>
       {write ? (
         <form

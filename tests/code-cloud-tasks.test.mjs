@@ -294,13 +294,67 @@ test("cloud task page: the run's elements from its events", async () => {
   for (const el of ["track", "badge", "graph", "list", "lanes", "outcome"]) assert.ok(lib.ELEMENT_NAME[el] && lib.INFO[el], el);
 });
 
-test("cloud task page: a blocked task shows blocked, and the run's text is never HTML", async () => {
+/** The agents pages built as the app builds them, with Preact, for rendering into tests/dom-shim.mjs's document. */
+async function agentsPages() {
+  const { build } = await import("esbuild");
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const { pathToFileURL } = await import("node:url");
+  const root = path.resolve(new URL("..", import.meta.url).pathname);
+  const out = await build({
+    stdin: { contents: 'export { h, render } from "preact"; export { TaskRecord, CloudTask } from "./code-app/src/pages/agents.jsx";', resolveDir: root, loader: "js" },
+    bundle: true, format: "esm", platform: "neutral", mainFields: ["module", "main"], jsx: "automatic", jsxImportSource: "preact", write: false, logLevel: "silent",
+  });
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "code-agents-")), "agents.mjs");
+  fs.writeFileSync(file, out.outputFiles[0].text);
+  return import(pathToFileURL(file).href);
+}
+
+/** A fetch that answers the app's API calls from `routes` (path prefix → JSON), 404 otherwise. */
+function fakeApi(routes) {
+  globalThis.fetch = async (url) => {
+    const hit = Object.keys(routes).find((p) => String(url).startsWith(p));
+    return hit ? new Response(JSON.stringify(routes[hit]), { status: 200, headers: { "Content-Type": "application/json" } }) : new Response("{}", { status: 404 });
+  };
+}
+
+test("cloud task page: the cloud task draws the run its events carry; a computer's task record still renders", async () => {
+  const { installDom, settle } = await import("./dom-shim.mjs");
+  const doc = installDom();
+  const { h, render, TaskRecord, CloudTask } = await agentsPages();
+  const view = { id: TASK, status: "blocked", phase: "blocked", prompt: "Rotate refresh tokens", branch: `cloud/${TASK}`, from: "main", modelId: "m", who: { id: "u1", name: "Ada" }, reason: "The run closed blocked: t3 not proven", seconds: 120 };
+  fakeApi({
+    "/api/code/me": { accountId: "ada", userKey: "u1", owners: [] },
+    [`/api/code/r/studio/site/cloud-tasks/${TASK}`]: { task: view, events: [{ seq: 1, type: "message", role: "user", text: "Rotate <b>refresh</b> tokens" }, { seq: 2, type: "run", run: cloudRun({ stage: "closed", outcome: "blocked", limitations: ["t3 not proven"] }) }], next: 2 },
+    "/api/code/r/studio/site/task-records/r1": { id: "r1", name: "Local task", by: "Ada", updated: "2026-12-28 10:00:00", context: { plan: "Plan", messages: [{ role: "user", text: "Hi" }] }, commits: [] },
+  });
+  // The cloud task: its run's six elements, blocked, and the model's words as text.
+  const box = doc.createElement("div");
+  doc.body.appendChild(box);
+  render(h(CloudTask, { owner: "studio", repo: "site", id: TASK, info: { level: "write" } }), box);
+  await settle();
+  assert.equal(box.byClass("oc-run").length, 1, "the run is drawn on the cloud task's page");
+  assert.deepEqual(box.byClass("oc-el").map((e) => e.getAttribute("data-el")), ["track", "badge", "outcome", "graph", "lanes", "list"]);
+  assert.equal(box.byClass("oc-outcome-word")[0].textContent, "Blocked");
+  assert.match(box.textContent, /Blocked/, "its status word");
+  assert.match(box.textContent, /Rotate <b>refresh<\/b> tokens/, "the request's markup stays text");
+  assert.ok(!box.all().some((e) => e.localName === "b" && e.textContent === "refresh"));
+  render(null, box);
+  // A task from a computer: its record renders (no run of its own).
+  const rec = doc.createElement("div");
+  doc.body.appendChild(rec);
+  render(h(TaskRecord, { owner: "studio", repo: "site", id: "r1" }), rec);
+  await settle();
+  assert.match(rec.textContent, /Local task/);
+  assert.equal(rec.byClass("oc-run").length, 0);
+  render(null, rec);
+});
+
+test("cloud task page: a blocked task is ended (Resume, Keep and Delete), and the run's text is never HTML", async () => {
   const fs = await import("node:fs");
   const page = fs.readFileSync(new URL("../code-app/src/pages/agents.jsx", import.meta.url), "utf8");
-  assert.match(page, /blocked: "Blocked"/, "its status word");
-  assert.match(page, /ENDED = \["done", "blocked", "failed", "stopped", "paused"\]/, "it has ended: Resume, Keep and Delete");
-  assert.doesNotMatch(page.match(/TASK_MARK = \{[^}]*\}/)[0], /blocked: "failed"/, "not marked failed");
+  assert.match(page, /ENDED = \["done", "blocked", "failed", "stopped", "paused"\]/);
   const orchestra = fs.readFileSync(new URL("../code-app/src/components/orchestra.jsx", import.meta.url), "utf8");
   assert.doesNotMatch(orchestra, /dangerouslySetInnerHTML|innerHTML/, "the model's words are text, never markup");
-  for (const name of ["RunTrack", "AssessmentBadge", "TaskGraph", "Checklist", "SubagentLanes", "Outcome", "CloudRun"]) assert.match(orchestra, new RegExp(`export function ${name}\\b`), name);
 });
