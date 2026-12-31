@@ -122,7 +122,7 @@
         <li>
           <a class="index-row" href="/products/ks-c/security/approvals/">
             <span class="index-num" aria-hidden="true">/5</span>
-            <span class="index-body"><span class="index-name">Approvals</span><span class="index-desc">Writes, commands and verification ask first unless ticked.</span></span>
+            <span class="index-body"><span class="index-name">Approvals</span><span class="index-desc">Writes, commands and verification ask first unless ticked, except read-only commands on a short list and, with the sandbox on, routine commands inside the project such as builds and tests.</span></span>
             <span class="index-meta"><span class="index-arrow" aria-hidden="true">&nearr;</span></span>
           </a>
         </li>
@@ -186,7 +186,7 @@
       </div>
       <dl class="spec-list">
         <dt>Linux</dt><dd>Command sandbox with <code>bubblewrap</code>. The header shows SANDBOXED or NO SANDBOX.</dd>
-        <dt>Windows</dt><dd>No command sandbox, and command support is limited, so every command asks first, except in Auto Max.</dd>
+        <dt>Windows</dt><dd>No command sandbox, and command support is limited, so every command but a short read-only list asks first, except in Auto Max.</dd>
       </dl>
     </div>
   </section>
