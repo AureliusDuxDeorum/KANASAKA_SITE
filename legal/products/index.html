@@ -41,9 +41,9 @@
   <link rel="stylesheet" href="/assets/css/console.css?v=84f8057e">
   <script src="/assets/js/motion-boot.js?v=f8e0d7cb"></script>
   <script defer src="/assets/js/password-policy.js?v=798cda94"></script>
-  <script defer src="/assets/js/auth.js?v=ed22bf9e"></script>
+  <script defer src="/assets/js/auth.js?v=ec255b61"></script>
   <script defer src="/assets/js/shell.js?v=0aea3a71"></script>
-  <script defer src="/assets/js/main.js?v=f71d4b98"></script>
+  <script defer src="/assets/js/main.js?v=c309b8a9"></script>
 </head>
 <body>
 <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -94,7 +94,7 @@
         <p>On Linux, commands run in a bubblewrap sandbox when it is installed: read-only system, only the project writable, keys and browser profiles hidden, no network apart from plain install commands. Windows has no command sandbox, commands there run with your permissions through <code>cmd</code>, and every command but a short read-only list asks first, except in Auto Max. The app&rsquo;s header shows SANDBOXED or NO SANDBOX.</p>
 
         <h3>Account system</h3>
-        <p>KS_C opens with a KANASAKA account. Sign-in, registration and password reset happen inside the app, which talks to this Site directly. Each device gets its own bearer-token session, separate from the website&rsquo;s cookie session, listed in the app&rsquo;s Settings where any device can be signed out. A session lasts 30 days from its last use and never more than 150 days from sign-in, and it ends when the password is changed or reset, when a two-factor method is removed, or when the account is deleted. Your code, prompts and provider keys are not sent to KANASAKA, and KS_C sends no analytics. See the <a href="/legal/privacy/#ks_c">Privacy Policy</a> for how KS_C handles your data and the <a href="/legal/terms/#ks_c">Terms of Service</a> for the terms that apply to it.</p>
+        <p>KS_C opens with a KANASAKA account. Sign-in, registration and password reset happen inside the app, which talks to this Site directly; Sign in with Google also opens your browser for Google&rsquo;s own screen, with a confirmation code typed on kanasaka.com, and a first account is created in the app. Each device gets its own bearer-token session, separate from the website&rsquo;s cookie session, listed in the app&rsquo;s Settings where any device can be signed out. A session lasts 30 days from its last use and never more than 150 days from sign-in, and it ends when the password is changed or reset, when a two-factor method is removed, or when the account is deleted. Your code, prompts and provider keys are not sent to KANASAKA, and KS_C sends no analytics. See the <a href="/legal/privacy/#ks_c">Privacy Policy</a> for how KS_C handles your data and the <a href="/legal/terms/#ks_c">Terms of Service</a> for the terms that apply to it.</p>
 
         <h3>Files in the chat</h3>
         <p>The agent can put a file or folder in the chat for you: a picture, a recording, a document, a build or an installer. KS_C copies it into its own folder, shows it as a card with Save and Show in folder, and never runs or installs it. A file outside the project, or one that looks like a credential, is shown only after you approve it each time. The agent can also be given a picture to look at, which then goes to the model provider like any other image.</p>
