@@ -8,6 +8,7 @@ import {
   formatAccountIdChangeDate,
   getAccountIdChangeStatus,
   isAccountIdAvailable,
+  isReservedAccountId,
   normalizeAccountId,
   validateAccountId,
 } from "../../lib/account-id.js";
@@ -68,6 +69,10 @@ export async function onRequestPatch(context) {
     const requestedId = body.accountId.trim();
     if (requestedId) {
       const holdsIt = Boolean(profile.account_id) && normalizeAccountId(profile.account_id) === normalizeAccountId(requestedId);
+      // The owner of a reserved name (dev_ks) cannot give it up: once changed it could never be had back, and with it goes the developer account.
+      if (profile.account_id && !holdsIt && isReservedAccountId(profile.account_id)) {
+        return errorResponse("This account ID is reserved and cannot be changed.");
+      }
       const validatedAccountId = validateAccountId(requestedId, { keepReserved: holdsIt });
       if (!validatedAccountId.ok) {
         return errorResponse(validatedAccountId.error);

@@ -29,7 +29,9 @@ export async function onRequestPost({ request, env }) {
   const made = await createGoogleAccount(env, pending, body);
   if (made.error) return errorResponse(made.error, made.status);
   await deletePending(env, pending.token_hash);
-  await approveAppRequest(env, pending.app_request, made.userId);
+  const approved = await approveAppRequest(env, pending.app_request, made.userId);
   await logAuthEvent(env, "register_success", { ip, userId: made.userId, method: "google-app" });
+  // The account exists either way; if the request ran out in this instant, signing in with Google again finds it.
+  if (!approved) return errorResponse("Your account was created, but this sign-in ran out. Sign in with Google again.", 410);
   return jsonResponse({ status: "created" });
 }

@@ -13,7 +13,7 @@ import {
   unusablePasswordHash,
 } from "../../../lib/google.js";
 import { approxLocation, clientIp, logAuthEvent, notifyLogin, tooManyRecentEvents } from "../../../lib/security.js";
-import { appConnectedPath, approveAppRequest, isKsMeshRequest } from "../../../lib/ks-link-google.js";
+import { appConnectedPath, approveAppRequest, extendAppRequest, isKsMeshRequest } from "../../../lib/ks-link-google.js";
 import { createTwoFactorChallenge } from "../../../lib/two-factor.js";
 
 function redirect(location, cookies) {
@@ -80,6 +80,8 @@ export async function onRequestGet({ request, env }) {
 
   if (!userId) {
     const token = await createPending(env, { purpose: "signup", profile, remember: saved.remember, next: saved.next, app: saved.app });
+    // The person now chooses an ID (in the app or in the browser): the app's request lives as long as the parked sign-up, not from the moment it began.
+    if (saved.app) await extendAppRequest(env, saved.app, GOOGLE_PENDING_MINUTES);
     return redirect("/login/google/", [clearState, cookieHeader(GOOGLE_PENDING_COOKIE, token, GOOGLE_PENDING_MINUTES * 60)]);
   }
 

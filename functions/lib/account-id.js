@@ -2,51 +2,46 @@ export const ACCOUNT_ID_MIN = 3;
 export const ACCOUNT_ID_MAX = 32;
 export const ACCOUNT_ID_CHANGE_COOLDOWN_MS = 180 * 24 * 60 * 60 * 1000;
 
-const RESERVED_ACCOUNT_IDS = {
-  admin: true,
-  administrator: true,
-  root: true,
-  system: true,
-  kanasaka: true,
-  support: true,
-  help: true,
-  contact: true,
-  noreply: true,
-  mail: true,
-  api: true,
-  www: true,
-  null: true,
-  undefined: true,
-  // KS_Cloud's own paths (kanasaka.com/cloud, formerly /code): an owner (account id or organization) named like one would hide it.
-  cloud: true,
-  code: true,
-  me: true,
-  inbox: true,
-  issues: true,
-  pulls: true,
-  repos: true,
-  new: true,
-  search: true,
-  settings: true,
-  design: true,
-  // KS_Cloud's global pages (kanasaka.com/cloud/projects, /cloud/organizations) share the address space with owners.
-  projects: true,
-  organizations: true,
-  stars: true,
-  gists: true,
-  organizations: true,
-  git: true,
-  // dev_ks is the permanent developer account (ks-stocks-access.js, roles.js): whoever holds the name is an admin everywhere, so the name can never be
-  // chosen at sign-up, at Google sign-up or in the profile. The one account that has it was made by the owner; it stays as it is.
-  dev_ks: true,
-  "dev-ks": true,
-  devks: true,
-  dev: true,
-  developer: true,
-  owner: true,
-  staff: true,
-  moderator: true,
-};
+const RESERVED_ACCOUNT_IDS = new Set([
+  "admin",
+  "administrator",
+  "root",
+  "system",
+  "kanasaka",
+  "support",
+  "help",
+  "contact",
+  "noreply",
+  "mail",
+  "api",
+  "www",
+  "null",
+  "undefined",
+  "cloud",
+  "code",
+  "me",
+  "inbox",
+  "issues",
+  "pulls",
+  "repos",
+  "new",
+  "search",
+  "settings",
+  "design",
+  "projects",
+  "organizations",
+  "stars",
+  "gists",
+  "git",
+  "dev_ks",
+  "dev-ks",
+  "devks",
+  "dev",
+  "developer",
+  "owner",
+  "staff",
+  "moderator",
+]);
 
 export function normalizeAccountId(value) {
   return String(value || "")
@@ -55,6 +50,12 @@ export function normalizeAccountId(value) {
 }
 
 // `keepReserved` is for an account that already holds a reserved name (the owner's dev_ks) and for looking one up: it never lets a reserved name be claimed.
+// Reserved: the developer account's names (dev_ks is a permanent admin everywhere, ks-stocks-access.js and roles.js), the KS_Cloud paths (an owner
+// named like one would hide it) and the usual system names. No comment sits beside a name: one list, so a name is never half reserved.
+export function isReservedAccountId(id) {
+  return RESERVED_ACCOUNT_IDS.has(normalizeAccountId(id));
+}
+
 export function validateAccountId(value, { keepReserved = false } = {}) {
   const accountId = normalizeAccountId(value);
 
@@ -82,7 +83,7 @@ export function validateAccountId(value, { keepReserved = false } = {}) {
     };
   }
 
-  if (!keepReserved && RESERVED_ACCOUNT_IDS[accountId]) {
+  if (!keepReserved && RESERVED_ACCOUNT_IDS.has(accountId)) {
     return { ok: false, error: "That account ID is reserved." };
   }
 
@@ -108,8 +109,10 @@ export async function isAccountIdAvailable(env, accountId, excludeUserId) {
   const row = await env.DB.prepare(query).bind(...bindings).first();
   // Account ids and organization names (kanasaka.com/cloud) share one namespace, so /cloud/<name> is never ambiguous.
   const org = row ? null : await env.DB.prepare("SELECT id FROM code_orgs WHERE name = ? COLLATE NOCASE LIMIT 1").bind(validated.value).first().catch(() => null);
+  // A name someone renamed away from is redirected to its new owner for a while: it is not free to take (as for an organization's name).
+  const redirected = row || org ? null : await env.DB.prepare("SELECT 1 AS x FROM code_redirects WHERE from_owner = ? COLLATE NOCASE AND from_repo = '' LIMIT 1").bind(validated.value).first().catch(() => null);
   return {
-    available: !row && !org,
+    available: !row && !org && !redirected,
     accountId: validated.value,
   };
 }

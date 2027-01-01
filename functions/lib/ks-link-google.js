@@ -97,6 +97,13 @@ export async function appRequestIsOpen(env, raw) {
   return Boolean(row && row.status === "pending");
 }
 
+// A first-time visitor is choosing an ID: the request stays open for that long from now (never shorter than it already was).
+export async function extendAppRequest(env, raw, minutes) {
+  const hash = await hashSecret("appgoogle:" + raw, env);
+  const until = new Date(Date.now() + minutes * 60 * 1000).toISOString();
+  await env.DB.prepare("UPDATE app_google_requests SET expires_at = ? WHERE id_hash = ? AND status = 'pending' AND expires_at < ?").bind(until, hash, until).run();
+}
+
 // Marks the request as signed in for this account. Only a still-pending request can be approved.
 export async function approveAppRequest(env, raw, userId) {
   const hash = await hashSecret("appgoogle:" + raw, env);

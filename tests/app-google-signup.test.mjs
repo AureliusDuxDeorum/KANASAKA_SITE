@@ -134,3 +134,20 @@ test("the phone app signs in with Google too: its own request prefix, asked for 
     assert.equal((await env.DB.prepare("SELECT client FROM app_sessions").first()).client, "ks-c1-mobile");
   });
 });
+
+test("a name that is only an Object property is an ordinary name, and the reserved list has each name once", () => {
+  assert.equal(validateAccountId("constructor").ok, true);
+  assert.equal(validateAccountId("toString").ok, true);
+  assert.equal(validateAccountId("organizations").ok, false);
+});
+
+test("the app's request lives as long as the parked sign-up, not ten minutes from its start", async () => {
+  const env = env0();
+  await withGoogle(async () => {
+    const { b } = await beginAndBrowse(env);
+    const row = await env.DB.prepare("SELECT expires_at FROM app_google_requests").first();
+    const left = (new Date(row.expires_at).getTime() - Date.now()) / 60000;
+    assert.ok(left > 15, `the request has ${left.toFixed(1)} minutes left, enough to choose an ID after a slow Google screen`);
+    assert.equal((await finish(env, b.request)).status, 200);
+  });
+});
