@@ -109,4 +109,16 @@ export async function collectAppRequest(env, raw, verifier) {
   return { status: "approved", userId: row.user_id, codeChallenge: row.code_challenge };
 }
 
+// The app's first-time Google visitor, waiting to choose an account ID. Found only by an app that holds the PKCE verifier; nothing is consumed.
+export async function signupForAppRequest(env, raw, verifier) {
+  const row = await loadAppRequest(env, raw);
+  if (!row || row.status !== "pending") return null;
+  if (!/^[A-Za-z0-9._~-]{43,128}$/.test(String(verifier || ""))) return null;
+  if (!timingSafeEqualString(await s256(String(verifier)), row.code_challenge)) return null;
+  const pending = await env.DB.prepare("SELECT * FROM google_pending WHERE app_request = ? AND purpose = 'signup' AND expires_at > ? ORDER BY created_at DESC")
+    .bind(String(raw), new Date().toISOString())
+    .first();
+  return pending || null;
+}
+
 export { isValidCodeChallenge };

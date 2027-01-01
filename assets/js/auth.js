@@ -755,7 +755,7 @@
     if (info.purpose === "signup") {
       if (info.app) {
         const lead = document.getElementById("google-setup-lead");
-        if (lead) lead.textContent = "Your Google account is connected. Pick the ID this account will use on KANASAKA; KS_Link continues on its own afterwards.";
+        if (lead) lead.textContent = info.client === "ks-c1" ? "Your Google account is connected. KS_C1 is asking for the ID in its own window; you can also pick it here." : "Your Google account is connected. Pick the ID this account will use on KANASAKA; KS_Link continues on its own afterwards.";
       }
       document.getElementById("google-setup-email").textContent = info.email || "";
       document.getElementById("google-setup-name").textContent = info.name || "—";

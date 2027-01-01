@@ -36,6 +36,16 @@ const RESERVED_ACCOUNT_IDS = {
   gists: true,
   organizations: true,
   git: true,
+  // dev_ks is the permanent developer account (ks-stocks-access.js, roles.js): whoever holds the name is an admin everywhere, so the name can never be
+  // chosen at sign-up, at Google sign-up or in the profile. The one account that has it was made by the owner; it stays as it is.
+  dev_ks: true,
+  "dev-ks": true,
+  devks: true,
+  dev: true,
+  developer: true,
+  owner: true,
+  staff: true,
+  moderator: true,
 };
 
 export function normalizeAccountId(value) {
@@ -44,7 +54,8 @@ export function normalizeAccountId(value) {
     .toLowerCase();
 }
 
-export function validateAccountId(value) {
+// `keepReserved` is for an account that already holds a reserved name (the owner's dev_ks) and for looking one up: it never lets a reserved name be claimed.
+export function validateAccountId(value, { keepReserved = false } = {}) {
   const accountId = normalizeAccountId(value);
 
   if (!accountId) {
@@ -71,7 +82,7 @@ export function validateAccountId(value) {
     };
   }
 
-  if (RESERVED_ACCOUNT_IDS[accountId]) {
+  if (!keepReserved && RESERVED_ACCOUNT_IDS[accountId]) {
     return { ok: false, error: "That account ID is reserved." };
   }
 

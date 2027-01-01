@@ -8,20 +8,15 @@ import {
   sessionCookieHeader,
   sessionPayload,
 } from "../../../lib/auth.js";
-import { isAccountIdAvailable, validateAccountId } from "../../../lib/account-id.js";
 import {
   clearCookieHeader,
-  cleanDisplayName,
   deletePending,
   GOOGLE_PENDING_COOKIE,
-  importAvatar,
   loadPending,
-  unusablePasswordHash,
 } from "../../../lib/google.js";
-import { AVATAR_MAX_BYTES, isValidImageSignature, saveAvatar } from "../../../lib/profile.js";
+import { createGoogleAccount } from "../../../lib/google-signup.js";
 import { appConnectedPath, approveAppRequest } from "../../../lib/ks-link-google.js";
 import { clientIp, logAuthEvent, notifyLogin, approxLocation, requireSameOrigin } from "../../../lib/security.js";
-import { CURRENT_TOS_VERSION } from "../../../lib/terms.js";
 
 // Last step for a visitor who signed in with Google for the first time: choose the account ID, accept the
 // Terms, and the account is created from what Google sent (email, name, picture).
@@ -38,39 +33,9 @@ export async function onRequestPost({ request, env }) {
   const body = await readJson(request);
   if (!body) return errorResponse("Invalid request body.");
 
-  if (!(body.tosAccepted === true || body.tosAccepted === "true") || String(body.tosVersion || "") !== CURRENT_TOS_VERSION) {
-    return errorResponse("You must accept the current Terms of Service and Privacy Policy to continue.");
-  }
-
-  const validated = validateAccountId(body.accountId);
-  if (!validated.ok) return errorResponse(validated.error);
-  const availability = await isAccountIdAvailable(env, validated.value);
-  if (!availability.available) return errorResponse("That account ID is already taken.");
-
-  // Another account may have been created with this address while the visitor was choosing an ID.
-  const taken = await env.DB.prepare("SELECT id FROM users WHERE email = ? COLLATE NOCASE").bind(pending.email).first();
-  const already = await env.DB.prepare("SELECT user_id FROM user_identities WHERE provider = 'google' AND subject = ?").bind(pending.subject).first();
-  if (taken || already) return errorResponse("An account with this email already exists. Log in with Google again.", 409);
-
-  const unusable = await unusablePasswordHash(env);
-  let userId;
-  try {
-    const result = await env.DB.prepare(
-      `INSERT INTO users (email, password_hash, email_verified, display_name, tos_accepted_at, tos_version, account_id, account_id_changed_at, role)
-       VALUES (?, ?, 1, ?, datetime('now'), ?, ?, datetime('now'), 'user')`
-    )
-      .bind(pending.email, unusable, cleanDisplayName(pending.name), CURRENT_TOS_VERSION, availability.accountId)
-      .run();
-    userId = Math.trunc(Number(result.meta.last_row_id));
-    await env.DB.prepare("INSERT INTO user_identities (user_id, provider, subject, email) VALUES (?, 'google', ?, ?)")
-      .bind(userId, pending.subject, pending.email)
-      .run();
-  } catch (err) {
-    if (String(err && err.message).toLowerCase().includes("account_id")) return errorResponse("That account ID is already taken.");
-    return errorResponse("Could not create the account. Please try again.", 500);
-  }
-
-  if (pending.picture) await importAvatar(env, userId, pending.picture, saveAvatar, isValidImageSignature, AVATAR_MAX_BYTES);
+  const made = await createGoogleAccount(env, pending, body);
+  if (made.error) return errorResponse(made.error, made.status);
+  const userId = made.userId;
   await deletePending(env, pending.hash);
 
   // From the KS_Link app: no website session; the app collects the sign-in itself.

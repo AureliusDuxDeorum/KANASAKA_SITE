@@ -67,7 +67,8 @@ export async function onRequestPatch(context) {
   if (hasAccountIdColumn && typeof body.accountId === "string") {
     const requestedId = body.accountId.trim();
     if (requestedId) {
-      const validatedAccountId = validateAccountId(requestedId);
+      const holdsIt = Boolean(profile.account_id) && normalizeAccountId(profile.account_id) === normalizeAccountId(requestedId);
+      const validatedAccountId = validateAccountId(requestedId, { keepReserved: holdsIt });
       if (!validatedAccountId.ok) {
         return errorResponse(validatedAccountId.error);
       }

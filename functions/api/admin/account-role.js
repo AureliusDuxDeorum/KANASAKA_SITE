@@ -74,7 +74,7 @@ export async function onRequestPost(context) {
   }
 
   const accountId = normalizeAccountId(body.accountId);
-  const validated = validateAccountId(accountId);
+  const validated = validateAccountId(accountId, { keepReserved: true });
   if (!validated.ok) {
     return errorResponse(validated.error);
   }

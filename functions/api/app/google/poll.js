@@ -9,7 +9,8 @@
 import { errorResponse, jsonResponse, readJson } from "../../../lib/auth.js";
 import { appSessionsTableExists } from "../../../lib/schema.js";
 import { appPlan, appProfile, cleanDeviceLabel, createAppSession, loadProfileUser } from "../../../lib/app-sessions.js";
-import { collectAppRequest, isKsAimRequest, isKsC1Request, isKsMeshRequest, isKsdRequest } from "../../../lib/ks-link-google.js";
+import { collectAppRequest, isKsAimRequest, isKsC1Request, isKsMeshRequest, isKsdRequest, signupForAppRequest } from "../../../lib/ks-link-google.js";
+import { CURRENT_TOS_VERSION } from "../../../lib/terms.js";
 import { approxLocation, clientIp, logAuthEvent, notifyLogin, requireSameOrigin } from "../../../lib/security.js";
 
 export async function onRequestPost({ request, env }) {
@@ -32,6 +33,11 @@ export async function onRequestPost({ request, env }) {
   if (!(await appSessionsTableExists(env))) return errorResponse("App sign-in is not available yet. Try again later.", 503);
 
   const result = await collectAppRequest(env, String(body.request || ""), String(body.code_verifier || ""));
+  if (result.status === "pending" && c1) {
+    // A first-time visitor: KS_C1 asks for the account ID itself (POST /api/app/google/complete); the browser page stays as the fallback.
+    const signup = await signupForAppRequest(env, String(body.request || ""), String(body.code_verifier || ""));
+    if (signup) return jsonResponse({ status: "signup", email: signup.email, name: signup.name || "", tosVersion: CURRENT_TOS_VERSION });
+  }
   if (result.status !== "approved") return jsonResponse({ status: result.status });
 
   const user = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(result.userId).first();
