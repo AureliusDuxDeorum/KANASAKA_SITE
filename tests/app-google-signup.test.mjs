@@ -42,8 +42,9 @@ async function withGoogle(fn) {
 async function beginAndBrowse(env) {
   const b = await json(await post(begin, env, "/api/app/google/begin", { code_challenge: await s256(VERIFIER), client: "ks-c1" }));
   assert.match(b.request, /^kc_/);
+  assert.match(b.code, /^[A-HJ-KM-NP-Z2-9]{6}$/, "the app is given a code to show");
   const u = new URL(b.url);
-  const s = await start({ request: req(u.pathname + u.search, { headers: IP }), env });
+  const s = await start({ request: req(u.pathname + u.search + "&code=" + b.code, { headers: IP }), env });
   globalThis.__nonce = new URL(s.headers.get("location")).searchParams.get("nonce");
   const state = new URL(s.headers.get("location")).searchParams.get("state");
   const back = await callback({ request: req("/api/auth/google/callback?code=abc&state=" + encodeURIComponent(state), { headers: { ...IP, Cookie: s.headers.getSetCookie()[0].split(";")[0] } }), env });
@@ -123,7 +124,7 @@ test("the phone app signs in with Google too: its own request prefix, asked for 
     const b = await json(await post(begin, env, "/api/app/google/begin", { code_challenge: await s256(VERIFIER), client: "ks-c1-mobile" }));
     assert.match(b.request, /^kp_/);
     const u = new URL(b.url);
-    const s = await start({ request: req(u.pathname + u.search, { headers: IP }), env });
+    const s = await start({ request: req(u.pathname + u.search + "&code=" + b.code, { headers: IP }), env });
     globalThis.__nonce = new URL(s.headers.get("location")).searchParams.get("nonce");
     const state = new URL(s.headers.get("location")).searchParams.get("state");
     await callback({ request: req("/api/auth/google/callback?code=abc&state=" + encodeURIComponent(state), { headers: { ...IP, Cookie: s.headers.getSetCookie()[0].split(";")[0] } }), env });
@@ -150,4 +151,38 @@ test("the app's request lives as long as the parked sign-up, not ten minutes fro
     assert.ok(left > 15, `the request has ${left.toFixed(1)} minutes left, enough to choose an ID after a slow Google screen`);
     assert.equal((await finish(env, b.request)).status, 200);
   });
+});
+
+test("KS_C1 sign-ins are confirmed with the code the app shows before Google; other apps are not asked", async () => {
+  const env = env0();
+  for (const client of ["ks-c1", "ks-c1-mobile"]) {
+    const b = await json(await post(begin, env, "/api/app/google/begin", { code_challenge: await s256(VERIFIER), client }));
+    const u = new URL(b.url);
+    const bare = await start({ request: req(u.pathname + u.search, { headers: IP }), env });
+    assert.equal(bare.status, 200, "no code: the page that asks for it, not Google");
+    const page = await bare.text();
+    assert.match(page, /Enter the code shown in/);
+    assert.match(page, /Close this page if someone else sent it to you/);
+    assert.ok(!bare.headers.get("location"));
+    const wrong = await start({ request: req(u.pathname + u.search + "&code=AAAAAA", { headers: IP }), env });
+    assert.equal(wrong.status, 403, "a wrong code is refused");
+    assert.ok(!wrong.headers.get("location"));
+    const lower = await start({ request: req(u.pathname + u.search + "&code=" + b.code.toLowerCase().replace(/^(...)/, "$1-"), { headers: IP }), env });
+    assert.equal(lower.status, 302, "case and a dash do not matter");
+    assert.match(lower.headers.get("location"), /^https:\/\/accounts\.google\.com\//);
+  }
+  const d = await json(await post(begin, env, "/api/app/google/begin", { code_challenge: await s256(VERIFIER), client: "ks-d" }));
+  assert.equal(d.code, undefined, "KS_D has no code");
+  const u = new URL(d.url);
+  assert.equal((await start({ request: req(u.pathname + u.search, { headers: IP }), env })).status, 302, "KS_D goes straight to Google");
+});
+
+test("too many wrong codes from one address stop being answered", async () => {
+  const env = env0();
+  const b = await json(await post(begin, env, "/api/app/google/begin", { code_challenge: await s256(VERIFIER), client: "ks-c1" }));
+  const u = new URL(b.url);
+  for (let i = 0; i < 10; i++) await start({ request: req(u.pathname + u.search + "&code=AAAAAA", { headers: IP }), env });
+  const right = await start({ request: req(u.pathname + u.search + "&code=" + b.code, { headers: IP }), env });
+  assert.equal(right.status, 302);
+  assert.match(right.headers.get("location"), /google_error=too_many/, "even the right code waits once the address has guessed ten times");
 });

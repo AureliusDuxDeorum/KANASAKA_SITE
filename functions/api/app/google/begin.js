@@ -6,7 +6,7 @@
 // device, not a website cookie and not a code to redeem elsewhere. The request id is prefixed `kd_` (KS_D) or `km_` (KS_Mesh), which keeps the four apps apart.
 import { errorResponse, jsonResponse, readJson } from "../../../lib/auth.js";
 import { googleConfigured } from "../../../lib/google.js";
-import { createAppRequest, isValidCodeChallenge } from "../../../lib/ks-link-google.js";
+import { confirmCodeFor, createAppRequest, isValidCodeChallenge, needsConfirmCode } from "../../../lib/ks-link-google.js";
 import { allowedSiteOrigin, clientIp, logAuthEvent, requireSameOrigin, tooManyRecentEvents } from "../../../lib/security.js";
 
 export async function onRequestPost({ request, env }) {
@@ -33,5 +33,7 @@ export async function onRequestPost({ request, env }) {
   return jsonResponse({
     request: id,
     url: allowedSiteOrigin(env) + "/api/auth/google/start?app=" + encodeURIComponent(id) + "&remember=0",
+    // The KS_C1 apps show this to the person, who types it on the page the browser opens (see /api/auth/google/start).
+    ...(needsConfirmCode(id) ? { code: await confirmCodeFor(env, id) } : {}),
   });
 }

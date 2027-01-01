@@ -140,4 +140,33 @@ export async function signupForAppRequest(env, raw, verifier) {
   return pending || null;
 }
 
+// The KS_C1 apps (desktop and phone) show the person a short code and the site asks for it before going to Google, so a sign-in someone else
+// started (a link sent to you) is not continued by accident: the page says whose device is asking, and only the person at that device has the code.
+// Derived from the request id with the site's secret key: nothing to store, and nobody can work it out from the id alone.
+const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+export function needsConfirmCode(raw) {
+  return isKsC1Request(raw) || isKsC1MobileRequest(raw);
+}
+
+export async function confirmCodeFor(env, raw) {
+  const hex = await hashSecret("usercode:" + raw, env);
+  let n = BigInt("0x" + hex.slice(0, 12));
+  let out = "";
+  for (let i = 0; i < 6; i++) {
+    out += CODE_ALPHABET[Number(n % BigInt(CODE_ALPHABET.length))];
+    n /= BigInt(CODE_ALPHABET.length);
+  }
+  return out;
+}
+
+export function normalizeConfirmCode(value) {
+  return String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+}
+
+export async function confirmCodeMatches(env, raw, given) {
+  const want = await confirmCodeFor(env, raw);
+  return timingSafeEqualString(normalizeConfirmCode(given), want);
+}
+
 export { isValidCodeChallenge };
