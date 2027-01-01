@@ -9,7 +9,7 @@
 import { errorResponse, jsonResponse, readJson } from "../../../lib/auth.js";
 import { appSessionsTableExists } from "../../../lib/schema.js";
 import { appPlan, appProfile, cleanDeviceLabel, createAppSession, loadProfileUser } from "../../../lib/app-sessions.js";
-import { collectAppRequest, isKsAimRequest, isKsC1Request, isKsMeshRequest, isKsdRequest, signupForAppRequest } from "../../../lib/ks-link-google.js";
+import { collectAppRequest, isKsAimRequest, isKsC1AppRequest, isKsC1MobileRequest, isKsC1Request, isKsMeshRequest, isKsdRequest, signupForAppRequest } from "../../../lib/ks-link-google.js";
 import { CURRENT_TOS_VERSION } from "../../../lib/terms.js";
 import { approxLocation, clientIp, logAuthEvent, notifyLogin, requireSameOrigin } from "../../../lib/security.js";
 
@@ -25,15 +25,16 @@ export async function onRequestPost({ request, env }) {
   // The request's prefix says which app began it, and so which client the session is for: it cannot be asked for from the other end.
   const mesh = isKsMeshRequest(body.request);
   const c1 = isKsC1Request(body.request);
+  const phone = isKsC1MobileRequest(body.request);
   const aim = isKsAimRequest(body.request);
-  if (!mesh && !c1 && !aim && !isKsdRequest(body.request)) return jsonResponse({ status: "expired" });
-  const client = mesh ? "ks-mesh" : c1 ? "ks-c1" : aim ? "ks-aim" : "ks-d";
-  const appName = mesh ? "KS_Mesh" : c1 ? "KS_C1" : aim ? "KS_AIM" : "the KS_D app";
+  if (!mesh && !c1 && !phone && !aim && !isKsdRequest(body.request)) return jsonResponse({ status: "expired" });
+  const client = mesh ? "ks-mesh" : c1 ? "ks-c1" : phone ? "ks-c1-mobile" : aim ? "ks-aim" : "ks-d";
+  const appName = mesh ? "KS_Mesh" : c1 ? "KS_C1" : phone ? "KS_C1 Remote" : aim ? "KS_AIM" : "the KS_D app";
 
   if (!(await appSessionsTableExists(env))) return errorResponse("App sign-in is not available yet. Try again later.", 503);
 
   const result = await collectAppRequest(env, String(body.request || ""), String(body.code_verifier || ""));
-  if (result.status === "pending" && c1) {
+  if (result.status === "pending" && isKsC1AppRequest(body.request)) {
     // A first-time visitor: KS_C1 asks for the account ID itself (POST /api/app/google/complete); the browser page stays as the fallback.
     const signup = await signupForAppRequest(env, String(body.request || ""), String(body.code_verifier || ""));
     if (signup) return jsonResponse({ status: "signup", email: signup.email, name: signup.name || "", tosVersion: CURRENT_TOS_VERSION });

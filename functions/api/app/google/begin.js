@@ -18,8 +18,8 @@ export async function onRequestPost({ request, env }) {
   // Read the body first: which app is asking decides which allowance it spends, so one app's use does not use up the other's.
   const body = await readJson(request);
   const client = body && body.client !== undefined && body.client !== null && body.client !== "" ? body.client : "ks-d";
-  if (!["ks-d", "ks-mesh", "ks-c1", "ks-aim"].includes(client)) return errorResponse("Unknown app.");
-  const event = { "ks-mesh": "ksmesh_google_begin", "ks-c1": "ksc1_google_begin", "ks-aim": "ksaim_google_begin" }[client] || "ksd_google_begin";
+  if (!["ks-d", "ks-mesh", "ks-c1", "ks-c1-mobile", "ks-aim"].includes(client)) return errorResponse("Unknown app.");
+  const event = { "ks-mesh": "ksmesh_google_begin", "ks-c1": "ksc1_google_begin", "ks-c1-mobile": "ksc1mobile_google_begin", "ks-aim": "ksaim_google_begin" }[client] || "ksd_google_begin";
   if (await tooManyRecentEvents(env, event, "ip", ip, { max: 15, windowMinutes: 15 })) {
     return errorResponse("Too many sign-in attempts. Please try again in a few minutes.", 429);
   }
@@ -29,7 +29,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   await logAuthEvent(env, event, { ip });
-  const id = await createAppRequest(env, body.code_challenge, { "ks-mesh": { ksmesh: true }, "ks-c1": { ksc1: true }, "ks-aim": { ksaim: true } }[client] || { ksd: true });
+  const id = await createAppRequest(env, body.code_challenge, { "ks-mesh": { ksmesh: true }, "ks-c1": { ksc1: true }, "ks-c1-mobile": { ksc1mobile: true }, "ks-aim": { ksaim: true } }[client] || { ksd: true });
   return jsonResponse({
     request: id,
     url: allowedSiteOrigin(env) + "/api/auth/google/start?app=" + encodeURIComponent(id) + "&remember=0",

@@ -6,7 +6,7 @@
 import { errorResponse, jsonResponse, readJson } from "../../../lib/auth.js";
 import { deletePending } from "../../../lib/google.js";
 import { createGoogleAccount } from "../../../lib/google-signup.js";
-import { approveAppRequest, isKsC1Request, signupForAppRequest } from "../../../lib/ks-link-google.js";
+import { approveAppRequest, isKsC1AppRequest, signupForAppRequest } from "../../../lib/ks-link-google.js";
 import { clientIp, logAuthEvent, requireSameOrigin, tooManyRecentEvents } from "../../../lib/security.js";
 
 export async function onRequestPost({ request, env }) {
@@ -20,7 +20,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   const body = await readJson(request);
-  if (!body || !isKsC1Request(body.request)) return errorResponse("This sign-in has expired. Start again with Google.", 410);
+  if (!body || !isKsC1AppRequest(body.request)) return errorResponse("This sign-in has expired. Start again with Google.", 410);
   await logAuthEvent(env, "ksc1_google_complete", { ip });
 
   const pending = await signupForAppRequest(env, String(body.request), String(body.code_verifier || ""));

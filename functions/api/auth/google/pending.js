@@ -1,6 +1,6 @@
 import { errorResponse, jsonResponse, parseCookies } from "../../../lib/auth.js";
 import { GOOGLE_PENDING_COOKIE, loadPending } from "../../../lib/google.js";
-import { isKsC1Request } from "../../../lib/ks-link-google.js";
+import { isKsC1AppRequest } from "../../../lib/ks-link-google.js";
 import { CURRENT_TOS_VERSION } from "../../../lib/terms.js";
 import { maskEmail, twoFactorColumns, twoFactorMethodsFromUser } from "../../../lib/two-factor.js";
 
@@ -16,7 +16,7 @@ export async function onRequestGet({ request, env }) {
       pending: true,
       purpose: "signup",
       app: Boolean(pending.app_request),
-      client: pending.app_request && isKsC1Request(pending.app_request) ? "ks-c1" : "",
+      client: pending.app_request && isKsC1AppRequest(pending.app_request) ? "ks-c1" : "",
       email: pending.email,
       name: pending.name || "",
       tosVersion: CURRENT_TOS_VERSION,

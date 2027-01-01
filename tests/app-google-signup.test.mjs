@@ -116,3 +116,21 @@ test("a request from another app never gets the in-app sign-up", async () => {
   const b = await json(await post(begin, env, "/api/app/google/begin", { code_challenge: await s256(VERIFIER), client: "ks-d" }));
   assert.equal((await finish(env, b.request)).status, 410);
 });
+
+test("the phone app signs in with Google too: its own request prefix, asked for the ID in the app, a session for client ks-c1-mobile", async () => {
+  const env = env0();
+  await withGoogle(async () => {
+    const b = await json(await post(begin, env, "/api/app/google/begin", { code_challenge: await s256(VERIFIER), client: "ks-c1-mobile" }));
+    assert.match(b.request, /^kp_/);
+    const u = new URL(b.url);
+    const s = await start({ request: req(u.pathname + u.search, { headers: IP }), env });
+    globalThis.__nonce = new URL(s.headers.get("location")).searchParams.get("nonce");
+    const state = new URL(s.headers.get("location")).searchParams.get("state");
+    await callback({ request: req("/api/auth/google/callback?code=abc&state=" + encodeURIComponent(state), { headers: { ...IP, Cookie: s.headers.getSetCookie()[0].split(";")[0] } }), env });
+    assert.equal((await json(await pollIt(env, b.request))).status, "signup");
+    assert.equal((await finish(env, b.request)).status, 200);
+    const done = await json(await pollIt(env, b.request));
+    assert.equal(done.status, "approved");
+    assert.equal((await env.DB.prepare("SELECT client FROM app_sessions").first()).client, "ks-c1-mobile");
+  });
+});

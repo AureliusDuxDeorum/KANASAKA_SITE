@@ -45,6 +45,18 @@ export function isKsC1Request(raw) {
   return String(raw || "").startsWith(KSC1_REQUEST_PREFIX);
 }
 
+// The KS_C1 Remote phone app begins the same way, with its own prefix: it collects a session for client "ks-c1-mobile".
+export const KSC1_MOBILE_REQUEST_PREFIX = "kp_";
+
+export function isKsC1MobileRequest(raw) {
+  return String(raw || "").startsWith(KSC1_MOBILE_REQUEST_PREFIX);
+}
+
+// Both KS_C1 apps ask for the account ID themselves after Google.
+export function isKsC1AppRequest(raw) {
+  return isKsC1Request(raw) || isKsC1MobileRequest(raw);
+}
+
 export function isKsAimRequest(raw) {
   return String(raw || "").startsWith(KSAIM_REQUEST_PREFIX);
 }
@@ -53,13 +65,13 @@ export function isKsAimRequest(raw) {
 export function appConnectedPath(raw) {
   if (isKsdRequest(raw)) return "/products/ks-d/connected/";
   if (isKsMeshRequest(raw)) return "/products/ks-mesh/connected/";
-  if (isKsC1Request(raw)) return "/products/ks-c1/connected/";
+  if (isKsC1Request(raw) || isKsC1MobileRequest(raw)) return "/products/ks-c1/connected/";
   if (isKsAimRequest(raw)) return "/products/ks-aim/connected/";
   return isStocksRequest(raw) ? "/stocks/connected/" : "/link/connected/";
 }
 
-export async function createAppRequest(env, codeChallenge, { stocks = false, ksd = false, ksmesh = false, ksc1 = false, ksaim = false } = {}) {
-  const raw = (stocks ? STOCKS_REQUEST_PREFIX : ksd ? KSD_REQUEST_PREFIX : ksmesh ? KSMESH_REQUEST_PREFIX : ksc1 ? KSC1_REQUEST_PREFIX : ksaim ? KSAIM_REQUEST_PREFIX : "") + generateRawToken(32);
+export async function createAppRequest(env, codeChallenge, { stocks = false, ksd = false, ksmesh = false, ksc1 = false, ksc1mobile = false, ksaim = false } = {}) {
+  const raw = (stocks ? STOCKS_REQUEST_PREFIX : ksd ? KSD_REQUEST_PREFIX : ksmesh ? KSMESH_REQUEST_PREFIX : ksc1 ? KSC1_REQUEST_PREFIX : ksc1mobile ? KSC1_MOBILE_REQUEST_PREFIX : ksaim ? KSAIM_REQUEST_PREFIX : "") + generateRawToken(32);
   const hash = await hashSecret("appgoogle:" + raw, env);
   const expiresAt = new Date(Date.now() + APP_REQUEST_MINUTES * 60 * 1000).toISOString();
   await env.DB.prepare("INSERT INTO app_google_requests (id_hash, code_challenge, expires_at) VALUES (?, ?, ?)")
