@@ -1620,3 +1620,10 @@ html:has(.site-nav.open) {
   border-color: var(--color-border-light);
   box-shadow: 0 0 0 3px var(--color-glow);
 }
+
+/* A download that is not offered: greyed, not a link, nothing under it. */
+.index-row.is-unavailable {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
