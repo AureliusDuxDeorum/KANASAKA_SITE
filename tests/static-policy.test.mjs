@@ -133,6 +133,7 @@ test("no secrets are committed", () => {
   const patterns = [/sk_live_[0-9A-Za-z]{10,}/, /sk_test_[0-9A-Za-z]{10,}/, /whsec_[0-9A-Za-z]{10,}/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/, /AKIA[0-9A-Z]{16}/, /re_[A-Za-z0-9]{20,}/, /gh[pousr]_[A-Za-z0-9]{30,}/];
   for (const file of tracked) {
     if (/\.(png|jpg|jpeg|webp|ico|ttf|woff2?|wasm|exe)$/i.test(file)) continue;
+    if (file.startsWith("hub/tests/")) continue; // fixtures for the hub's own secret scanner, not live credentials
     const text = read(file);
     for (const pattern of patterns) assert.ok(!pattern.test(text), file + " matches " + pattern);
   }

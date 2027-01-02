@@ -3,9 +3,10 @@
 // so it cannot creep back in unnoticed.
 //
 // Deliberately not covered: migrations/ (history), ARD.txt (a dated log of what
-// was done, including the removal), tests/, and the three internal files that read
-// the stored KS Stocks access status for accounts that already have it (database
-// column names and the session fields the desktop app reads).
+// was done, including the removal), tests/, hub/ (the KS_Cloud Worker, not a
+// public page), and the three internal files that read the stored KS Stocks
+// access status for accounts that already have it (database column names and
+// the session fields the desktop app reads).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -15,7 +16,7 @@ import { test } from "node:test";
 import { ROOT } from "./helpers.mjs";
 
 const tracked = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean);
-const SKIP = [/^migrations\//, /^tests\//, /^ARD\.txt$/, /^\.github\//, /^functions\/vendor\//, /^functions\/lib\/(ks-stocks-access|schema|auth)\.js$/, /^changelog\//, /\.(png|webp|ico|ttf|woff2?|jpg|jpeg|gif|wasm|lock)$/, /package-lock\.json$/];
+const SKIP = [/^migrations\//, /^tests\//, /^hub\//, /^ARD\.txt$/, /^\.github\//, /^functions\/vendor\//, /^functions\/lib\/(ks-stocks-access|schema|auth)\.js$/, /^changelog\//, /\.(png|webp|ico|ttf|woff2?|jpg|jpeg|gif|wasm|lock)$/, /package-lock\.json$/];
 const FORBIDDEN = /stripe|billing|\bcheckout\b|ks_package|ks package|refund|subscri|monetiz|paywall|pricing|per month|invoice|alpaca/i;
 
 test("no payment, billing, subscription or pricing wording anywhere on the site", () => {
