@@ -63,10 +63,10 @@ managers / AppImage's own mechanism and Android's Play Store/APK
 side-load path handle that differently, and Tauri's desktop updater
 plugin doesn't build for mobile at all.
 
-# KS_C installer downloads (R2)
+# KS_Code installer downloads (R2)
 
-KS_C (app repo: `KS_C1`) uses the same bucket and `INSTALLERS` binding. Downloads are public, with no session; the app asks
-for a KANASAKA account when it opens. There is no updater manifest on the site: KS_C's own signed updates come from its
+KS_Code (app repo: `KS_C1`) uses the same bucket and `INSTALLERS` binding. Downloads are public, with no session; the app asks
+for a KANASAKA account when it opens. There is no updater manifest on the site: KS_Code's own signed updates come from its
 release host (KS_C1 `docs/RELEASE.md`).
 
 ```bash
@@ -84,11 +84,11 @@ The optional last two arguments (version, notes) write `installers/ks-c/version.
 | Platform | R2 key |
 |----------|--------|
 | windows-setup | `installers/ks-c/windows-x86_64/KS_C1-Setup.exe` |
-| windows-exe | `installers/ks-c/windows-x86_64/KS_C.exe` |
-| windows-msi | `installers/ks-c/windows-x86_64/KS_C.msi` |
-| linux-deb | `installers/ks-c/linux-deb/KS_C.deb` |
-| linux-rpm | `installers/ks-c/linux-rpm/KS_C.rpm` |
-| linux-appimage | `installers/ks-c/linux-appimage/KS_C.AppImage` |
+| windows-exe | `installers/ks-c/windows-x86_64/KS_Code.exe` |
+| windows-msi | `installers/ks-c/windows-x86_64/KS_Code.msi` |
+| linux-deb | `installers/ks-c/linux-deb/KS_Code.deb` |
+| linux-rpm | `installers/ks-c/linux-rpm/KS_Code.rpm` |
+| linux-appimage | `installers/ks-c/linux-appimage/KS_Code.AppImage` |
 
 Every upload also writes the file's SHA-256 beside it (`<key>.sha256`), and `GET /api/ks-c/version.json` serves them as `sha256`
 by platform. `windows-setup` is KS_C1 Setup (KS_C1 repo, `installer/`): a small window that downloads `windows-exe`, checks it

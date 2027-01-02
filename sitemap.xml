@@ -44,16 +44,10 @@
   <url><loc>https://kanasaka.com/company/principles/separation-of-duties/</loc></url>
   <url><loc>https://kanasaka.com/company/tour/</loc></url>
   <url><loc>https://kanasaka.com/downloads/</loc></url>
-  <url><loc>https://kanasaka.com/downloads/ks-av/</loc></url>
   <url><loc>https://kanasaka.com/downloads/ks-c/</loc></url>
   <url><loc>https://kanasaka.com/downloads/ks-c/ks-c-for-android/</loc></url>
   <url><loc>https://kanasaka.com/downloads/ks-c/ks-c-for-linux/</loc></url>
   <url><loc>https://kanasaka.com/downloads/ks-c/ks-c-for-windows/</loc></url>
-  <url><loc>https://kanasaka.com/downloads/ks-link/</loc></url>
-  <url><loc>https://kanasaka.com/downloads/ks-link/ks-link-for-android/</loc></url>
-  <url><loc>https://kanasaka.com/downloads/ks-link/ks-link-for-ios/</loc></url>
-  <url><loc>https://kanasaka.com/downloads/ks-link/ks-link-for-linux/</loc></url>
-  <url><loc>https://kanasaka.com/downloads/ks-link/ks-link-for-windows/</loc></url>
   <url><loc>https://kanasaka.com/legal/</loc></url>
   <url><loc>https://kanasaka.com/legal/cookies/</loc></url>
   <url><loc>https://kanasaka.com/legal/impressum/</loc></url>
@@ -66,7 +60,6 @@
   <url><loc>https://kanasaka.com/legal/security/website/content-security-policy/</loc></url>
   <url><loc>https://kanasaka.com/legal/security/website/cross-site-requests/</loc></url>
   <url><loc>https://kanasaka.com/legal/security/website/lockout-and-audit/</loc></url>
-  <url><loc>https://kanasaka.com/legal/security/website/message-content/</loc></url>
   <url><loc>https://kanasaka.com/legal/security/website/passwords/</loc></url>
   <url><loc>https://kanasaka.com/legal/security/website/rate-limits/</loc></url>
   <url><loc>https://kanasaka.com/legal/security/website/repository-files-are-not-served/</loc></url>
@@ -77,19 +70,6 @@
   <url><loc>https://kanasaka.com/legal/security/website/two-factor/</loc></url>
   <url><loc>https://kanasaka.com/legal/terms/</loc></url>
   <url><loc>https://kanasaka.com/products/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-av/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-av/architecture/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-av/architecture/command-line/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-av/architecture/existing-kernel-features-only/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-av/architecture/no-cloud-backend/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-av/architecture/no-email-or-web-filtering/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-av/architecture/no-false-claims/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-av/architecture/reversible-by-design/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-av/architecture/safe-to-test/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-av/architecture/service/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-av/architecture/signed-updates/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-av/architecture/window/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-av/tour/</loc></url>
   <url><loc>https://kanasaka.com/products/ks-c/</loc></url>
   <url><loc>https://kanasaka.com/products/ks-c/craft/</loc></url>
   <url><loc>https://kanasaka.com/products/ks-c/craft/assessed-first/</loc></url>
@@ -145,45 +125,24 @@
   <url><loc>https://kanasaka.com/products/ks-c/security/sandbox-reach/</loc></url>
   <url><loc>https://kanasaka.com/products/ks-c/security/script-in-the-app-window/</loc></url>
   <url><loc>https://kanasaka.com/products/ks-c/tour/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-link/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-link/privacy/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-link/privacy/history-stays-on-your-device/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-link/privacy/it-forwards-encrypted-payloads/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-link/privacy/it-holds-nothing-for-long/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-link/privacy/it-sees-delivery-metadata/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-link/privacy/reports/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-link/privacy/separate-data/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-link/privacy/sign-in/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-link/privacy/social-content/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-link/privacy/typing-and-read-receipts-are-optional/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-link/privacy/you-set-the-lifetime/</loc></url>
-  <url><loc>https://kanasaka.com/products/ks-link/tour/</loc></url>
   <url><loc>https://kanasaka.com/support/</loc></url>
   <url><loc>https://kanasaka.com/support/contact/</loc></url>
   <url><loc>https://kanasaka.com/support/faq/</loc></url>
-  <url><loc>https://kanasaka.com/support/faq/can-kanasaka-read-my-messages/</loc></url>
   <url><loc>https://kanasaka.com/support/faq/do-i-need-a-kanasaka-com-account-to-use-ks-c/</loc></url>
-  <url><loc>https://kanasaka.com/support/faq/do-i-need-a-kanasaka-com-account-to-use-ks-link/</loc></url>
   <url><loc>https://kanasaka.com/support/faq/does-kanasaka-see-my-code-or-prompts/</loc></url>
   <url><loc>https://kanasaka.com/support/faq/how-are-kanasaka-com-accounts-protected/</loc></url>
-  <url><loc>https://kanasaka.com/support/faq/how-do-i-delete-my-ks-link-account/</loc></url>
   <url><loc>https://kanasaka.com/support/faq/how-do-i-report-a-security-problem/</loc></url>
-  <url><loc>https://kanasaka.com/support/faq/how-do-i-update-ks-link/</loc></url>
   <url><loc>https://kanasaka.com/support/faq/how-does-ks-c-check-its-work/</loc></url>
   <url><loc>https://kanasaka.com/support/faq/how-is-my-personal-data-handled/</loc></url>
-  <url><loc>https://kanasaka.com/support/faq/is-everything-in-ks-link-end-to-end-encrypted/</loc></url>
   <url><loc>https://kanasaka.com/support/faq/is-it-safe-to-let-an-agent-run-commands/</loc></url>
   <url><loc>https://kanasaka.com/support/faq/is-ks-c-fast-and-cheap/</loc></url>
   <url><loc>https://kanasaka.com/support/faq/is-the-website-down/</loc></url>
   <url><loc>https://kanasaka.com/support/faq/what-is-ks-c/</loc></url>
-  <url><loc>https://kanasaka.com/support/faq/what-is-ks-link/</loc></url>
   <url><loc>https://kanasaka.com/support/faq/where-is-kanasaka-based-and-how-do-i-reach-you/</loc></url>
-  <url><loc>https://kanasaka.com/support/faq/where-is-my-message-history-stored/</loc></url>
   <url><loc>https://kanasaka.com/support/faq/which-cookies-does-the-website-use/</loc></url>
   <url><loc>https://kanasaka.com/support/faq/which-model-does-ks-c-use/</loc></url>
   <url><loc>https://kanasaka.com/support/faq/which-platforms-are-supported/</loc></url>
   <url><loc>https://kanasaka.com/support/faq/why-does-my-system-warn-me-when-i-install-it/</loc></url>
-  <url><loc>https://kanasaka.com/support/faq/will-things-change/</loc></url>
   <url><loc>https://kanasaka.com/support/system-status/</loc></url>
   <url><loc>https://kanasaka.com/tours/</loc></url>
 </urlset>

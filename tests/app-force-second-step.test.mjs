@@ -79,7 +79,7 @@ test("forceSecondStep: the emailed code finishes the sign-in, once, and a wrong 
 test("forceSecondStep: asked by any other app it is ignored, so that app's sign-in is unchanged", async () => {
   const env = makeEnv({ RESEND_API_KEY: "re_test" });
   const user = await account(env);
-  for (const client of ["ks-c1", "ks-d"]) {
+  for (const client of ["ks-c1", "ks-aim"]) {
     const res = await post(appLogin, env, "/api/app/login", { email: user.email, password: PASSWORD, client, device: "d", forceSecondStep: true });
     assert.equal(res.status, 200);
     const body = await json(res);

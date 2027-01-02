@@ -1,10 +1,9 @@
-// OAuth 2.1 for agents that reach a KANASAKA account's KS_D databases (the MCP endpoint at /api/mcp/ks-d).
+// OAuth 2.1 for agents that reach a KANASAKA account's KS_Cloud repos (the MCP endpoint at /api/mcp/ks-d).
 //
 // The agent registers itself (RFC 7591), sends the person to /api/oauth/mcp/authorize in their browser, where they sign in to kanasaka.com as always and
-// choose which databases the agent may use and how far (read, write, or run commands). The agent trades the code for an access token with its PKCE
+// choose which repos the agent may use and how far (read, write, or run commands). The agent trades the code for an access token with its PKCE
 // verifier. Tokens are random values held only as hashes; an access token lasts an hour, a refresh token thirty days and is replaced each time it is
-// used; one family of them is one grant of access, and ending the family ends all of it. What the person chose travels with every token and is
-// what the person's own KS_D core enforces again on its side.
+// used; one family of them is one grant of access, and ending the family ends all of it. What the person chose travels with every token.
 
 import { generateRawToken, hashSecret } from "./tokens.js";
 import { bearerToken } from "./app-sessions.js";
@@ -64,14 +63,13 @@ export async function s256(verifier) {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** The grants as stored: `{ "<database id>" | "repo:<name>" | "repo:*": "read" | "write" | "admin" }`, nothing else, at most 64 entries. Repo keys are KS_D repos
- *  (KS_D ADR 0008); the others are Vault databases. `"*"` is every database the person has now or later: it lets
- *  access be given before KS_D has ever listed one. A database named on its own overrides it, up or down. */
+/** The grants as stored: `{ "repo:<name>" | "repo:*": "read" | "write" | "admin" }`, nothing else, at most 64 entries.
+ *  A repo named on its own overrides `"repo:*"`, up or down. Vault database grants are refused. */
 export function cleanGrants(input) {
   const out = {};
   if (!input || typeof input !== "object" || Array.isArray(input)) return out;
   for (const [id, tier] of Object.entries(input).slice(0, 64)) {
-    const ok = id === "*" || /^[A-Za-z0-9_-]{1,80}$/.test(id) || id === "repo:*" || /^repo:[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(id);
+    const ok = id === "repo:*" || /^repo:[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(id);
     if (ok && TIERS.has(tier)) out[id] = tier;
   }
   return out;

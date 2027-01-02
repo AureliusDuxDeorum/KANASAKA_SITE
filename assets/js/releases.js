@@ -1,4 +1,4 @@
-// KS_C releases page: the version, notes and SHA-256 of every installer, read live from /api/ks-c/version.json.
+// KS_Code releases page: the version, notes and SHA-256 of every installer, read live from /api/ks-c/version.json.
 (function () {
   "use strict";
 
@@ -9,7 +9,7 @@
     "linux-deb": "Linux .deb",
     "linux-rpm": "Linux .rpm",
     "linux-appimage": "Linux AppImage",
-    "android-remote": "KS_C Remote for Android (.apk)",
+    "android-remote": "KS_Code Remote for Android (.apk)",
   };
 
   function set(name, text) {

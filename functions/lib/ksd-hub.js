@@ -2,8 +2,8 @@
 // no public address and serves only calls carrying KSD_HUB_KEY, with who is asking in headers this file alone sets.
 //
 // Who can ask:
-//   the account's owner -- a session on the website, the KS_D app signed in to the account (its app session, as a bearer or as git's
-//                          password), or a git token (ksgt_...) made on the Repos page, read or read and write;
+//   the account's owner -- a session on the website, KS_C signed in to the account (its app session as a bearer), or a git token
+//                          (ksgt_...) made on the Repos page, read or read and write;
 //   an agent           -- an OAuth access token (ksat_...) with a grant for repos ("repo:*" or "repo:<name>"). It writes only to its own branches
 //                         (agent/<id>/...), never to main, and creates or deletes no repo.
 import { generateRawToken, hashSecret } from "./tokens.js";
@@ -32,8 +32,8 @@ export function repoTierFor(grants, name) {
 }
 export const hasRepoGrant = (grants) => Object.keys(grants).some((k) => k.startsWith("repo:"));
 
-/** The account's owner behind a request: a website session (cookie), or the own session (bearer) of one of `clients` (KS_D's by default). */
-export async function ownerFrom(request, env, clients = ["ks-d"]) {
+/** The account's owner behind a request: a website session (cookie), or the own session (bearer) of KS_C (desktop or phone). */
+export async function ownerFrom(request, env, clients = ["ks-c1", "ks-c1-mobile"]) {
   const { user } = await resolveSession(request, env);
   if (user) return { user, via: "web" };
   const app = await resolveAppSession(request, env);
@@ -41,11 +41,9 @@ export async function ownerFrom(request, env, clients = ["ks-d"]) {
   return { user: null };
 }
 
-/** The KS_D app's session given as git's password. */
-export async function resolveAppGitPassword(env, raw) {
-  if (!raw || raw.startsWith(GIT_TOKEN_PREFIX) || raw.startsWith("ksat_") || !/^[A-Za-z0-9_-]{32,128}$/.test(raw)) return null;
-  const app = await resolveAppSession(new Request("https://kanasaka.com/", { headers: { Authorization: `Bearer ${raw}` } }), env);
-  return app.user && app.session?.client === "ks-d" ? app.user : null;
+/** App sessions are not git passwords. Git uses ksgt_ / ksst_ tokens. */
+export async function resolveAppGitPassword() {
+  return null;
 }
 
 export function ownerIdentity(user, access) {

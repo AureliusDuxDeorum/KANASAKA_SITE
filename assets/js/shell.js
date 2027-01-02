@@ -17,30 +17,37 @@
 (function (root) {
   var NAV = [
     {
-      label: "Products",
-      href: "/products/",
+      label: "KS_Code",
+      href: "/products/ks-c/",
       children: [
-        { label: "KS_C", href: "/products/ks-c/" },
-        { label: "KS_C Craft", href: "/products/ks-c/craft/" },
-        { label: "KS_C Security", href: "/products/ks-c/security/" },
-        { label: "KS_C Remote", href: "/products/ks-c/remote/" },
-        { label: "KS_Link", href: "/products/ks-link/" },
-        { label: "KS_AV", href: "/products/ks-av/" },
+        { label: "Overview", href: "/products/ks-c/" },
+        { label: "Craft", href: "/products/ks-c/craft/" },
+        { label: "Security", href: "/products/ks-c/security/" },
+        { label: "Remote", href: "/products/ks-c/remote/" },
+        { label: "Tour", href: "/products/ks-c/tour/" },
+        { label: "Downloads", href: "/downloads/" },
         { label: "Technical overview", href: "/legal/products/" },
+      ],
+    },
+    {
+      label: "KS_Cloud",
+      href: "/cloud/",
+      children: [
+        { label: "Open KS_Cloud", href: "/cloud/" },
+        { label: "Repositories", href: "/cloud/repos" },
+        { label: "Issues", href: "/cloud/issues" },
+        { label: "Pull requests", href: "/cloud/pulls" },
       ],
     },
     {
       label: "Tours",
       href: "/tours/",
       children: [
-        { label: "KS_C tour", href: "/products/ks-c/tour/" },
-        { label: "KS_Link tour", href: "/products/ks-link/tour/" },
-        { label: "KS_AV tour", href: "/products/ks-av/tour/" },
+        { label: "KS_Code tour", href: "/products/ks-c/tour/" },
         { label: "KANASAKA tour", href: "/company/tour/" },
       ],
     },
     { label: "Downloads", href: "/downloads/" },
-    { label: "KS_Cloud", href: "/cloud/" },
     {
       label: "Security",
       href: "/legal/security/",
@@ -84,9 +91,8 @@
     {
       title: "Products",
       links: [
-        { label: "KS_C", href: "/products/ks-c/" },
-        { label: "KS_Link", href: "/products/ks-link/" },
-        { label: "KS_AV", href: "/products/ks-av/" },
+        { label: "KS_Code", href: "/products/ks-c/" },
+        { label: "KS_Cloud", href: "/cloud/" },
         { label: "Tours", href: "/tours/" },
         { label: "Downloads", href: "/downloads/" },
         { label: "Technical overview", href: "/legal/products/" },
@@ -121,14 +127,13 @@
 
   // The menu's two side columns (the left one is NAV): what to walk through, and the links people look for.
   var MENU_TOURS = [
-    { label: "KS_C", href: "/products/ks-c/tour/", note: "The coding agent, one idea per screen." },
-    { label: "KS_Link", href: "/products/ks-link/tour/", note: "The encrypted messenger." },
-    { label: "KS_AV", href: "/products/ks-av/tour/", note: "The antivirus in design." },
+    { label: "KS_Code", href: "/products/ks-c/tour/", note: "The coding agent, one idea per screen." },
     { label: "KANASAKA", href: "/company/tour/", note: "The five principles we build by." },
   ];
   var MENU_QUICK = [
-    { label: "Downloads", href: "/downloads/" },
+    { label: "KS_Code", href: "/products/ks-c/" },
     { label: "KS_Cloud", href: "/cloud/" },
+    { label: "Downloads", href: "/downloads/" },
     { label: "Changelog", href: "/changelog/" },
     { label: "System status", href: "/support/system-status/" },
     { label: "Report a vulnerability", href: "/legal/security/disclosure/" },
@@ -229,11 +234,11 @@
   // view-transition-name, so going between the site and Code animates the old set out and the new one in (and two site pages, or two
   // Code pages, share their names and do not animate at all).
   var SITE_ENTRIES = [
-    ["/products/", "Products"],
+    ["/products/ks-c/", "KS_Code"],
     ["/cloud/", "KS_Cloud"],
+    ["/downloads/", "Downloads"],
     ["/legal/security/", "Security"],
     ["/support/", "Support"],
-    ["/company/", "Company"],
   ];
   var CODE_ENTRIES = [
     ["/cloud/", "Home"],

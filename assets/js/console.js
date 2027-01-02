@@ -529,22 +529,21 @@
   // empty prompt it recommends: things you ran recently, pages related to the
   // one you are on, then the usual starting points.
   var RELATED = {
-    "/": ["/products/ks-c/", "/downloads/", "/legal/security/"],
-    "/products/": ["/products/ks-c/", "/products/ks-link/", "/downloads/"],
-    "/products/ks-c/": ["/downloads/", "/legal/security/", "/legal/products/"],
-    "/products/ks-link/": ["/downloads/", "/legal/security/", "/legal/products/"],
-    "/downloads/": ["/products/ks-c/", "/products/ks-link/", "/legal/security/"],
-    "/legal/security/": ["/legal/privacy/", "/products/ks-link/", "/support/contact/"],
+    "/": ["/products/ks-c/", "/cloud/", "/downloads/"],
+    "/products/": ["/products/ks-c/", "/cloud/", "/downloads/"],
+    "/products/ks-c/": ["/cloud/", "/downloads/", "/legal/products/"],
+    "/downloads/": ["/products/ks-c/", "/cloud/", "/legal/security/"],
+    "/legal/security/": ["/legal/privacy/", "/products/ks-c/", "/support/contact/"],
     "/legal/": ["/legal/privacy/", "/legal/terms/", "/legal/impressum/"],
     "/company/": ["/company/about/", "/support/contact/", "/legal/security/"],
-    "/company/about/": ["/products/ks-c/", "/support/contact/", "/legal/impressum/"],
-    "/support/contact/": ["/company/about/", "/legal/security/", "/products/ks-link/"],
+    "/company/about/": ["/products/ks-c/", "/cloud/", "/legal/impressum/"],
+    "/support/contact/": ["/company/about/", "/legal/security/", "/products/ks-c/"],
     "/support/": ["/support/faq/", "/support/system-status/", "/support/contact/"],
     "/support/faq/": ["/support/contact/", "/downloads/", "/legal/security/"],
     "/support/system-status/": ["/support/faq/", "/support/contact/", "/downloads/"],
-    "/changelog/": ["/company/about/", "/products/ks-link/", "/legal/security/"],
+    "/changelog/": ["/company/about/", "/products/ks-c/", "/legal/security/"],
   };
-  var STARTERS = ["/products/ks-c/", "/products/ks-link/", "/downloads/", "/legal/security/", "/company/about/", "/support/contact/"];
+  var STARTERS = ["/products/ks-c/", "/cloud/", "/downloads/", "/legal/security/", "/company/about/", "/support/contact/"];
   var COMMAND_ITEMS = [
     ["theme dark", "Switch to the dark theme"],
     ["theme light", "Switch to the light theme"],

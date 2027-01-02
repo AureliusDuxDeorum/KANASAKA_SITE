@@ -19,7 +19,7 @@ const ROOT_FILES = new Set([
 const ROOT_DIRS = new Set([
   ".github", ".well-known", "account", "admin", "assets", "changelog", "company", "developers", "docs",
   "downloads", "forgot-password", "functions", "legal", "link", "login", "media", "migrations", "products",
-  "register", "repos", "research", "connect", "cloud", "code-app", "reset-password", "scripts", "stocks", "support", "tests", "tours", "verify",
+  "register", "repos", "research", "connect", "cloud", "code-app", "hub", "reset-password", "scripts", "stocks", "support", "tests", "tours", "verify",
 ]);
 
 test("only known files and folders sit at the repo root", () => {
@@ -37,7 +37,7 @@ test("_routes.json covers every path the guard blocks, plus /api/*", () => {
   assert.equal(routes.version, 1);
   assert.ok(routes.include.includes("/api/*"), "/api/* must stay routed so the API middleware runs");
   assert.ok(routes.include.length <= 100);
-  const probes = ["/schema.sql", "/wrangler.toml", "/package.json", "/ARD.txt", "/functions/lib/auth.js", "/migrations/003_profile.sql", "/docs/SECURITY.md", "/tests/helpers.mjs", "/scripts/stamp-version.mjs", "/.github/workflows/ci.yml"];
+  const probes = ["/schema.sql", "/wrangler.toml", "/package.json", "/ARD.txt", "/functions/lib/auth.js", "/migrations/003_profile.sql", "/docs/SECURITY.md", "/tests/helpers.mjs", "/scripts/stamp-version.mjs", "/.github/workflows/ci.yml", "/hub/src/index.js", "/hub/wrangler.toml"];
   const covers = (p) => routes.include.some((rule) => (rule.endsWith("/*") ? p.startsWith(rule.slice(0, -1)) : p === rule));
   for (const p of probes) {
     assert.ok(isBlockedPath(p), p + " should be blocked");
@@ -47,7 +47,7 @@ test("_routes.json covers every path the guard blocks, plus /api/*", () => {
 
 test("the guard answers 404 for repo files and passes everything else on", async () => {
   const ctx = (p) => ({ request: new Request("https://kanasaka.com" + p), next: async () => new Response("ok") });
-  for (const p of ["/schema.sql", "/wrangler.toml", "/docs/SECURITY.md", "/Docs/Security.md", "/functions/lib/auth.js", "/tests/", "/%73chema.sql", "/ARD.txt", "//schema.sql"]) {
+  for (const p of ["/schema.sql", "/wrangler.toml", "/docs/SECURITY.md", "/Docs/Security.md", "/functions/lib/auth.js", "/tests/", "/%73chema.sql", "/ARD.txt", "//schema.sql", "/hub/src/index.js", "/hub/wrangler.toml"]) {
     const res = await onRequest(ctx(p));
     assert.equal(res.status, 404, p);
     assert.equal(res.headers.get("x-robots-tag"), "noindex");

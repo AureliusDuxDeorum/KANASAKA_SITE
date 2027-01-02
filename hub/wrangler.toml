@@ -1,0 +1,83 @@
+# KS_Cloud hub: its own Worker, not part of the Pages site, with no public address. kanasaka.com reaches it through a service
+# binding (KSD_HUB) after signing the caller in. Source lives in KANASAKA_SITE/hub. The deployed Worker name stays ks-d-hub.
+# It is deployed; the one-time setup it needed:
+#   npx wrangler r2 bucket create kanasaka-ksd-repos
+#   npx wrangler secret put HUB_INTERNAL_KEY      (the same value as the site's KSD_HUB_KEY)
+#   npx wrangler secret put HUB_SECRETS_KEY       (64 random hex characters; seals Actions secrets. Losing it loses every repo's secrets)
+#   npx wrangler deploy
+# Every deploy that changes cloud tasks (src/cloud-tasks.js, src/cloudtask-do.js, container/ksc-agent.mjs): let running cloud tasks
+# finish (or pause them) before deploying the hub. A container keeps the agent bundle it started with; the hub answers an older one's
+# events protocol (no `x-ksc-events` header) as before, but a task mid-run across a deploy can still meet a brief or a refusal it was
+# not built for. The hub and its container bundle go out together.
+name = "ks-d-hub"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+
+[vars]
+# REPO_QUOTA_BYTES = "1073741824"
+# REPOS_PER_ACCOUNT = "100"
+# RUNNER_MONTH_SECONDS = "36000"     runner time per account per month
+# RUNNER_MAX_RUNNING = "2"           jobs at once per account
+# RUNNER_MAX_SECONDS = "840"         one job's longest run
+# RUNNER_INSTANCE = "standard-1"
+# RUNNER_ALLOW_HOSTS = "registry.npmjs.org,pypi.org,..."   replaces the default download allow-list
+# OSV_URL = "https://api.osv.dev"   the advisory database the dependency audit asks (deps.js)
+
+[[durable_objects.bindings]]
+name = "REPO"
+class_name = "Repo"
+
+[[durable_objects.bindings]]
+name = "ACCOUNT"
+class_name = "Account"
+
+[[durable_objects.bindings]]
+name = "RUNNER"
+class_name = "Runner"
+
+[[durable_objects.bindings]]
+name = "INBOX"
+class_name = "Inbox"
+
+[[durable_objects.bindings]]
+name = "CLOUD_TASK"
+class_name = "CloudTask"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Repo", "Account"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Runner"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["Inbox"]
+
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["CloudTask"]
+
+# The runner (step 3): one container per job, durable_object scheduling. Deploying builds this image, so Docker must be running.
+[[containers]]
+class_name = "Runner"
+scheduling_policy = "durable_object"
+
+[containers.images.base]
+dockerfile = "./container/Dockerfile"
+
+# Cloud tasks (src/cloudtask-do.js): one container per task, the same image (it carries KS_C's agent, container/ksc-agent.mjs).
+[[containers]]
+class_name = "CloudTask"
+scheduling_policy = "durable_object"
+
+[containers.images.base]
+dockerfile = "./container/Dockerfile"
+
+[[r2_buckets]]
+binding = "REPOS"
+bucket_name = "kanasaka-ksd-repos"

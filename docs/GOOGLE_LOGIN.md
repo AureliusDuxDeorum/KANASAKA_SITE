@@ -42,15 +42,7 @@ The `st_` prefix keeps the two apps apart: `/api/ks-link/google-poll` refuses a 
 
 ## KS_D desktop app
 
-KS_D signs in with Google the same way, but ends with an **app session** (the bearer token `/api/app/login` returns, for one device, client `ks-d`), not a website cookie and not a code to redeem. It uses the app endpoints, so it never touches the website's single-session rule.
-
-| Step | What happens |
-| --- | --- |
-| `POST /api/app/google/begin` | `{ code_challenge }`; returns `{ request, url }`. The request id is prefixed `kd_`; 15 attempts per address per 15 minutes |
-| browser | the person opens `url` (the normal `/api/auth/google/start?app=...`), signs in with Google, gives a two-factor code or chooses an account ID if the account needs it, and lands on `/products/ks-d/connected/` |
-| `POST /api/app/google/poll` | `{ request, code_verifier, device }`; `pending`, `expired`, or `approved` with `{ token, expiresAt, profile, plan }` exactly as `/api/app/login` answers |
-
-The `kd_` prefix keeps the three apps apart: `/api/ks-link/google-poll` and `/api/auth/google/app-poll` refuse a `kd_` request, and `/api/app/google/poll` refuses theirs. Needs only `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and migration 021 (app sessions). Events: `ksd_google_begin`, `login_success` with `method: app:ks-d-google`. Password sign-in for KS_D uses `/api/app/login` with `client: "ks-d"`.
+KS_D is closed. New Google and password sign-ins for client `ks-d` are refused. A leftover `kd_` Google request is treated as expired and cannot create a session.
 
 ## Not covered
 
@@ -58,5 +50,5 @@ The KS_Link app sign-in (`/api/ks-link/login`) is still email + password, so a G
 
 ## KS_Mesh hub
 
-KS_Mesh signs in the same way KS_D does, as an app with its own client name, so its device shows in the account's device list as "KS_Mesh (<host>)" and the person can remove it there. `POST /api/app/google/begin` takes `{ code_challenge, client: "ks-mesh" }`; the request id is prefixed `km_` and is collected at the same `/api/app/google/poll`, which creates the session for the client the prefix names (a `kd_` request makes a `ks-d` session, a `km_` request a `ks-mesh` one, and neither can be collected as the other). The browser lands on `/products/ks-mesh/connected/`. `begin` without a `client` is KS_D's, exactly as before. Events: `ksmesh_google_begin` (its own per-address allowance of 15 in 15 minutes), `login_success` with `method: app:ks-mesh-google`. `/api/ks-link/google-poll` refuses `km_` requests as it refuses `kd_` and `st_` ones.
+KS_Mesh signs in as an app with its own client name, so its device shows in the account's device list as "KS_Mesh (<host>)" and the person can remove it there. `POST /api/app/google/begin` takes `{ code_challenge, client: "ks-mesh" }`; the request id is prefixed `km_` and is collected at the same `/api/app/google/poll`, which creates the session for the client the prefix names (a `km_` request a `ks-mesh` one). The browser lands on `/products/ks-mesh/connected/`. `begin` without a `client` is refused. Events: `ksmesh_google_begin` (its own per-address allowance of 15 in 15 minutes), `login_success` with `method: app:ks-mesh-google`. `/api/ks-link/google-poll` refuses `km_` requests as it refuses `kd_` and `st_` ones.
 

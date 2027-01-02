@@ -306,7 +306,7 @@
   function loadConsole() {
     if (window.KanasakaConsole || window.__ksConsoleLoading) return;
     window.__ksConsoleLoading = true;
-    loadScript("/assets/js/console.js?v=1a285f2f");
+    loadScript("/assets/js/console.js?v=7cfb0835");
   }
 
   function loadLogoAnimation() {
@@ -327,7 +327,7 @@
         return;
       }
 
-      loadScript("/assets/js/tos.js?v=9c3155c7").then(resolve);
+      loadScript("/assets/js/tos.js?v=b83fd256").then(resolve);
     });
   }
 
@@ -349,7 +349,7 @@
           return loadScript("/assets/js/wire-font.js?v=e68f9123");
         })
         .then(function () {
-          return loadScript("/assets/js/hero-wire.js?v=46cb912c");
+          return loadScript("/assets/js/hero-wire.js?v=d69d7f3e");
         })
         .then(resolve);
     });
@@ -396,7 +396,7 @@
 
     // The shell data normally arrives with its own <script> tag; this is the
     // fallback for a page that lacks it.
-    if (!window.KanasakaShell) await loadScript("/assets/js/shell.js?v=0aea3a71");
+    if (!window.KanasakaShell) await loadScript("/assets/js/shell.js?v=da6079f6");
 
     // Header and footer first: the session check is a network call, and the
     // page used to sit without its header until it came back. The sign-in

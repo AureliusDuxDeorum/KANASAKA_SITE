@@ -76,9 +76,10 @@ test("code: the routes are the plan's", () => {
 test("code: the app's source is never published, and its pages are not in the sitemap", () => {
   assert.equal(isBlockedPath("/code-app/src/main.jsx"), true);
   assert.equal(isBlockedPath("/CODE-APP/src/lib.js"), true);
+  assert.equal(isBlockedPath("/hub/src/index.js"), true);
   assert.equal(isBlockedPath("/cloud/"), false);
   const routes = JSON.parse(fs.readFileSync(path.join(ROOT, "_routes.json"), "utf8")).include;
-  for (const r of ["/cloud", "/cloud/*", "/code", "/code/*", "/code-app/*"]) assert.ok(routes.includes(r), r);
+  for (const r of ["/cloud", "/cloud/*", "/code", "/code/*", "/code-app/*", "/hub/*"]) assert.ok(routes.includes(r), r);
   assert.doesNotMatch(fs.readFileSync(path.join(ROOT, "sitemap.xml"), "utf8"), /kanasaka\.com\/(?:code|cloud)\//);
 });
 
@@ -133,7 +134,7 @@ test("code: website integration -- the old Repos page leads into Code, Account S
   const settings = fs.readFileSync(path.join(ROOT, "account/settings/index.html"), "utf8");
   assert.match(settings, /<a [^>]*class="settings-nav-item"[^>]*href="\/cloud\/settings"|<a [^>]*href="\/cloud\/settings"[^>]*class="settings-nav-item"/);
   // One-way dependency: nothing outside the app's own files reaches into it.
-  const outside = execSync("git ls-files -- '*.js' '*.mjs' '*.html'", { cwd: ROOT, encoding: "utf8" }).split("\n").filter((f) => f && !f.startsWith("code-app/") && !f.startsWith("tests/") && !f.startsWith("scripts/") && f !== "cloud/index.html" && !f.startsWith("assets/code/"));
+  const outside = execSync("git ls-files -- '*.js' '*.mjs' '*.html'", { cwd: ROOT, encoding: "utf8" }).split("\n").filter((f) => f && !f.startsWith("code-app/") && !f.startsWith("hub/") && !f.startsWith("tests/") && !f.startsWith("scripts/") && f !== "cloud/index.html" && !f.startsWith("assets/code/"));
   const uses = /(?:from\s+|import\(\s*|require\(\s*|src=)["'][^"']*(?:code-app\/|assets\/code\/)/;
   for (const f of outside) assert.ok(!uses.test(fs.readFileSync(path.join(ROOT, f), "utf8")), f);
 });

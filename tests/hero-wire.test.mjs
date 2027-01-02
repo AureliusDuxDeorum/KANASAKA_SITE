@@ -106,7 +106,7 @@ test("one loop runs every stage in order and tracks the four products", () => {
     }
   }
   assert.deepEqual(seen.slice(0, 9), ["TESSERACT", "FOLD", "RESOLVE", "KANASAKA", "SPLIT", "FUSE", "REFORM", "UNFOLD", "TESSERACT"]);
-  assert.deepEqual([...products].sort(), ["KS_C", "KS_K", "KS_LINK", "KS_UNIFY"]);
+  assert.deepEqual([...products].sort(), ["KS_Cloud", "KS_Code", "KS_K", "KS_UNIFY"]);
 });
 
 test("hero-wire never draws a NaN and never jumps between frames, including at the loop point", () => {
@@ -137,7 +137,7 @@ test("hero-wire uses short centred labels on a phone", () => {
   const run = runHero({ width: 390, height: 780 });
   const names = new Set();
   for (const frame of stepFrames(run, 18.6)) for (const t of labels(frame)) if (/^\/\/KS_/.test(t)) names.add(t);
-  assert.deepEqual([...names].sort(), ["//KS_C", "//KS_K", "//KS_LINK", "//KS_UNIFY"]);
+  assert.deepEqual([...names].sort(), ["//KS_Cloud", "//KS_Code", "//KS_K", "//KS_UNIFY"]);
 });
 
 test("hero-wire survives pointer movement", () => {
@@ -213,10 +213,10 @@ test("the first screen holds the headline, one plain sentence and two actions; t
   const hero = html.slice(html.indexOf('<section class="hero-wire"'), html.indexOf("</section>", html.indexOf('<section class="hero-wire"')));
   const detail = html.slice(html.indexOf('<section class="section hero-detail"'));
   assert.ok(hero.includes("KANASAKA, software and AI."));
-  assert.ok(hero.includes("hero-lede") && hero.includes('href="/products/ks-c/"') && hero.includes('href="/downloads/"'), "a sentence and two actions on the first screen");
+  assert.ok(hero.includes("hero-lede") && hero.includes('href="/products/ks-c/"') && hero.includes('href="/cloud/"'), "a sentence and two actions on the first screen");
   assert.equal((hero.match(/class="button/g) || []).length, 2, "two actions, no more");
-  for (const later of ["Download KS_C", "Beta"]) assert.ok(!hero.includes(later), "not in the hero: " + later);
-  for (const here of ["KS_C 2.0", "KS_Link alpha", "KS_AV pre-alpha"]) assert.ok(detail.slice(0, detail.indexOf("</section>")).includes(here), "after the hero: " + here);
+  for (const later of ["Download KS_Code", "Beta"]) assert.ok(!hero.includes(later), "not in the hero: " + later);
+  for (const here of ["KS_Code 2.0", "KS_Cloud"]) assert.ok(detail.slice(0, detail.indexOf("</section>")).includes(here), "after the hero: " + here);
   assert.ok(!hero.includes("scroll-hint"), "no scroll mark in the hero");
   assert.ok(html.includes('id="hero-detail"'));
 });

@@ -1,6 +1,5 @@
-// The KS_D repo tools the KANASAKA MCP endpoint offers (KS_D ADR 0008), and the least tier of grant each needs. Unlike the Vault tools (ksd-tools.js,
-// answered by the person's own computer), these are answered online by the KS_D hub: the person's computer can be off.
-// An agent commits only to its own branches (agent/<id>/...); merging into main is the person's step, on the Repos page.
+// The KS_Cloud repo tools the KANASAKA MCP endpoint offers, and the least tier of grant each needs. They are answered online by the hub:
+// the person's computer can be off. An agent commits only to its own branches (agent/<id>/...); merging into main is the person's step.
 
 const repo = { type: "string", description: "The repo's name, or owner/name for an organization's repo (as list_repos gives it)." };
 const ref = { type: "string", description: "A branch name or commit id. Default: the main branch." };
@@ -80,3 +79,5 @@ export const REPO_TIERS = {
   repo_exec_kill: "admin",
   repo_exec_artifact: "read",
 };
+
+export const TIER_RANK = { read: 1, write: 2, admin: 3 };

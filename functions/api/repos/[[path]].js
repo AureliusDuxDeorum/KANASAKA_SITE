@@ -14,7 +14,7 @@ export async function onRequest({ request, env, params }) {
     const bad = requireSameOrigin(request, env);
     if (bad) return bad;
   }
-  const { user } = await ownerFrom(request, env);
+  const { user } = await ownerFrom(request, env, []);
   if (!user) return errorResponse("Log in to see your repos.", 401);
   const sub = [].concat(params.path || []).join("/");
   if (!ALLOWED.test(sub)) return errorResponse("Not found.", 404);

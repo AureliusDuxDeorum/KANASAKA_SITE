@@ -73,11 +73,6 @@
         if (data.pages) fill("pages", String(data.pages));
       })
       .catch(function () {});
-    getJson("/api/ks-link-updater/version.json")
-      .then(function (data) {
-        if (data.version) fill("ks-link-version", "v" + data.version);
-      })
-      .catch(function () {});
   }
 
   // A film that autoplays is motion: with motion off (the OS or the account setting) or data saver on, it stays a still.

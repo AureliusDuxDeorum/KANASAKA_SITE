@@ -20,3 +20,7 @@ jobs:
       # without running any package's install scripts.
       - run: npm ci --ignore-scripts
       - run: npm test
+      - run: npm ci --ignore-scripts
+        working-directory: hub
+      - run: npm test
+        working-directory: hub

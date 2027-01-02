@@ -99,9 +99,10 @@ const pollApp = (env, request, verifier = VERIFIER) => post(appPoll, env, "/api/
 test("ks-mesh is an allowed app client, and the others are unchanged", () => {
   assert.equal(normalizeClient("ks-mesh"), "ks-mesh");
   assert.equal(normalizeClient(" KS-MESH "), "ks-mesh");
-  for (const c of ["ks-c1", "ks-c1-mobile", "ks-d", "ks-aim", "ks-stocks"]) assert.ok(APP_CLIENTS.has(c), c);
+  for (const c of ["ks-c1", "ks-c1-mobile", "ks-aim", "ks-stocks"]) assert.ok(APP_CLIENTS.has(c), c);
+  assert.equal(normalizeClient("ks-d"), null);
   assert.equal(normalizeClient("ks-mesh-evil"), null);
-  assert.equal(APP_CLIENTS.size, 6);
+  assert.equal(APP_CLIENTS.size, 5);
 });
 
 test("a password sign-in for client ks-mesh makes a ks-mesh session that shows in the device list", async () => {
@@ -116,10 +117,10 @@ test("a password sign-in for client ks-mesh makes a ks-mesh session that shows i
   assert.ok(JSON.stringify(devices).includes("KS_Mesh (intranet-hub)"));
 });
 
-test("begin without a client is KS_D's, with ks-mesh is Mesh's, and any other client is refused", async () => {
+test("begin requires an explicit remaining client; ks-d and a missing client are refused", async () => {
   const env = googleEnv();
-  assert.match((await beginAs(env)).request, /^kd_/, "no client means KS_D, as before");
-  assert.match((await beginAs(env, "ks-d")).request, /^kd_/);
+  assert.equal((await post(appBegin, env, "/api/app/google/begin", { code_challenge: await challenge() })).status, 400, "no client is refused");
+  assert.equal((await post(appBegin, env, "/api/app/google/begin", { code_challenge: await challenge(), client: "ks-d" })).status, 400);
   const mesh = await beginAs(env, "ks-mesh");
   assert.match(mesh.request, /^km_/);
   assert.match(mesh.url, /^https:\/\/kanasaka\.com\/api\/auth\/google\/start\?app=km_/);
@@ -127,8 +128,7 @@ test("begin without a client is KS_D's, with ks-mesh is Mesh's, and any other cl
   assert.match((await beginAs(env, "ks-aim")).request, /^ka_/, "and so does KS_AIM");
   for (const bad of ["ks-link", "KS-MESH", "", "x".repeat(40), 7, null]) {
     const res = await post(appBegin, env, "/api/app/google/begin", { code_challenge: await challenge(), client: bad });
-    if (bad === null || bad === "") assert.match((await json(res)).request, /^kd_/, `${JSON.stringify(bad)} is treated as no client`);
-    else assert.equal(res.status, 400, `${JSON.stringify(bad)} is refused`);
+    assert.equal(res.status, 400, `${JSON.stringify(bad)} is refused`);
   }
 });
 
@@ -154,15 +154,9 @@ test("Google for Mesh: the site asks for the code in the browser, then an app se
   });
 });
 
-test("a request for KS_D still makes a ks-d session when Mesh exists", async () => {
+test("ks-d is no longer a Google app client", async () => {
   const env = googleEnv();
-  await userWithGoogle(env);
-  await withGoogle(async () => {
-    const b = await beginAs(env, "ks-d");
-    await browser(env, b);
-    assert.equal((await json(await pollApp(env, b.request))).status, "approved");
-    assert.equal((await env.DB.prepare("SELECT client FROM app_sessions").first()).client, "ks-d");
-  });
+  assert.equal((await post(appBegin, env, "/api/app/google/begin", { code_challenge: await challenge(), client: "ks-d" })).status, 400);
 });
 
 test("the four apps cannot collect each other's Google sign-ins", async () => {
@@ -187,7 +181,7 @@ test("Mesh's begin is limited per address on its own, so KS_D's allowance is not
   const env = googleEnv();
   for (let i = 0; i < 15; i++) assert.equal((await post(appBegin, env, "/api/app/google/begin", { code_challenge: await challenge(), client: "ks-mesh" })).status, 200);
   assert.equal((await post(appBegin, env, "/api/app/google/begin", { code_challenge: await challenge(), client: "ks-mesh" })).status, 429);
-  assert.equal((await post(appBegin, env, "/api/app/google/begin", { code_challenge: await challenge() })).status, 200, "KS_D from the same address is not limited by Mesh's use");
+  assert.equal((await post(appBegin, env, "/api/app/google/begin", { code_challenge: await challenge(), client: "ks-c1" })).status, 200, "KS_C1 from the same address is not limited by Mesh's use");
 });
 
 test("the Mesh console's second step is made once, on the site; asking the poll for another is ignored", async () => {
@@ -206,11 +200,11 @@ test("the Mesh console's second step is made once, on the site; asking the poll 
   });
 });
 
-test("Google with forceSecondStep from KS_D's request is ignored: only the console may ask for it", async () => {
+test("Google with forceSecondStep from KS_AIM's request is ignored: only the console may ask for it", async () => {
   const env = googleEnv();
   await userWithGoogle(env);
   await withGoogle(async () => {
-    const b = await beginAs(env);
+    const b = await beginAs(env, "ks-aim");
     await browser(env, b);
     const body = await json(await post(appPoll, env, "/api/app/google/poll", { request: b.request, code_verifier: VERIFIER, device: "d", forceSecondStep: true }));
     assert.equal(body.status, "approved");

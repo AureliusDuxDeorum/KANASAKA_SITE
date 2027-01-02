@@ -70,7 +70,7 @@ assets/js/account-wire.js   Account Settings: the account ID as a solid wirefram
 assets/css/settings.css     Account Settings layout: void column on the left, content without cards on the right.
 assets/js/hero-wire.js      Home hero: one wireframe on a 2D canvas, no libraries, looping every 23 s (mark held 6 s): tesseract ->
                             fold (4th axis collapses) -> KS mark (extruded from ks-horizontal.svg) -> four product
-                            segments (KS_C, KS_Link, KS_K, KS_Unify) -> fuse -> unfold. 768 line segments matched
+                            segments (KS_Code, KS_Link, KS_K, KS_Unify) -> fuse -> unfold. 768 line segments matched
                             one to one along a continuous path; each transition interpolates endpoints. HUD: bracket
                             box, dashed crosshair lines, label with a live stage parameter. Pointer tilt. Pauses off
                             screen / hidden tab; motion off = one still frame of the mark; "reduced" = half speed.
@@ -131,7 +131,7 @@ docs/SECURITY.md            Security overview: controls in place, findings fixed
 .well-known/security.txt, robots.txt  Disclosure contact; keeps account/auth/api paths out of indexes.
 scripts/check-waf-rules.mjs WAF audit vs docs/CLOUDFLARE_WAF.md
 scripts/publish-ks-link-update.mjs  Upload a KS_Link installer/manifest to R2
-scripts/publish-ks-c.mjs    Upload a KS_C installer (and the version record) to R2
+scripts/publish-ks-c.mjs    Upload a KS_Code installer (and the version record) to R2
 docs/R2_INSTALLERS.md       R2 bucket setup + upload instructions
 docs/WAF_STATUS.txt         Last WAF audit output (scripts/check-waf-rules.mjs)
 docs/CLOUDFLARE_WAF.md      WAF rule documentation
@@ -600,12 +600,12 @@ Platforms: windows-x86_64 (.exe), linux-deb, linux-rpm, linux-appimage, android 
 R2 bucket: kanasaka-installers (same bucket other products use), shared binding INSTALLERS
 Upload: node scripts/publish-ks-link-update.mjs <platform> <file> [notes] (see docs/R2_INSTALLERS.md)
 
-KS_C (the coding agent; its app repo is KS_C1) has plain public downloads, no updater manifest, at /downloads/#ks-c:
+KS_Code (the coding agent; its app repo is KS_C1) has plain public downloads, no updater manifest, at /downloads/#ks-c:
 GET /api/ks-c/download/{platform} — streams the installer from R2, no auth (functions/api/ks-c/[[catchall]].js)
 GET /api/ks-c/version.json — { version, notes, pub_date, downloads } from installers/ks-c/version.json
 Platforms: windows-exe, windows-msi, linux-deb, linux-rpm, linux-appimage (R2 keys under installers/ks-c/, see docs/R2_INSTALLERS.md)
 Upload: node scripts/publish-ks-c.mjs <platform> <file> [version] [notes]
-KS_C's own signed updates come from its release host, not from this site.
+KS_Code's own signed updates come from its release host, not from this site.
 The 60-second film is served from R2 (media/videos/ks-c-ad-60s.mp4) by functions/api/media/[[catchall]].js at /api/media/<name>
 (Range support; names are lowercase a-z0-9-). It is the untouched original remuxed with +faststart (104 MB; Pages caps static
 files at 25 MiB). Upload: node scripts/publish-video.mjs ks-c-ad-60s.mp4 <file>. The page shows its poster until uploaded.
@@ -711,13 +711,13 @@ Full notes: KS_Link docs/ARCHITECTURE.md section 9. Privacy policy must disclose
             tests/remote-relay.test.mjs. Deploy steps (Worker first, then the dashboard binding) in docs/REMOTE_RELAY.md; WAF note in
             docs/CLOUDFLARE_WAF.md.
 2026-11-23  Migration 021_app_sessions.sql run on remote D1 (kanasaka-auth): the app_sessions table is live, so native-app sign-in
-            (/api/app/*, used by KS_C) can work once the site with those endpoints is deployed.
-2026-11-23  KS_C added to the site (1.10.0): /products/ks-c/ with the 60 s film (poster and showcase images in
+            (/api/app/*, used by KS_Code) can work once the site with those endpoints is deployed.
+2026-11-23  KS_Code added to the site (1.10.0): /products/ks-c/ with the 60 s film (poster and showcase images in
             assets/images/products; the film itself is in R2), first in the home page product strip, in the nav/footer data (assets/js/shell.js) and the
-            terminal routes, a KS_C table on /downloads/, /api/ks-c/* downloads and scripts/publish-ks-c.mjs, FAQ, Security page and
-            technical overview sections. Terms v7 (new Section 15 KS_C; Governing Law and Contact are now 16 and 17), Privacy Section 12
-            KS_C (Changes and Contact are 13 and 14), Cookie Policy line; effective 2026-11-23. No-billing guard no longer lists "ollama"
-            (it only caught KS Stocks leftovers; KS_C names Ollama as a supported local server). Pushed to main 2026-11-23 (662383d).
+            terminal routes, a KS_Code table on /downloads/, /api/ks-c/* downloads and scripts/publish-ks-c.mjs, FAQ, Security page and
+            technical overview sections. Terms v7 (new Section 15 KS_Code; Governing Law and Contact are now 16 and 17), Privacy Section 12
+            KS_Code (Changes and Contact are 13 and 14), Cookie Policy line; effective 2026-11-23. No-billing guard no longer lists "ollama"
+            (it only caught KS Stocks leftovers; KS_Code names Ollama as a supported local server). Pushed to main 2026-11-23 (662383d).
             Installer buttons on /downloads/ are disabled until the installers are uploaded to R2; publishing a legal notice for Terms v7
             is the operator's call (docs/LEGAL_NOTICES.md).
 2026-11-19  App sessions for native apps (KS_C1): /api/app/login, /two-factor, /two-factor-send, /session, /logout, /devices; migration

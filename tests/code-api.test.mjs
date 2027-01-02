@@ -70,6 +70,13 @@ async function world() {
   return { env, hub, people, max: as("max"), lena: as("lena"), louisa: as("louisa") };
 }
 
+test("code: spoofed hub headers from the public internet never reach the hub", async () => {
+  const w = await world();
+  const r = await code({ request: req("/api/code/repos", { headers: { "x-ksd-key": "k", "x-ksd-account": "u999", "x-ksd-access": "admin" } }), env: w.env, params: { path: ["repos"] } });
+  assert.equal(r.status, 401);
+  assert.equal(w.hub.calls.length, 0);
+});
+
 test("code: a personal repo starts with its README, .ksignore and a filled-in license, in the chosen hash format", async () => {
   const w = await world();
   const r = await w.max("POST", "repos", { name: "site", description: "The site", readme: true, ignore: "node", license: "MIT", format: "sha256" });
@@ -463,10 +470,10 @@ test("code settings: connections list your agents' grants and repos; revoking en
 
 test("code settings: signed-in apps are listed and signed out one by one, only your own", async () => {
   const w = await world();
-  const add = (id, userId) => w.env.DB.prepare("INSERT INTO app_sessions (token_hash, id, user_id, client, device_label, expires_at) VALUES (?, ?, ?, 'ks-d', 'Laptop', datetime('now', '+1 day'))").bind(`t-${id}`, id, userId).run();
+  const add = (id, userId) => w.env.DB.prepare("INSERT INTO app_sessions (token_hash, id, user_id, client, device_label, expires_at) VALUES (?, ?, ?, 'ks-c1', 'Laptop', datetime('now', '+1 day'))").bind(`t-${id}`, id, userId).run();
   await add("s1", w.people.max.id);
   await add("s2", w.people.lena.id);
-  assert.deepEqual((await w.max("GET", "sessions")).body.sessions.map((s) => [s.id, s.client, s.label]), [["s1", "ks-d", "Laptop"]]);
+  assert.deepEqual((await w.max("GET", "sessions")).body.sessions.map((s) => [s.id, s.client, s.label]), [["s1", "ks-c1", "Laptop"]]);
   assert.equal((await w.max("DELETE", "sessions/s2")).status, 404);
   assert.equal((await w.max("DELETE", "sessions/s1")).status, 200);
   assert.equal((await w.max("GET", "sessions")).body.sessions.length, 0);

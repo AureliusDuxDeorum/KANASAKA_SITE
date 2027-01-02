@@ -56,8 +56,8 @@
 
   // left to right across the mark
   var PRODUCTS = [
-    { name: "KS_C", status: "BETA" },
-    { name: "KS_LINK", status: "ALPHA" },
+    { name: "KS_Code", status: "BETA" },
+    { name: "KS_Cloud", status: "LIVE" },
     { name: "KS_K", status: "SOON" },
     { name: "KS_UNIFY", status: "SOON" },
   ];

@@ -537,7 +537,7 @@ function Notifications({ owner, repo }) {
   );
 }
 
-/** What reaches this repo from outside: agents, git with tokens, KS_D. */
+/** What reaches this repo from outside: agents, git with tokens, KS_Cloud. */
 function Integrations({ owner, repo }) {
   const d = useData(() => api(repoApi(owner, repo, "agents")), `${owner}/${repo}:agents`);
   return (

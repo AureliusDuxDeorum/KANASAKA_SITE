@@ -30,13 +30,7 @@ pages_build_output_dir = "."
 binding = "INSTALLERS"
 bucket_name = "kanasaka-installers"
 
-# KS_D cloud: the encrypted copies of people's databases (create it once: npx wrangler r2 bucket create kanasaka-ksd-cloud).
-# Optional Pages variables: KSD_CLOUD_QUOTA_BYTES (per account, default 5 GiB), KSD_CLOUD_CAP_BYTES (what "full" means in the admin view, default 1 TiB).
-[[r2_buckets]]
-binding = "KSD_CLOUD"
-bucket_name = "kanasaka-ksd-cloud"
-
-# KS_D repos (KS_D ADR 0008): the hub Worker (KS_D/hub, deployed on its own), reached only through this binding. Pages secret KSD_HUB_KEY must
+# KS_Cloud repos: the hub Worker (hub/, deployed on its own as ks-d-hub), reached only through this binding. Pages secret KSD_HUB_KEY must
 # equal the hub's HUB_INTERNAL_KEY. Migration 030_ksd_git_tokens.sql holds the git tokens.
 [[services]]
 binding = "KSD_HUB"

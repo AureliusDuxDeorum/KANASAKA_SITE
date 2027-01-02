@@ -15,6 +15,6 @@ hosts, KS_D's database cloud) is named KS_Cloud. The KS_D desktop app keeps its 
    repo's source code).
 3. **Legal.** Privacy Policy section 13 and the Terms read KS_Cloud; the three Terms copies stay in sync (`tests/terms*`). If the tests
    need a new version for a wording change, it becomes 17 with the effective date.
-4. **Other apps.** KS_D hub (user-facing strings, README), KS_C (the plugin's cloud push and pull, the repo picker's Cloud), KS_Mesh and
+4. **Other apps.** KS_D hub (user-facing strings, README), KS_Code (the plugin's cloud push and pull, the repo picker's Cloud), KS_Mesh and
    KS_AIM (only their mentions of KS_D's cloud).
-5. **Checks.** Site `npm test`, hub tests, the layout test on `/cloud`, KS_C `npm test` and build.
+5. **Checks.** Site `npm test`, hub tests, the layout test on `/cloud`, KS_Code `npm test` and build.

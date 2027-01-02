@@ -114,7 +114,7 @@ test("KS_C1: the browser fallback still completes an app sign-up", async () => {
 
 test("a request from another app never gets the in-app sign-up", async () => {
   const env = env0();
-  const b = await json(await post(begin, env, "/api/app/google/begin", { code_challenge: await s256(VERIFIER), client: "ks-d" }));
+  const b = await json(await post(begin, env, "/api/app/google/begin", { code_challenge: await s256(VERIFIER), client: "ks-mesh" }));
   assert.equal((await finish(env, b.request)).status, 410);
 });
 
@@ -171,10 +171,7 @@ test("KS_C1 sign-ins are confirmed with the code the app shows before Google; ot
     assert.equal(lower.status, 302, "case and a dash do not matter");
     assert.match(lower.headers.get("location"), /^https:\/\/accounts\.google\.com\//);
   }
-  const d = await json(await post(begin, env, "/api/app/google/begin", { code_challenge: await s256(VERIFIER), client: "ks-d" }));
-  assert.equal(d.code, undefined, "KS_D has no code");
-  const u = new URL(d.url);
-  assert.equal((await start({ request: req(u.pathname + u.search, { headers: IP }), env })).status, 302, "KS_D goes straight to Google");
+  assert.equal((await post(begin, env, "/api/app/google/begin", { code_challenge: await s256(VERIFIER), client: "ks-d" })).status, 400, "ks-d is refused");
 });
 
 test("too many wrong codes from one address stop being answered", async () => {

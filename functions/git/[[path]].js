@@ -1,10 +1,9 @@
 // /git/<owner>/<repo>.git/... (and /git/<repo>.git/... for one's own) -- KS_D repos over git's smart HTTP, for people's git and for agents.
 //
-// git sends Basic auth; the password is the credential (the user name is ignored): a git token from the Repos page (ksgt_...), the KS_D app's
-// own session (its git credential helper hands it over for kanasaka.com only), KS_C's short token for one repo (ksst_..., which may push
-// only to task branches ksc/... and its device's backups), or an agent's OAuth
-// access token (ksat_...), which may push only to its own agent/<id>/ branches: in its person's own repos as granted, in an organization's repos
-// as the organization's Agents settings allow (code-agents.js).
+// git sends Basic auth; the password is the credential (the user name is ignored): a git token from the Repos page (ksgt_...), KS_Code's short
+// token for one repo (ksst_..., which may push only to task branches ksc/... and its device's backups), or an agent's OAuth access token
+// (ksat_...), which may push only to its own agent/<id>/ branches: in its person's own repos as granted, in an organization's repos as the
+// organization's Agents settings allow (code-agents.js).
 import { resolveBearer } from "../lib/oauth-mcp.js";
 import { hubAvailable, hubGit, resolveAppGitPassword, resolveGitToken, validRepoName } from "../lib/ksd-hub.js";
 import { agentAccess } from "../lib/code-agents.js";
@@ -20,7 +19,7 @@ const SERVICES = new Set(["info/refs", "git-upload-pack", "git-receive-pack"]);
 function plain(text, status, extra = {}) {
   return new Response(text + "\n", { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...extra } });
 }
-const askForSignIn = () => plain("Sign in with a KS_D git token as the password.", 401, { "WWW-Authenticate": 'Basic realm="KS_D", charset="UTF-8"' });
+const askForSignIn = () => plain("Sign in with a KS_Cloud git token as the password.", 401, { "WWW-Authenticate": 'Basic realm="KS_Cloud", charset="UTF-8"' });
 
 function password(request) {
   const h = request.headers.get("Authorization") || "";
@@ -94,7 +93,7 @@ export async function onRequest({ request, env, params }) {
   }
   const short = await resolveShortGitToken(env, raw);
   if (short) {
-    // Its one repo, at the access the person still has; writing only where KS_C's tasks write.
+    // Its one repo, at the access the person still has; writing only where KS_Code's tasks write.
     const owner = ownerName ? await resolveOwner(env, ownerName) : { kind: "user", userId: short.user.id, key: `u${short.user.id}`, name: "" };
     if (!owner || owner.key !== short.ownerKey || repo.toLowerCase() !== short.repo.toLowerCase()) {
       await logEvent(env, "ksd_git_bad_token", { ip });

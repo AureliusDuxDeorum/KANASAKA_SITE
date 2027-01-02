@@ -1,4 +1,7 @@
 .wrangler/
 node_modules/
+hub/node_modules/
+hub/.wrangler/
+hub/.dev.vars
 _worker.bundle
 .dev.vars

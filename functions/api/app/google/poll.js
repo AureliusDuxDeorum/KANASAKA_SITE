@@ -1,4 +1,4 @@
-// POST /api/app/google/poll -- the KS_D app (or the KS_Mesh hub) asks whether the Google sign-in it began has finished.
+// POST /api/app/google/poll -- a KANASAKA app (KS_C1, KS_Mesh, or KS_AIM) asks whether the Google sign-in it began has finished.
 //   body: { request, code_verifier, device? }
 //   200   { status: "pending" }                       keep asking
 //         { status: "approved", token, expiresAt, profile, plan }   an app session, exactly as /api/app/login answers
@@ -9,7 +9,7 @@
 import { errorResponse, jsonResponse, readJson } from "../../../lib/auth.js";
 import { appSessionsTableExists } from "../../../lib/schema.js";
 import { appPlan, appProfile, cleanDeviceLabel, createAppSession, loadProfileUser } from "../../../lib/app-sessions.js";
-import { collectAppRequest, isKsAimRequest, isKsC1AppRequest, isKsC1MobileRequest, isKsC1Request, isKsMeshRequest, isKsdRequest, signupForAppRequest } from "../../../lib/ks-link-google.js";
+import { collectAppRequest, isKsAimRequest, isKsC1AppRequest, isKsC1MobileRequest, isKsC1Request, isKsMeshRequest, signupForAppRequest } from "../../../lib/ks-link-google.js";
 import { CURRENT_TOS_VERSION } from "../../../lib/terms.js";
 import { approxLocation, clientIp, logAuthEvent, notifyLogin, requireSameOrigin } from "../../../lib/security.js";
 
@@ -27,9 +27,9 @@ export async function onRequestPost({ request, env }) {
   const c1 = isKsC1Request(body.request);
   const phone = isKsC1MobileRequest(body.request);
   const aim = isKsAimRequest(body.request);
-  if (!mesh && !c1 && !phone && !aim && !isKsdRequest(body.request)) return jsonResponse({ status: "expired" });
-  const client = mesh ? "ks-mesh" : c1 ? "ks-c1" : phone ? "ks-c1-mobile" : aim ? "ks-aim" : "ks-d";
-  const appName = mesh ? "KS_Mesh" : c1 ? "KS_C1" : phone ? "KS_C1 Remote" : aim ? "KS_AIM" : "the KS_D app";
+  if (!mesh && !c1 && !phone && !aim) return jsonResponse({ status: "expired" });
+  const client = mesh ? "ks-mesh" : c1 ? "ks-c1" : phone ? "ks-c1-mobile" : "ks-aim";
+  const appName = mesh ? "KS_Mesh" : c1 ? "KS_C1" : phone ? "KS_C1 Remote" : "KS_AIM";
 
   if (!(await appSessionsTableExists(env))) return errorResponse("App sign-in is not available yet. Try again later.", 503);
 

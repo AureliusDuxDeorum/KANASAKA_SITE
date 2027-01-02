@@ -49,7 +49,7 @@ const REPO = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const JOB = /^[a-f0-9]{32}$/;
 const MAX_BODY = 20 * 1024 * 1024;
 const nope = () => errorResponse("Not found.", 404);
-const APP_NAMES = { "ks-d": "KS_D", "ks-c1": "KS_C", "ks-c1-mobile": "KS_C phone" };
+const APP_NAMES = { "ks-c1": "KS_C", "ks-c1-mobile": "KS_C phone" };
 const forbidden = (msg = "You may not do that here.") => errorResponse(msg, 403);
 const fromHub = (r) => jsonResponse(r.body ?? { error: "The repo service did not answer." }, r.body ? r.status : 502);
 
@@ -69,8 +69,8 @@ export async function onRequest({ request, env, params }) {
     const bad = requireSameOrigin(request, env);
     if (bad) return bad;
   }
-  // The site, and the KS_D app and KS_C (desktop and phone) with their own sessions: KS_C picks KS_Cloud repos and runs cloud tasks.
-  const { user, client } = await ownerFrom(request, env, ["ks-d", "ks-c1", "ks-c1-mobile"]);
+  // The site, and KS_C (desktop and phone) with their own sessions: KS_C picks KS_Cloud repos and runs cloud tasks.
+  const { user, client } = await ownerFrom(request, env, ["ks-c1", "ks-c1-mobile"]);
   if (!user) return errorResponse("Log in to use KS_Cloud.", 401);
   const full = await env.DB.prepare("SELECT id, email, account_id, display_name, tos_version FROM users WHERE id = ?").bind(user.id).first();
   // The Terms changed: Code waits until this account has accepted them again (the site shows them).

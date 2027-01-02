@@ -53,5 +53,8 @@ test("every nav and footer link points at a page that exists", () => {
     ...shell.nav.flatMap((s) => [s.href, ...(s.children || []).map((c) => c.href)]),
     ...shell.footer.flatMap((c) => c.links.map((l) => l.href)),
   ];
-  for (const href of hrefs) assert.ok(targets.has(href), href + " has no page");
+  for (const href of hrefs) {
+    if (href.startsWith("/cloud/") && href !== "/cloud/") continue; // KS_Cloud SPA routes, served by cloud/index.html
+    assert.ok(targets.has(href), href + " has no page");
+  }
 });

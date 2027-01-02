@@ -12,7 +12,7 @@ test("the macOS row is greyed out and not a link", () => {
   const row = html.match(/<li>\s*<span class="index-row is-unavailable"[\s\S]*?<\/li>/);
   assert.ok(row, "a macOS row exists");
   assert.match(row[0], /aria-disabled="true"/);
-  assert.match(row[0], /KS_C for macOS/);
+  assert.match(row[0], /KS_Code for macOS/);
   assert.doesNotMatch(row[0], /<a\b|href=/);
 });
 

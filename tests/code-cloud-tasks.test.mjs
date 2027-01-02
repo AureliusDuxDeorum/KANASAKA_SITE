@@ -111,7 +111,7 @@ test("KS_C: its own app session reaches KS_Cloud's API as the person (to pick a 
   assert.equal(w.hub.last().headers["x-ksd-user"], `u${w.people.lena.id}`);
   assert.equal((await call(mesh, "GET", "me")).status, 401);
   const repos = await reposApi({ request: req("/api/repos/", { headers: { Authorization: `Bearer ${ksc}` } }), env: w.env, params: { path: [] } });
-  assert.equal(repos.status, 401, "the KS_D app's own routes stay KS_D's");
+  assert.equal(repos.status, 401, "the Repos page API is the website session, not an app session");
 });
 
 test("KS_C phone: its own session reaches KS_Cloud as the person, to run cloud tasks", async () => {

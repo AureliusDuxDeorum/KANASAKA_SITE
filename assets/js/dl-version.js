@@ -1,5 +1,5 @@
-// Downloads: the version of each file the site holds, as a small tag on its section ([data-dl-tag]), and KS_C's release line
-// ([data-dl-version]). A tag names its source: "ks-c" (the KS_C release), "ks-c/<platform>" (that file, from /api/ks-c/version.json's
+// Downloads: the version of each file the site holds, as a small tag on its section ([data-dl-tag]), and KS_Code's release line
+// ([data-dl-version]). A tag names its source: "ks-c" (the KS_Code release), "ks-c/<platform>" (that file, from /api/ks-c/version.json's
 // versions), or "ks-link" (/api/ks-link-updater/version.json). A tag stays hidden when its version is not known.
 (function () {
   "use strict";

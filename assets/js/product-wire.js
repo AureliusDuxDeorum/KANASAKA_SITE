@@ -7,8 +7,8 @@
   // sequence on a loop: the traces form the logo, it holds, then the same animation plays
   // backwards until nothing is left, and it starts again.
   //   data-wire="ks-c" | "ks-link" | "ks-av"
-  //   <canvas class="product-wire" data-wire="ks-c" data-tag="//KS_C  BETA" aria-hidden="true">
-  // The outlines are the brand files' own: KS_C's from KS_C1's src/lib/ksLogo.ts, KS_Link's traced
+  //   <canvas class="product-wire" data-wire="ks-c" data-tag="//KS_Code  BETA" aria-hidden="true">
+  // The outlines are the brand files' own: KS_Code's from KS_C1's src/lib/ksLogo.ts, KS_Link's traced
   // from its logo master and snapped to horizontal, vertical and 45 degree edges. 2D canvas, no
   // libraries. All canvases share one frame loop that runs only while one is on screen and the tab
   // is visible. With motion off each draws its finished logo once.

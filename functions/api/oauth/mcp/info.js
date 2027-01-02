@@ -1,7 +1,6 @@
-// GET /api/oauth/mcp/info?client_id=&redirect_uri= -- what the consent page shows: who is asking, who is signed in, and the databases the person's KS_D has published.
+// GET /api/oauth/mcp/info?client_id=&redirect_uri= -- what the consent page shows: who is asking, and who is signed in.
 import { errorResponse, getSessionUser, jsonResponse } from "../../../lib/auth.js";
 import { loadClient, redirectMatches } from "../../../lib/oauth-mcp.js";
-import { coreOnline, listDatabases } from "../../../lib/ksd-core.js";
 
 export async function onRequestGet({ request, env }) {
   if (!env.DB) return errorResponse("Not available.", 503);
@@ -18,5 +17,5 @@ export async function onRequestGet({ request, env }) {
   } catch {
     /* redirectMatches has already refused anything that is not an address */
   }
-  return jsonResponse({ client: { name: client.name, redirect: where }, account: { email: user.email }, databases: await listDatabases(env, user.id), online: await coreOnline(env, user.id) });
+  return jsonResponse({ client: { name: client.name, redirect: where }, account: { email: user.email } });
 }

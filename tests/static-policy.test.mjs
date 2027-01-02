@@ -160,6 +160,10 @@ test("navigation and footer only link to real, indexable pages", () => {
   // The signed-in apps the nav opens (KS_Cloud at /cloud/) are pages too, but private: noindex by design, and signed-out visitors go to the login.
   const APPS = new Set(["/cloud/"]);
   for (const href of hrefs) {
+    if (href.startsWith("/cloud/") && href !== "/cloud/") {
+      assert.ok(fs.existsSync(path.join(ROOT, "cloud/index.html")), href + " has no page");
+      continue;
+    }
     const file = pageFile(href);
     assert.ok(fs.existsSync(path.join(ROOT, file)), href + " has no page");
     const text = read(file);

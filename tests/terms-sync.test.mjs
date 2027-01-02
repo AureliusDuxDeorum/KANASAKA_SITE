@@ -59,6 +59,8 @@ test("the effective date matches in all three, and cross-references point at a r
   const titles = copies.page.filter((b) => /^\d+\. /.test(b));
   const maxSection = titles.length;
   for (const block of copies.page) for (const m of block.matchAll(/Section (\d+)/g)) assert.ok(Number(m[1]) <= maxSection, block.slice(0, 50) + " refers to Section " + m[1]);
-  assert.ok(titles.some((t) => /^14\. KS_Link$/.test(t)), "KS_Link is Section 14 (referenced by Section 2 and 6)");
+  assert.ok(titles.some((t) => /^14\. KS_Code$/.test(t)), "KS_Code is Section 14 (referenced by Section 2 and 6)");
+  assert.ok(titles.some((t) => /^15\. KS_Cloud$/.test(t)), "KS_Cloud is Section 15");
+  assert.ok(!copies.page.some((b) => /KS_Link|KS_AV/.test(b)), "Terms no longer mention KS_Link or KS_AV");
   assert.ok(CURRENT_TOS_VERSION);
 });

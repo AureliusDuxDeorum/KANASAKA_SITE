@@ -27,7 +27,7 @@ import { fileURLToPath } from "node:url";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-const SKIP_DIRS = new Set([".git", ".github", ".wrangler", "node_modules", "functions", "tests", "docs", "scripts", "migrations", "assets", ".well-known", "code-app"]);
+const SKIP_DIRS = new Set([".git", ".github", ".wrangler", "node_modules", "functions", "tests", "docs", "scripts", "migrations", "assets", ".well-known", "code-app", "hub"]);
 
 export function loadShell() {
   const sandbox = {};

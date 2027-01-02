@@ -75,9 +75,9 @@ async function makeGitToken(w, access) {
   return (await json(r)).token;
 }
 
-test("repos: grants for repos are their own keys, and never reach Vault databases or the other way round", () => {
+test("repos: grants for repos are their own keys; Vault database grants are refused", () => {
   const g = cleanGrants({ "repo:*": "write", "repo:site": "read", "*": "admin", "repo:../x": "admin", "repo:": "read", db1: "read" });
-  assert.deepEqual(g, { "repo:*": "write", "repo:site": "read", "*": "admin", db1: "read" });
+  assert.deepEqual(g, { "repo:*": "write", "repo:site": "read" });
   assert.equal(repoTierFor(g, "site"), "read");
   assert.equal(repoTierFor(g, "other"), "write");
   assert.equal(repoTierFor({ "*": "admin" }, "site"), null);
@@ -106,6 +106,8 @@ test("repos: git asks for sign-in, refuses bad tokens, and slows down a guesser"
   const none = await git(w, "site.git/info/refs?service=git-upload-pack", {});
   assert.equal(none.status, 401);
   assert.match(none.headers.get("WWW-Authenticate"), /Basic/);
+  assert.equal((await git(w, "site.git/info/refs?service=git-upload-pack", { "x-ksd-key": "internal-key", "x-ksd-account": "u999", "x-ksd-access": "admin" })).status, 401, "spoofed hub headers from the public internet never reach the hub");
+  assert.equal(w.hub.calls.length, 0);
   for (let i = 0; i < 20; i++) assert.equal((await git(w, "site.git/info/refs?service=git-upload-pack", basic("ksgt_wrong" + i))).status, 401);
   assert.equal((await git(w, "site.git/info/refs?service=git-upload-pack", basic("ksgt_wrong"))).status, 429);
   assert.equal(w.hub.calls.length, 0);
@@ -143,8 +145,6 @@ test("repos: an agent's token reaches git under its own branch prefix, and only 
   assert.match(h["x-ksd-write-prefix"], /^refs\/heads\/agent\/[A-Za-z0-9_-]+\/$/);
   const before = w.hub.calls.length;
   assert.equal((await git(w, "secret.git/info/refs?service=git-upload-pack", basic(agent))).status, 404);
-  const vaultOnly = await agentToken(w, { "*": "admin" });
-  assert.equal((await git(w, "site.git/info/refs?service=git-upload-pack", basic(vaultOnly))).status, 404);
   const reader = await agentToken(w, { "repo:*": "read" });
   assert.equal((await git(w, "site.git/info/refs?service=git-receive-pack", basic(reader))).status, 403);
   assert.equal(w.hub.calls.length, before);
@@ -154,6 +154,8 @@ test("repos: the Repos page's API is the signed-in owner's, same-origin for chan
   const w = await world();
   const call = (method, sub, opts = {}) => reposApi({ request: req("/api/repos/" + sub, { method, ...opts }), env: w.env, params: { path: sub ? sub.split("/") : [] } });
   assert.equal((await call("GET", "")).status, 401);
+  assert.equal((await call("GET", "", { headers: { "x-ksd-key": "internal-key", "x-ksd-account": "u999", "x-ksd-access": "admin" } })).status, 401, "spoofed hub headers from the public internet never reach the hub");
+  assert.equal(w.hub.calls.length, 0);
   assert.equal((await call("GET", "", { headers: { Cookie: w.cookie } })).status, 200);
   assert.deepEqual([w.hub.last().path, w.hub.last().headers["x-ksd-access"], w.hub.last().headers["x-ksd-write-prefix"]], ["/repos", "admin", undefined]);
   assert.equal((await call("POST", "site/merge", { headers: { Cookie: w.cookie }, body: { from: "agent/x/y", into: "main" } })).status, 200);
@@ -163,15 +165,13 @@ test("repos: the Repos page's API is the signed-in owner's, same-origin for chan
   assert.equal((await call("PUT", "site", { headers: { Cookie: w.cookie } })).status, 405);
 });
 
-test("repos: agents see repo tools for repo grants and Vault tools for Vault grants, never one for the other", async () => {
+test("repos: agents see repo tools for repo grants, and Vault tools are gone", async () => {
   const w = await world();
   const names = async (grants) => (await json(await rpc(w.env, await agentToken(w, grants), "tools/list", {}))).result.tools.map((t) => t.name);
   const repoOnly = await names({ "repo:*": "write" });
   assert.ok(repoOnly.includes("repo_write") && !repoOnly.includes("list_databases"));
   const repoRead = await names({ "repo:*": "read" });
   assert.ok(repoRead.includes("repo_read") && !repoRead.includes("repo_write"));
-  const vaultOnly = await names({ "*": "read" });
-  assert.ok(vaultOnly.includes("list_databases") && !vaultOnly.includes("list_repos"));
   for (const t of REPO_TOOLS) assert.ok(REPO_TIERS[t.name], `${t.name} has a tier`);
 });
 
@@ -207,13 +207,18 @@ test("repos: running commands in repos needs the account password at consent, as
   assert.equal((await json(d)).code, "password_required");
 });
 
-test("repos: deleting the account erases its repos at the hub and its git tokens", async () => {
+test("repos: deleting the account erases its repos at the hub and its git and MCP tokens", async () => {
   const w = await world();
   await makeGitToken(w, "write");
+  await agentToken(w, { "repo:*": "read" });
+  await w.env.DB.prepare("INSERT INTO code_short_git_tokens (token_hash, user_id, session_id, owner_key, repo, access, expires_at) VALUES ('h', ?, 's1', ?, 'site', 'write', datetime('now', '+1 hour'))").bind(w.user.id, `u${w.user.id}`).run();
+  assert.ok((await w.env.DB.prepare("SELECT COUNT(*) AS n FROM oauth_mcp_tokens").first()).n > 0);
   const r = await deleteAccount({ request: req("/api/account/delete", { method: "POST", headers: { Cookie: w.cookie }, body: { password: PASSWORD, confirmation: "DELETE" } }), env: w.env });
   assert.equal(r.status, 200);
   assert.ok(w.hub.calls.some((c) => c.method === "DELETE" && c.path === "/account" && c.headers["x-ksd-account"] === `u${w.user.id}`));
   assert.equal((await w.env.DB.prepare("SELECT COUNT(*) AS n FROM ksd_git_tokens").first()).n, 0);
+  assert.equal((await w.env.DB.prepare("SELECT COUNT(*) AS n FROM code_short_git_tokens").first()).n, 0);
+  assert.equal((await w.env.DB.prepare("SELECT COUNT(*) AS n FROM oauth_mcp_tokens").first()).n, 0);
 });
 
 test("repos: deleting the account erases the person's Local task backups in every organization they belong to", async () => {
@@ -269,18 +274,18 @@ test("repos: the page's job routes are the owner's, and stopping one is same-ori
   assert.equal((await call("GET", "nope/../x", { headers: { Cookie: w.cookie } })).status, 404);
 });
 
-test("repos: the KS_D app reaches the repos as their owner with its own session, by API and by git; other apps do not", async () => {
+test("repos: the Repos and jobs APIs are the website session; app sessions and KS_D are refused, and app sessions are not git passwords", async () => {
   const w = await world();
+  const ksc = (await createAppSession(w.env, { userId: w.user.id, client: "ks-c1", device: "Laptop" })).token;
   const ksd = (await createAppSession(w.env, { userId: w.user.id, client: "ks-d", device: "Laptop" })).token;
   const mesh = (await createAppSession(w.env, { userId: w.user.id, client: "ks-mesh", device: "Laptop" })).token;
   const call = (token, sub = "") => reposApi({ request: req("/api/repos/" + sub, { headers: { Authorization: `Bearer ${token}` } }), env: w.env, params: { path: sub ? sub.split("/") : [] } });
-  assert.equal((await call(ksd)).status, 200);
-  assert.deepEqual([w.hub.last().headers["x-ksd-account"], w.hub.last().headers["x-ksd-access"]], [`u${w.user.id}`, "admin"]);
+  assert.equal((await call(ksc)).status, 401);
+  assert.equal((await call(ksd)).status, 401);
   assert.equal((await call(mesh)).status, 401);
-  const jobs = await jobsApi({ request: req("/api/jobs/", { headers: { Authorization: `Bearer ${ksd}` } }), env: w.env, params: { path: [] } });
-  assert.equal(jobs.status, 200);
+  assert.equal((await jobsApi({ request: req("/api/jobs/", { headers: { Authorization: `Bearer ${ksc}` } }), env: w.env, params: { path: [] } })).status, 401);
 
-  assert.equal((await git(w, "site.git/git-receive-pack", basic(ksd), "POST")).status, 200);
-  assert.deepEqual([w.hub.last().headers["x-ksd-access"], w.hub.last().headers["x-ksd-write-prefix"]], ["write", undefined]);
+  assert.equal((await git(w, "site.git/git-receive-pack", basic(ksc), "POST")).status, 401, "an app session is not a git password");
+  assert.equal((await git(w, "site.git/info/refs?service=git-upload-pack", basic(ksd))).status, 401);
   assert.equal((await git(w, "site.git/info/refs?service=git-upload-pack", basic(mesh))).status, 401);
 });

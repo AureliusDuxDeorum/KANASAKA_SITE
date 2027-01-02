@@ -4,6 +4,7 @@
     "/api/*",
     "/git/*",
     "/code-app/*",
+    "/hub/*",
     "/cloud",
     "/cloud/*",
     "/code/*",

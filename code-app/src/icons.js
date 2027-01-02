@@ -1,4 +1,4 @@
-// The KS icon set (synced from KS_D, ks-icons.js) plus the repo platform's own glyphs in the same vocabulary: straight strokes on a 24
+// The KS icon set (from code-app/src/icons.ts) plus the repo platform's own glyphs in the same vocabulary: straight strokes on a 24
 // grid, horizontal, vertical or 45 degrees only. Drawn by <Icon>.
 import { KS_ICONS } from "./ks-icons.js";
 
