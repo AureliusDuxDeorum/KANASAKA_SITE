@@ -1,4 +1,4 @@
-// The Code app's frame (KS_D repo platform, docs/plans/2026-12-23-ksd-repos-web.md, Phase 1): signed in only, every /cloud/ address gets the
+// The Code app's frame (KS_Cloud repo platform, docs/plans/2026-12-23-cloud-repos-web.md, Phase 1): signed in only, every /cloud/ address gets the
 // pre-rendered shell, the routes are the plan's, the source folder is never published, and the site links to it.
 import assert from "node:assert/strict";
 import fs from "node:fs";

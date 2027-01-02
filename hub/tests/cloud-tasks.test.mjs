@@ -60,7 +60,7 @@ test("cloud task: created queued, the brief holds no key, and the container star
   assert.equal(start.enableInternet, false);
   assert.deepEqual(start.entrypoint, ["node", "/opt/ksc/agent.mjs"]);
   assert.equal(start.env.KSC_TASK, brief.id);
-  assert.ok(container.hooks.some(([kind, host, to]) => kind === "http" && host === "hub.ksd" && to === "GATE"));
+  assert.ok(container.hooks.some(([kind, host, to]) => kind === "http" && host === "hub.cloud" && to === "GATE"));
   assert.ok(container.hooks.some(([, host, to]) => host === "registry.npmjs.org" && to === "EGRESS"));
   assert.equal(container.timeout, MAX_RUN_MS, "it may not run past the cap");
   const b = t.brief(start.env.KSC_TOKEN);
@@ -561,7 +561,7 @@ test("cloud task: a container on the old protocol is answered as before: an even
   assert.match(t.events(0).events[1].step.text, /^KS_Cloud left out a command event: The command event is 71 KB, over the 64 KB/);
   assert.equal(t.view().status, "idle", "its later events still move the task");
   // Through the gate: no header is the old protocol (200); the new protocol's header gets the refusal (413).
-  const post = (headers) => new Request("http://hub.ksd/events", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ events: [big] }) });
+  const post = (headers) => new Request("http://hub.cloud/events", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ events: [big] }) });
   assert.equal((await gateEvents(t, tok, post({}))).status, 200);
   const refused = await gateEvents(t, tok, post({ "x-ksc-events": EVENTS_PROTOCOL }));
   assert.equal(refused.status, 413);
@@ -595,18 +595,18 @@ test("cloud task: past the log's cap a run is never dropped: it is kept and its 
 test("cloud task: an events body over its cap is refused before it is read, by its Content-Length or as it streams", async () => {
   let pulled = false;
   const unread = new ReadableStream({ pull() { pulled = true; } }, { highWaterMark: 0 });
-  const said = await readEventsBody(new Request("http://hub.ksd/events", { method: "POST", headers: { "content-length": String(BODY_MAX_BYTES + 1) }, body: unread, duplex: "half" }));
+  const said = await readEventsBody(new Request("http://hub.cloud/events", { method: "POST", headers: { "content-length": String(BODY_MAX_BYTES + 1) }, body: unread, duplex: "half" }));
   assert.equal(said.status, 413);
   assert.match(said.error, /over the 16 MB/);
   assert.equal(pulled, false, "not a byte read");
   const chunk = new Uint8Array(1024 * 1024);
   let sent = 0;
   const endless = new ReadableStream({ pull(c) { sent += 1; c.enqueue(chunk); } });
-  const streamed = await readEventsBody(new Request("http://hub.ksd/events", { method: "POST", body: endless, duplex: "half" }), 4 * 1024 * 1024);
+  const streamed = await readEventsBody(new Request("http://hub.cloud/events", { method: "POST", body: endless, duplex: "half" }), 4 * 1024 * 1024);
   assert.equal(streamed.status, 413);
   assert.ok(sent <= 6, `stopped reading at the cap (${sent} MB pulled)`);
-  assert.deepEqual(await readEventsBody(new Request("http://hub.ksd/events", { method: "POST", body: JSON.stringify({ events: [{ type: "state" }] }) })), { events: [{ type: "state" }] });
-  assert.equal((await readEventsBody(new Request("http://hub.ksd/events", { method: "POST", body: "{nope" }))).status, 400);
+  assert.deepEqual(await readEventsBody(new Request("http://hub.cloud/events", { method: "POST", body: JSON.stringify({ events: [{ type: "state" }] }) })), { events: [{ type: "state" }] });
+  assert.equal((await readEventsBody(new Request("http://hub.cloud/events", { method: "POST", body: "{nope" }))).status, 400);
 });
 
 test("cloud task: at the exact cap, a run and a state are both kept: the run gives its slot to the state and is logged as a pointer", async () => {

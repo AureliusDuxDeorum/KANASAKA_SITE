@@ -1,9 +1,9 @@
-// /api/account/git-tokens -- tokens for the person's own git client to reach their KS_D repos.
+// /api/account/git-tokens -- tokens for the person's own git client to reach their KS_Cloud repos.
 //   GET                                the tokens (never their values)
 //   POST   { label, access }           make one; its value is in this answer and nowhere else, ever
 //   DELETE { id }                      revoke one
 import { errorResponse, jsonResponse, resolveSession } from "../../lib/auth.js";
-import { createGitToken, listGitTokens, revokeGitToken, MAX_GIT_TOKENS } from "../../lib/ksd-hub.js";
+import { createGitToken, listGitTokens, revokeGitToken, MAX_GIT_TOKENS } from "../../lib/cloud-hub.js";
 import { requireSameOrigin } from "../../lib/security.js";
 import { logActivity } from "../../lib/code-prefs.js";
 

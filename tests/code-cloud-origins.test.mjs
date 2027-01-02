@@ -33,7 +33,7 @@ function fakeHub() {
 
 async function world() {
   const hub = fakeHub();
-  const env = makeEnv({ KSD_HUB: hub, KSD_HUB_KEY: "k" });
+  const env = makeEnv({ CLOUD_HUB: hub, CLOUD_HUB_KEY: "k" });
   const people = {};
   for (const name of ["max", "lena", "louisa"]) {
     const user = await insertUser(env, { email: `${name}@example.com`, account_id: name, display_name: name, password_hash: await hashPassword("Correct-Horse-9-Battery!", env) });
@@ -95,7 +95,7 @@ test("@KS_C: a comment starting with it starts a cloud task as its writer, with 
   assert.equal(asked.status, 200);
   assert.deepEqual(asked.body.ksc, { started: "c".repeat(32) });
   const sent = w.hub.started().at(-1);
-  assert.equal(sent.headers["x-ksd-user"], `u${w.people.lena.id}`, "as the one who wrote it, never the owner");
+  assert.equal(sent.headers["x-cloud-user"], `u${w.people.lena.id}`, "as the one who wrote it, never the owner");
   assert.deepEqual([sent.body.origin, sent.body.modelId], [{ kind: "issue", number: 12 }, "claude-opus-5-5"]);
   assert.ok(sent.body.prompt.includes("please fix this on phones first"));
   const before = w.hub.started().length;
@@ -126,7 +126,7 @@ test("the feed: the person's cloud task events with each repo's owner by name; o
   assert.equal(r.status, 200);
   const body = await r.json();
   assert.equal(w.hub.calls.at(-1).path, "/account/events?since=3");
-  assert.equal(w.hub.calls.at(-1).headers["x-ksd-account"], `u${w.people.lena.id}`);
+  assert.equal(w.hub.calls.at(-1).headers["x-cloud-account"], `u${w.people.lena.id}`);
   assert.deepEqual(body.events.map((e) => [e.id, e.type, e.owner, e.repo]), [[4, "task.queued", "studio", "site"]]);
   assert.equal(body.next, 5);
 });

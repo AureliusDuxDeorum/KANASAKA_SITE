@@ -1,4 +1,4 @@
-// RFC 8414: where an agent finds how to sign in to KANASAKA for KS_D.
+// RFC 8414: where an agent finds how to sign in to KANASAKA for KS_Cloud.
 import { issuer } from "../lib/oauth-mcp.js";
 
 export async function onRequestGet({ env }) {
@@ -14,7 +14,7 @@ export async function onRequestGet({ env }) {
       grant_types_supported: ["authorization_code", "refresh_token"],
       code_challenge_methods_supported: ["S256"],
       token_endpoint_auth_methods_supported: ["none"],
-      scopes_supported: ["ks-d"],
+      scopes_supported: ["cloud"],
     }),
     { headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=300" } }
   );

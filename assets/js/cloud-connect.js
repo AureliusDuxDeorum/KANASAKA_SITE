@@ -2,11 +2,11 @@
 // their repos (none, read, read and change, run commands), and sends the answer back to the agent's own address.
 (function () {
   "use strict";
-  var form = document.getElementById("ksd-connect");
+  var form = document.getElementById("cloud-connect");
   if (!form) return;
-  var lead = document.getElementById("ksd-lead");
-  var fail = document.getElementById("ksd-fail");
-  var errorBox = document.getElementById("ksd-error");
+  var lead = document.getElementById("cloud-lead");
+  var fail = document.getElementById("cloud-fail");
+  var errorBox = document.getElementById("cloud-error");
   var q = new URLSearchParams(location.search);
   var request = {
     client_id: q.get("client_id") || "",
@@ -50,14 +50,14 @@
     .then(function (info) {
       if (!info) return;
       lead.textContent = info.client.name + " wants to use your KS_Cloud repos.";
-      document.getElementById("ksd-who").textContent = "Signed in as " + info.account.email + ".";
+      document.getElementById("cloud-who").textContent = "Signed in as " + info.account.email + ".";
       var where = info.client.redirect || { host: "", loopback: false };
-      document.getElementById("ksd-where").textContent = "After you answer, your browser goes to " + where.host + (where.loopback ? " (this computer)." : ". Only allow it if you just started this from an application you trust.");
-      var box = document.getElementById("ksd-dbs");
+      document.getElementById("cloud-where").textContent = "After you answer, your browser goes to " + where.host + (where.loopback ? " (this computer)." : ". Only allow it if you just started this from an application you trust.");
+      var box = document.getElementById("cloud-dbs");
       var selects = [];
       [["repo:*", "All my KS_Cloud repos"]].forEach(function (row) {
         var label = document.createElement("label");
-        label.className = "ksd-db";
+        label.className = "cloud-db";
         var name = document.createElement("a");
         name.textContent = row[1];
         name.href = "/cloud/";
@@ -73,7 +73,7 @@
           select.appendChild(o);
         });
         select.addEventListener("change", function () {
-          document.getElementById("ksd-pw").hidden = !selects.some(function (s) {
+          document.getElementById("cloud-pw").hidden = !selects.some(function (s) {
             return s.value === "admin";
           });
         });
@@ -99,7 +99,7 @@
       show(errorBox, "Choose a level of access, or deny.");
       return;
     }
-    var password = document.getElementById("ksd-password").value;
+    var password = document.getElementById("cloud-password").value;
     post("/api/oauth/mcp/decide", Object.assign({ decision: decision, grants: grants, password: password }, request))
       .then(function (r) {
         location.href = r.redirect;
@@ -110,7 +110,7 @@
   }
 
   // Signed in as the wrong account: end this browser's sign-in and come back to the same request, to sign in as another.
-  document.getElementById("ksd-switch").addEventListener("click", function () {
+  document.getElementById("cloud-switch").addEventListener("click", function () {
     post("/api/auth/logout", {})
       .catch(function () {})
       .then(function () {
@@ -122,7 +122,7 @@
     e.preventDefault();
     answer("allow");
   });
-  document.getElementById("ksd-deny").addEventListener("click", function () {
+  document.getElementById("cloud-deny").addEventListener("click", function () {
     answer("deny");
   });
 })();

@@ -29,7 +29,7 @@ function fakeHub() {
 
 async function world() {
   const hub = fakeHub();
-  const env = makeEnv({ KSD_HUB: hub, KSD_HUB_KEY: "k" });
+  const env = makeEnv({ CLOUD_HUB: hub, CLOUD_HUB_KEY: "k" });
   const user = await insertUser(env, { email: "lena@example.com", account_id: "lena", display_name: "Lena", password_hash: await hashPassword(PASSWORD, env) });
   const cookie = await sessionCookieFor(env, user.id);
   const app = async (client) => (await createAppSession(env, { userId: user.id, client, device: "Laptop" })).token;
@@ -43,7 +43,7 @@ test("plugins: the set, settings and keys go to the person's own hub account fro
   for (const auth of [w.web, phone]) {
     const list = await w.call(auth, "GET", "plugins");
     assert.deepEqual(list.body.keys, [{ plugin: "figma", name: "FIGMA_API_KEY" }]);
-    assert.equal(w.hub.last().headers["x-ksd-account"], `u${w.user.id}`);
+    assert.equal(w.hub.last().headers["x-cloud-account"], `u${w.user.id}`);
   }
   assert.equal((await w.call(phone, "POST", "plugins/figma", { enabled: true })).status, 200);
   assert.deepEqual([w.hub.last().path, w.hub.last().body], ["/account/plugins/figma", { enabled: true }]);

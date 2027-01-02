@@ -22,5 +22,5 @@ export async function onRequestGet({ request, env }) {
   const user = await getSessionUser(request, env);
   const here = url.pathname + url.search;
   if (!user) return Response.redirect(url.origin + "/login/?next=" + encodeURIComponent(here), 302);
-  return Response.redirect(url.origin + "/connect/ks-d/" + url.search, 302);
+  return Response.redirect(url.origin + "/connect/cloud/" + url.search, 302);
 }

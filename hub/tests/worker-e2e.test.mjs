@@ -14,11 +14,11 @@ const run = promisify(execFile);
 const on = process.env.HUB_E2E === "1";
 const port = 8790 + Math.floor(Math.random() * 100);
 const origin = `http://127.0.0.1:${port}`;
-const work = mkdtempSync(path.join(tmpdir(), "ksd-hub-e2e-"));
+const work = mkdtempSync(path.join(tmpdir(), "cloud-hub-e2e-"));
 const env = { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_CONFIG_NOSYSTEM: "1", HOME: work, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
 const account = `u${Date.now()}`;
-const owner = { "x-ksd-key": "dev-key", "x-ksd-account": account, "x-ksd-access": "write", "x-ksd-author-name": "Owner", "x-ksd-author-email": "o@example.com" };
-const agent = { ...owner, "x-ksd-access": "admin", "x-ksd-write-prefix": "refs/heads/agent/fam1/", "x-ksd-author-name": "Claude" };
+const owner = { "x-cloud-key": "dev-key", "x-cloud-account": account, "x-cloud-access": "write", "x-cloud-author-name": "Owner", "x-cloud-author-email": "o@example.com" };
+const agent = { ...owner, "x-cloud-access": "admin", "x-cloud-write-prefix": "refs/heads/agent/fam1/", "x-cloud-author-name": "Claude" };
 const asGit = (h) => Object.entries(h).flatMap(([k, v]) => ["-c", `http.extraHeader=${k}: ${v}`]);
 const git = async (h, cwd, ...args) => (await run("git", [...asGit(h), ...args], { cwd, env, timeout: 60_000, maxBuffer: 64 << 20 })).stdout.trim();
 const api = async (h, p, { method = "GET", body } = {}) => {
@@ -66,8 +66,8 @@ after(() => {
 
 test("hub: nothing is served without the site's key", { skip: !on }, async () => {
   assert.equal((await api({}, "/repos")).status, 403);
-  assert.equal((await api({ ...owner, "x-ksd-key": "wrong" }, "/repos")).status, 403);
-  assert.equal((await fetch(`${origin}/git/${name}.git/info/refs?service=git-upload-pack`, { headers: { "x-ksd-account": account, "x-ksd-access": "write" } })).status, 403);
+  assert.equal((await api({ ...owner, "x-cloud-key": "wrong" }, "/repos")).status, 403);
+  assert.equal((await fetch(`${origin}/git/${name}.git/info/refs?service=git-upload-pack`, { headers: { "x-cloud-account": account, "x-cloud-access": "write" } })).status, 403);
 });
 
 test("hub: the owner creates a repo, pushes with git (large files in R2), and clones it back", { skip: !on }, async () => {
@@ -124,7 +124,7 @@ test("hub: the owner merges the agent's branch, and git sees it", { skip: !on },
 });
 
 test("hub: KS_C's short git token pushes only its task branches and its own device's backups", { skip: !on }, async () => {
-  const ksc = { ...owner, "x-ksd-access": "write", "x-ksd-write-prefix": "refs/heads/ksc/ refs/ksc/local/u1-dev1/", "x-ksd-user": "u1" };
+  const ksc = { ...owner, "x-cloud-access": "write", "x-cloud-write-prefix": "refs/heads/ksc/ refs/ksc/local/u1-dev1/", "x-cloud-user": "u1" };
   const k = path.join(work, "k");
   await git(ksc, work, "clone", remote, k);
   writeFileSync(path.join(k, "k"), "k");
@@ -134,10 +134,10 @@ test("hub: KS_C's short git token pushes only its task branches and its own devi
   await assert.rejects(git(ksc, k, "push", "origin", "HEAD:refs/ksc/local/u1-dev2/t1"), /may only push to/);
   await git(ksc, k, "push", "origin", "HEAD:refs/heads/ksc/t1");
   await git(ksc, k, "push", "origin", "HEAD:refs/ksc/local/u1-dev1/t1");
-  const bad = { ...owner, "x-ksd-write-prefix": "refs/heads/ refs/ksc/" };
+  const bad = { ...owner, "x-cloud-write-prefix": "refs/heads/ refs/ksc/" };
   assert.equal((await api(bad, `/repos/${name}`)).status, 403, "only the known prefix forms");
   await git(owner, k, "push", "origin", ":refs/heads/ksc/t1");
-  await git({ ...owner, "x-ksd-user": "u1" }, k, "push", "origin", ":refs/ksc/local/u1-dev1/t1");
+  await git({ ...owner, "x-cloud-user": "u1" }, k, "push", "origin", ":refs/ksc/local/u1-dev1/t1");
 });
 
 test("hub: blame, the graph, a new branch without a commit, and the push log", { skip: !on }, async () => {
@@ -148,7 +148,7 @@ test("hub: blame, the graph, a new branch without a commit, and the push log", {
   const g = await api(owner, `/repos/${name}/graph?limit=20`);
   assert.ok(g.body.heads.main && g.body.heads["agent/fam1/y"]);
   assert.ok(g.body.commits.length >= 3);
-  const made = await api({ ...owner, "x-ksd-user": "u7" }, `/repos/${name}/branches`, { method: "POST", body: { name: "fix", from: "main" } });
+  const made = await api({ ...owner, "x-cloud-user": "u7" }, `/repos/${name}/branches`, { method: "POST", body: { name: "fix", from: "main" } });
   assert.equal(made.status, 200, JSON.stringify(made.body));
   assert.equal(made.body.commit, g.body.heads.main);
   assert.equal((await api(agent, `/repos/${name}/branches`, { method: "POST", body: { name: "mine", from: "main" } })).status, 403);
@@ -160,7 +160,7 @@ test("hub: blame, the graph, a new branch without a commit, and the push log", {
 });
 
 test("hub: mentions and pins filter issues; the pull list carries checks and has a ready filter", { skip: !on }, async () => {
-  const me = { ...owner, "x-ksd-user": "u7" };
+  const me = { ...owner, "x-cloud-user": "u7" };
   const made = await api(me, `/repos/${name}/issues`, { method: "POST", body: { title: "Hi @lena", mentions: ["u9"] } });
   assert.equal(made.status, 200, JSON.stringify(made.body));
   assert.deepEqual((await api(me, `/repos/${name}/issues?mention=u9`)).body.issues.map((i) => i.number), [made.body.number]);
@@ -200,7 +200,7 @@ test("hub: the packages in the lockfiles, with their open advisories, and the au
 });
 
 test("hub: a repo's settings: features off refuse, merge methods are checked, and a bad change keeps nothing", { skip: !on }, async () => {
-  const admin = { ...owner, "x-ksd-access": "admin", "x-ksd-user": "u7" };
+  const admin = { ...owner, "x-cloud-access": "admin", "x-cloud-user": "u7" };
   const s0 = await api(admin, `/repos/${name}/settings`);
   assert.equal(s0.status, 200, JSON.stringify(s0.body));
   assert.deepEqual(s0.body.settings.features, { issues: true, projects: true, actions: true, wiki: true, discussions: true });
@@ -211,14 +211,14 @@ test("hub: a repo's settings: features off refuse, merge methods are checked, an
   assert.equal((await api(admin, `/repos/${name}/projects`, { method: "POST", body: { name: "x" } })).status, 403);
   assert.equal((await api(admin, `/repos/${name}/settings`, { method: "POST", body: { merge: { merge: false, squash: false } } })).status, 400);
   assert.equal((await api(admin, `/repos/${name}/settings`)).body.settings.merge.merge, true, "the refused change kept nothing");
-  assert.equal((await api({ ...owner, "x-ksd-access": "write" }, `/repos/${name}/settings`, { method: "POST", body: { features: { issues: true } } })).status, 403);
+  assert.equal((await api({ ...owner, "x-cloud-access": "write" }, `/repos/${name}/settings`, { method: "POST", body: { features: { issues: true } } })).status, 403);
   await api(admin, `/repos/${name}/settings`, { method: "POST", body: { features: { issues: true, projects: true }, merge: { rebase: true } } });
   assert.equal((await api(admin, `/repos/${name}`)).body.settings.features.issues, true);
 });
 
 test("hub: tags, releases (drafts hidden from readers) and milestones", { skip: !on }, async () => {
-  const w = { ...owner, "x-ksd-access": "write", "x-ksd-user": "u7" };
-  const r = { ...owner, "x-ksd-access": "read", "x-ksd-user": "u8" };
+  const w = { ...owner, "x-cloud-access": "write", "x-cloud-user": "u7" };
+  const r = { ...owner, "x-cloud-access": "read", "x-cloud-user": "u8" };
   const rel = await api(w, `/repos/${name}/releases`, { method: "POST", body: { tag: "v1.0.0", name: "One", body: "Notes", target: "main" } });
   assert.equal(rel.status, 200, JSON.stringify(rel.body));
   assert.ok((await api(r, `/repos/${name}/tags`)).body.tags.some((t) => t.name === "v1.0.0"), "the release made its tag");
@@ -237,8 +237,8 @@ test("hub: tags, releases (drafts hidden from readers) and milestones", { skip: 
 });
 
 test("hub: webhooks are for admins, point only at public https addresses, and keep their secret to themselves", { skip: !on }, async () => {
-  const admin = { ...owner, "x-ksd-access": "admin", "x-ksd-user": "u7" };
-  const writer = { ...owner, "x-ksd-access": "write", "x-ksd-user": "u8" };
+  const admin = { ...owner, "x-cloud-access": "admin", "x-cloud-user": "u7" };
+  const writer = { ...owner, "x-cloud-access": "write", "x-cloud-user": "u8" };
   assert.equal((await api(writer, `/repos/${name}/hooks`)).status, 403);
   assert.equal((await api(admin, `/repos/${name}/hooks`, { method: "POST", body: { url: "https://10.0.0.1/x", events: ["push"] } })).status, 400);
   assert.equal((await api(admin, `/repos/${name}/hooks`, { method: "POST", body: { url: "https://kanasaka.com/x", events: ["push"] } })).status, 400);
@@ -251,8 +251,8 @@ test("hub: webhooks are for admins, point only at public https addresses, and ke
 });
 
 test("hub: secrets are for admins, never come back, and change algorithm", { skip: !on }, async () => {
-  const admin = { ...owner, "x-ksd-access": "admin", "x-ksd-user": "u7" };
-  assert.equal((await api({ ...owner, "x-ksd-access": "write" }, `/repos/${name}/secrets`)).status, 403);
+  const admin = { ...owner, "x-cloud-access": "admin", "x-cloud-user": "u7" };
+  assert.equal((await api({ ...owner, "x-cloud-access": "write" }, `/repos/${name}/secrets`)).status, 403);
   const saved = await api(admin, `/repos/${name}/secrets`, { method: "POST", body: { name: "NPM_TOKEN", value: "npm_secret_value" } });
   assert.equal(saved.status, 200, JSON.stringify(saved.body));
   assert.equal(JSON.stringify(saved.body).includes("npm_secret_value"), false);
@@ -263,14 +263,14 @@ test("hub: secrets are for admins, never come back, and change algorithm", { ski
 });
 
 test("hub: an archived repo takes no changes until unarchived; watchers get the repo's activity", { skip: !on }, async () => {
-  const admin = { ...owner, "x-ksd-access": "admin", "x-ksd-user": "u7" };
-  const watcher = { ...owner, "x-ksd-access": "read", "x-ksd-user": "u31" };
-  const ignorer = { ...owner, "x-ksd-access": "read", "x-ksd-user": "u32" };
+  const admin = { ...owner, "x-cloud-access": "admin", "x-cloud-user": "u7" };
+  const watcher = { ...owner, "x-cloud-access": "read", "x-cloud-user": "u31" };
+  const ignorer = { ...owner, "x-cloud-access": "read", "x-cloud-user": "u32" };
   assert.equal((await api(watcher, `/repos/${name}/watchers`, { method: "POST", body: { level: "all" } })).body.mine, "all");
   assert.equal((await api(ignorer, `/repos/${name}/watchers`, { method: "POST", body: { level: "ignore" } })).body.mine, "ignore");
   assert.equal((await api(admin, `/repos/${name}/watchers`)).body.count, 1);
   await api(admin, `/repos/${name}/issues`, { method: "POST", body: { title: "For watchers", mentions: [] } });
-  const inbox = async (who) => (await api({ ...who, "x-ksd-account": who["x-ksd-user"] }, "/inbox")).body.items || [];
+  const inbox = async (who) => (await api({ ...who, "x-cloud-account": who["x-cloud-user"] }, "/inbox")).body.items || [];
   assert.ok((await inbox(watcher)).some((i) => i.reason === "watching"), "the watcher sees it");
   assert.ok(!(await inbox(ignorer)).some((i) => i.subject?.title === "For watchers"), "ignoring keeps it out");
 
@@ -290,15 +290,15 @@ test("hub: an archived repo takes no changes until unarchived; watchers get the 
 
 test("hub: a fork copies the history (not the records), says where it came from, and contributes back as a pull request", { skip: !on }, async () => {
   const other = `u${Date.now() + 99}`;
-  const fork = { ...owner, "x-ksd-account": other, "x-ksd-access": "admin", "x-ksd-user": "u77" };
-  const made = await api({ ...owner, "x-ksd-user": "u77" }, `/repos/${name}/fork`, { method: "POST", body: { toAccount: other, toName: "lab-fork" } });
+  const fork = { ...owner, "x-cloud-account": other, "x-cloud-access": "admin", "x-cloud-user": "u77" };
+  const made = await api({ ...owner, "x-cloud-user": "u77" }, `/repos/${name}/fork`, { method: "POST", body: { toAccount: other, toName: "lab-fork" } });
   assert.equal(made.status, 201, JSON.stringify(made.body));
   const info = (await api(fork, "/repos/lab-fork")).body;
   assert.deepEqual(info.forkedFrom, { account, name });
   assert.equal((await api(fork, "/repos/lab-fork/issues?state=all")).body.issues.length, 0, "issues stay with the original");
   const c = await api(fork, "/repos/lab-fork/commit", { method: "POST", body: { branch: "idea", from: "main", files: [{ path: "IDEA.md", content: "from the fork\n" }], message: "An idea" } });
   assert.equal(c.status, 200, JSON.stringify(c.body));
-  const pr = await api({ ...owner, "x-ksd-access": "read", "x-ksd-user": "u77" }, `/repos/${name}/fork-pull`, { method: "POST", body: { fromAccount: other, fromName: "lab-fork", branch: "idea", as: "lena", title: "An idea from my fork" } });
+  const pr = await api({ ...owner, "x-cloud-access": "read", "x-cloud-user": "u77" }, `/repos/${name}/fork-pull`, { method: "POST", body: { fromAccount: other, fromName: "lab-fork", branch: "idea", as: "lena", title: "An idea from my fork" } });
   assert.equal(pr.status, 200, JSON.stringify(pr.body));
   assert.equal(pr.body.pull.head, "forks/lena/idea");
   const blob = await api(owner, `/repos/${name}/blob?ref=forks/lena/idea&path=IDEA.md`);
@@ -306,8 +306,8 @@ test("hub: a fork copies the history (not the records), says where it came from,
 });
 
 test("hub: the wiki keeps revisions and is written by writers; discussions take a category and a Q&A answer", { skip: !on }, async () => {
-  const w = { ...owner, "x-ksd-user": "u7" };
-  const r = { ...owner, "x-ksd-access": "read", "x-ksd-user": "u8" };
+  const w = { ...owner, "x-cloud-user": "u7" };
+  const r = { ...owner, "x-cloud-access": "read", "x-cloud-user": "u8" };
   const page = await api(w, `/repos/${name}/wiki`, { method: "POST", body: { title: "Home", body: "# Hi" } });
   assert.equal(page.status, 200, JSON.stringify(page.body));
   assert.equal((await api(r, `/repos/${name}/wiki`, { method: "POST", body: { title: "Mine", body: "x" } })).status, 403);
@@ -322,7 +322,7 @@ test("hub: the wiki keeps revisions and is written by writers; discussions take 
 });
 
 test("hub: read access cannot change anything", { skip: !on }, async () => {
-  const reader = { ...owner, "x-ksd-access": "read" };
+  const reader = { ...owner, "x-cloud-access": "read" };
   assert.equal((await api(reader, `/repos/${name}/commit`, { method: "POST", body: { branch: "main", files: [{ path: "z", content: "z" }] } })).status, 403);
   assert.equal((await fetch(`${remote}/info/refs?service=git-receive-pack`, { headers: reader })).status, 403);
 });
@@ -339,7 +339,7 @@ test("hub: a deleted repo goes to the trash, is gone from git, and comes back on
 });
 
 test("hub: another account sees none of it", { skip: !on }, async () => {
-  const other = { ...owner, "x-ksd-account": `${account}x` };
+  const other = { ...owner, "x-cloud-account": `${account}x` };
   assert.deepEqual((await api(other, "/repos")).body.repos, []);
   assert.equal((await api(other, `/repos/${name}/tree`)).status, 404);
   assert.equal((await fetch(`${remote}/info/refs?service=git-upload-pack`, { headers: other })).status, 404);
@@ -349,7 +349,7 @@ test("hub: jobs need run-commands access, keep agents to their branches, are cou
   assert.equal((await api(owner, `/repos/${name}/exec`, { method: "POST", body: { command: "ls" } })).status, 403);
   assert.equal((await api(agent, `/repos/${name}/exec`, { method: "POST", body: { command: "" } })).status, 400);
   assert.equal((await api(agent, `/repos/${name}/exec`, { method: "POST", body: { command: "ls", branch: "main", push: true } })).status, 202, "an agent's push branch is put under its own prefix");
-  const admin = { ...owner, "x-ksd-access": "admin" };
+  const admin = { ...owner, "x-cloud-access": "admin" };
   const started = await api(admin, `/repos/${name}/exec`, { method: "POST", body: { command: "npm test" } });
   assert.equal(started.status, 202, JSON.stringify(started.body));
   assert.equal(started.body.status, "queued");
@@ -366,7 +366,7 @@ test("hub: jobs need run-commands access, keep agents to their branches, are cou
   const list = (await api(owner, "/jobs")).body;
   assert.ok(list.jobs.some((j) => j.id === started.body.id && j.status === "error"));
   assert.ok(list.usage.limit > 0);
-  assert.equal((await api({ ...owner, "x-ksd-account": `${account}x` }, `/jobs/${started.body.id}`)).status, 404);
+  assert.equal((await api({ ...owner, "x-cloud-account": `${account}x` }, `/jobs/${started.body.id}`)).status, 404);
   assert.equal((await api(owner, `/jobs/${started.body.id}/kill`, { method: "POST", body: {} })).status, 403);
 });
 
@@ -382,7 +382,7 @@ test("hub: a SHA-256 repo is made with its first files, clones as SHA-256, and k
   assert.equal(await git(owner, d, "rev-parse", "--show-object-format"), "sha256");
   assert.equal(await git(owner, d, "rev-parse", "--abbrev-ref", "HEAD"), "trunk");
   assert.equal(readFileSync(path.join(d, ".ksignore"), "utf8"), "node_modules/\n");
-  const adm = { ...owner, "x-ksd-access": "admin" };
+  const adm = { ...owner, "x-cloud-access": "admin" };
   assert.equal((await api(owner, "/repos/lab/settings", { method: "POST", body: { description: "x" } })).status, 403, "write access is not enough");
   assert.equal((await api(adm, "/repos/lab/settings", { method: "POST", body: { description: "Lab work" } })).body.description, "Lab work");
   assert.equal((await api(adm, "/repos/lab/settings", { method: "POST", body: { defaultBranch: "nope" } })).status, 400);
@@ -391,14 +391,14 @@ test("hub: a SHA-256 repo is made with its first files, clones as SHA-256, and k
 
 test("hub: a repo is renamed and moved to another owner with all its history; the old name is gone", { skip: !on }, async () => {
   const before = (await api(owner, "/repos/lab/log")).body.commits.map((c) => c.oid);
-  const adm = { ...owner, "x-ksd-access": "admin", "x-ksd-user": "u1" };
+  const adm = { ...owner, "x-cloud-access": "admin", "x-cloud-user": "u1" };
   // What lives beside the git data goes along too: issues with comments and labels, pulls with reviews, protection, projects.
   await api(adm, "/repos/lab/issues", { method: "POST", body: { title: "Keep me", labels: ["bug"] } });
   await api(adm, "/repos/lab/issues/1/comments", { method: "POST", body: { body: "and this comment" } });
   const main = (await api(adm, "/repos/lab")).body.head;
   await api(adm, "/repos/lab/commit", { method: "POST", body: { branch: "side", from: main, files: [{ path: "side.txt", content: "s" }] } });
   const pr = (await api(adm, "/repos/lab/pulls", { method: "POST", body: { title: "Side", base: main, head: "side" } })).body;
-  await api({ ...adm, "x-ksd-user": "u2" }, `/repos/lab/pulls/${pr.number}/reviews`, { method: "POST", body: { state: "approve", body: "ok" } });
+  await api({ ...adm, "x-cloud-user": "u2" }, `/repos/lab/pulls/${pr.number}/reviews`, { method: "POST", body: { state: "approve", body: "ok" } });
   await api(adm, "/repos/lab/protection", { method: "POST", body: { pattern: main, pull: false, approvals: 1 } });
   const board = (await api(adm, "/repos/lab/projects", { method: "POST", body: { name: "Plan" } })).body;
   await api(adm, `/repos/lab/projects/${board.id}/cards`, { method: "POST", body: { column: board.columns[0].id, number: 1 } });
@@ -425,8 +425,8 @@ test("hub: a repo is renamed and moved to another owner with all its history; th
     assert.equal((await api(h, "/repos/laboratory/issues", { method: "POST", body: { title: "Next" } })).body.number, pr.number + 1, "numbering carries on");
   };
   await kept(adm);
-  const org = { ...owner, "x-ksd-account": `o${Date.now()}` };
-  const moved = await api(adm, "/repos/laboratory/move", { method: "POST", body: { toAccount: org["x-ksd-account"] } });
+  const org = { ...owner, "x-cloud-account": `o${Date.now()}` };
+  const moved = await api(adm, "/repos/laboratory/move", { method: "POST", body: { toAccount: org["x-cloud-account"] } });
   assert.equal(moved.status, 200, JSON.stringify(moved.body));
   assert.equal((await api(owner, "/repos/laboratory")).status, 404);
   assert.deepEqual((await api(org, "/repos/laboratory/log")).body.commits.map((c) => c.oid), before);
@@ -437,19 +437,19 @@ test("hub: a repo is renamed and moved to another owner with all its history; th
 });
 
 test("hub: a member's runner cap in an owner is kept apart from the owner's own budget", { skip: !on }, async () => {
-  const org = { ...owner, "x-ksd-account": `o${Date.now()}`, "x-ksd-access": "admin", "x-ksd-user": "u77", "x-ksd-runner-cap": "0" };
+  const org = { ...owner, "x-cloud-account": `o${Date.now()}`, "x-cloud-access": "admin", "x-cloud-user": "u77", "x-cloud-runner-cap": "0" };
   await api(org, "/repos", { method: "POST", body: { name: "capped" } });
   const r = await api(org, "/repos/capped/exec", { method: "POST", body: { command: "ls" } });
   assert.equal(r.status, 429);
   assert.match(r.body.error, /your runner time in this organization/);
-  const free = await api({ ...org, "x-ksd-runner-cap": "3600" }, "/repos/capped/exec", { method: "POST", body: { command: "ls" } });
+  const free = await api({ ...org, "x-cloud-runner-cap": "3600" }, "/repos/capped/exec", { method: "POST", body: { command: "ls" } });
   assert.equal(free.status, 202);
 });
 
 test("hub: issues: readers open and comment, writers manage, and a pushed fix closes the issue", { skip: !on }, async () => {
-  await api({ ...owner, "x-ksd-access": "admin" }, "/repos", { method: "POST", body: { name: "tracker", files: [{ path: "a.txt", content: "a\n" }] } });
-  const reader = { ...owner, "x-ksd-access": "read", "x-ksd-user": "u9", "x-ksd-author-name": "Reader" };
-  const writer = { ...owner, "x-ksd-user": "u1" };
+  await api({ ...owner, "x-cloud-access": "admin" }, "/repos", { method: "POST", body: { name: "tracker", files: [{ path: "a.txt", content: "a\n" }] } });
+  const reader = { ...owner, "x-cloud-access": "read", "x-cloud-user": "u9", "x-cloud-author-name": "Reader" };
+  const writer = { ...owner, "x-cloud-user": "u1" };
   const made = await api(reader, "/repos/tracker/issues", { method: "POST", body: { title: "Typo in a.txt", body: "It says a" } });
   assert.equal(made.status, 200, JSON.stringify(made.body));
   assert.equal(made.body.number, 1);
@@ -469,8 +469,8 @@ test("hub: issues: readers open and comment, writers manage, and a pushed fix cl
 });
 
 test("hub: pulls: an agent's new branch opens one, it is reviewed, merged (only by admin), and closes the issue it names", { skip: !on }, async () => {
-  const admin = { ...owner, "x-ksd-access": "admin", "x-ksd-user": "u1" };
-  const writer = { ...owner, "x-ksd-user": "u2", "x-ksd-author-name": "Writer" };
+  const admin = { ...owner, "x-cloud-access": "admin", "x-cloud-user": "u1" };
+  const writer = { ...owner, "x-cloud-user": "u2", "x-cloud-author-name": "Writer" };
   await api(admin, "/repos", { method: "POST", body: { name: "prs", files: [{ path: "f.txt", content: "1\n2\n3\n4\n5\n" }] } });
   const issue = await api(admin, "/repos/prs/issues", { method: "POST", body: { title: "Line one is wrong" } });
   // An agent commits to a new branch of its own: a pull into main opens by itself, once.
@@ -509,8 +509,8 @@ test("hub: pulls: an agent's new branch opens one, it is reviewed, merged (only 
 });
 
 test("hub: actions: workflows run on push and pull requests, by hand, are re-run and cancelled, and show as checks", { skip: !on }, async () => {
-  const admin = { ...owner, "x-ksd-access": "admin", "x-ksd-user": "u1" };
-  const reader = { ...owner, "x-ksd-access": "read", "x-ksd-user": "u3" };
+  const admin = { ...owner, "x-cloud-access": "admin", "x-cloud-user": "u1" };
+  const reader = { ...owner, "x-cloud-access": "read", "x-cloud-user": "u3" };
   const ci = "name: CI\non: [push, pull_request, manual]\nbranches: [main]\nsteps:\n  - name: Test\n    run: echo ok\n";
   const made = await api(admin, "/repos", { method: "POST", body: { name: "acts", files: [{ path: ".ks/workflows/ci.yml", content: ci }, { path: ".ks/workflows/broken.yml", content: "on: [jump]\n" }] } });
   assert.equal(made.status, 201);
@@ -549,8 +549,8 @@ test("hub: actions: workflows run on push and pull requests, by hand, are re-run
 });
 
 test("hub: rulesets guard tags and branches over the API and git; disabled ones do nothing", { skip: !on }, async () => {
-  const admin = { ...owner, "x-ksd-access": "admin", "x-ksd-user": "u1" };
-  const writer = { ...owner, "x-ksd-user": "u2", "x-ksd-author-name": "Writer" };
+  const admin = { ...owner, "x-cloud-access": "admin", "x-cloud-user": "u1" };
+  const writer = { ...owner, "x-cloud-user": "u2", "x-cloud-author-name": "Writer" };
   await api(admin, "/repos", { method: "POST", body: { name: "ruled", files: [{ path: "a.txt", content: "a\n" }] } });
   assert.equal((await api(writer, "/repos/ruled/rulesets", { method: "POST", body: { name: "x", target: "tag", patterns: ["v*"] } })).status, 403);
   const tags = await api(admin, "/repos/ruled/rulesets", { method: "POST", body: { name: "Versions", target: "tag", patterns: ["v*"], rules: { keep: true, history: true, create: true } } });
@@ -574,7 +574,7 @@ test("hub: rulesets guard tags and branches over the API and git; disabled ones 
   writeFileSync(path.join(d, "a.txt"), "b\n");
   await run("git", ["commit", "-qam", "next"], { cwd: d, env });
   await run("git", ["tag", "-f", "v1"], { cwd: d, env });
-  await assert.rejects(git({ ...owner, "x-ksd-access": "admin" }, d, "push", "-f", "origin", "refs/tags/v1"));
+  await assert.rejects(git({ ...owner, "x-cloud-access": "admin" }, d, "push", "-f", "origin", "refs/tags/v1"));
   // Disabled: the tag rules stop applying.
   const id = tags.body.ruleset.id;
   await api(admin, `/repos/ruled/rulesets/${id}`, { method: "POST", body: { ...tags.body.ruleset, enforcement: "disabled" } });
@@ -583,8 +583,8 @@ test("hub: rulesets guard tags and branches over the API and git; disabled ones 
 });
 
 test("hub: environments: a workflow names one; other branches are refused; approval holds a run until someone with maintain access says yes", { skip: !on }, async () => {
-  const admin = { ...owner, "x-ksd-access": "admin", "x-ksd-user": "u1", "x-ksd-author-name": "Max" };
-  const writer = { ...owner, "x-ksd-access": "write", "x-ksd-user": "u2" };
+  const admin = { ...owner, "x-cloud-access": "admin", "x-cloud-user": "u1", "x-cloud-author-name": "Max" };
+  const writer = { ...owner, "x-cloud-access": "write", "x-cloud-user": "u2" };
   const deploy = "name: Deploy\non: [manual]\nenvironment: production\nsteps:\n  - run: echo deploy\n";
   await api(admin, "/repos", { method: "POST", body: { name: "envs", files: [{ path: ".ks/workflows/deploy.yml", content: deploy }] } });
   await api(admin, "/repos/envs/commit", { method: "POST", body: { branch: "topic", from: "main", files: [{ path: "t", content: "t" }] } });
@@ -619,8 +619,8 @@ test("hub: environments: a workflow names one; other branches are refused; appro
 });
 
 test("hub: merge queue: pull requests land one at a time in order; one still being checked holds the line; one that cannot land leaves", { skip: !on }, async () => {
-  const admin = { ...owner, "x-ksd-access": "admin", "x-ksd-user": "u1", "x-ksd-author-name": "Max" };
-  const writer = { ...owner, "x-ksd-access": "write", "x-ksd-user": "u2" };
+  const admin = { ...owner, "x-cloud-access": "admin", "x-cloud-user": "u1", "x-cloud-author-name": "Max" };
+  const writer = { ...owner, "x-cloud-access": "write", "x-cloud-user": "u2" };
   await api(admin, "/repos", { method: "POST", body: { name: "queued", files: [{ path: "c.txt", content: "c\n" }] } });
   const pull = async (branch, file, content) => {
     await api(admin, "/repos/queued/commit", { method: "POST", body: { branch, from: "main", files: [{ path: file, content }] } });
@@ -667,8 +667,8 @@ test("hub: merge queue: pull requests land one at a time in order; one still bei
 });
 
 test("hub: code search finds text on the default branch and keeps up as it moves", { skip: !on }, async () => {
-  const admin = { ...owner, "x-ksd-access": "admin", "x-ksd-user": "u1" };
-  const reader = { ...owner, "x-ksd-access": "read", "x-ksd-user": "u3" };
+  const admin = { ...owner, "x-cloud-access": "admin", "x-cloud-user": "u1" };
+  const reader = { ...owner, "x-cloud-access": "read", "x-cloud-user": "u3" };
   await api(admin, "/repos", { method: "POST", body: { name: "searched", format: "sha256", files: [{ path: "src/app.js", content: "export function findMe() {}\n" }, { path: "README.md", content: "# Searched\n" }] } });
   let r = (await api(reader, `/repos/searched/search?q=${encodeURIComponent("findme")}`)).body;
   assert.deepEqual(r.results.map((f) => [f.path, f.lines[0].n]), [["src/app.js", 1]]);
@@ -681,9 +681,9 @@ test("hub: code search finds text on the default branch and keeps up as it moves
 });
 
 test("hub: cloud tasks: model keys go in and never come out; a task starts with write, is listed, counted, stopped by its starter or a maintainer", { skip: !on }, async () => {
-  const admin = { ...owner, "x-ksd-access": "admin", "x-ksd-user": "u1", "x-ksd-author-name": "Max" };
-  const writer = { ...owner, "x-ksd-access": "write", "x-ksd-user": "u2", "x-ksd-author-name": "Lena" };
-  const reader = { ...owner, "x-ksd-access": "read", "x-ksd-user": "u3" };
+  const admin = { ...owner, "x-cloud-access": "admin", "x-cloud-user": "u1", "x-cloud-author-name": "Max" };
+  const writer = { ...owner, "x-cloud-access": "write", "x-cloud-user": "u2", "x-cloud-author-name": "Lena" };
+  const reader = { ...owner, "x-cloud-access": "read", "x-cloud-user": "u3" };
   await api(admin, "/repos", { method: "POST", body: { name: "clouded", files: [{ path: "a.txt", content: "a" }] } });
   // Keys: the person's own; only the names come back.
   const saved = await api(writer, "/account/model-keys/anthropic", { method: "POST", body: { key: "sk-ant-secret" } });
@@ -712,7 +712,7 @@ test("hub: cloud tasks: model keys go in and never come out; a task starts with 
   assert.ok((await api(owner, "/jobs")).body.jobs.some((j) => j.id === made.body.id && j.branch === `cloud/${made.body.id}`));
   // Stop: the starter or a maintainer (admin on the hub), not another writer.
   const second = (await api(writer, "/repos/clouded/cloud-tasks", { method: "POST", body })).body;
-  const other = { ...writer, "x-ksd-user": "u9", "x-ksd-author-name": "Other" };
+  const other = { ...writer, "x-cloud-user": "u9", "x-cloud-author-name": "Other" };
   assert.equal((await api(other, `/repos/clouded/cloud-tasks/${second.id}/stop`, { method: "POST", body: {} })).status, 403);
   assert.equal((await api(admin, `/repos/clouded/cloud-tasks/${second.id}/stop`, { method: "POST", body: {} })).status, 200);
   assert.equal((await api(reader, `/repos/clouded/cloud-tasks/${"f".repeat(32)}`)).status, 404);
@@ -723,8 +723,8 @@ test("hub: cloud tasks: model keys go in and never come out; a task starts with 
   writeFileSync(path.join(mv, "wip.md"), "not committed\n");
   await git(owner, mv, "add", "wip.md");
   const wip = await git(owner, mv, "commit-tree", await git(owner, mv, "write-tree"), "-p", "HEAD", "-m", "Saved by KS_C");
-  await git({ ...owner, "x-ksd-user": "u2" }, mv, "push", "origin", `${wip}:refs/ksc/local/u2-dev1/t1`);
-  await git({ ...owner, "x-ksd-user": "u1" }, mv, "push", "origin", `${wip}:refs/ksc/local/u1-dev1/t1`);
+  await git({ ...owner, "x-cloud-user": "u2" }, mv, "push", "origin", `${wip}:refs/ksc/local/u2-dev1/t1`);
+  await git({ ...owner, "x-cloud-user": "u1" }, mv, "push", "origin", `${wip}:refs/ksc/local/u1-dev1/t1`);
   const ctx = { plan: "Plan.", todoLib: { lists: [], activeId: null }, gates: [], messages: [{ role: "user", text: "Add a page" }] };
   assert.equal((await api(writer, "/repos/clouded/cloud-tasks", { method: "POST", body: { ...body, fromSnapshot: "refs/ksc/local/u1-dev1/t1", context: ctx } })).status, 403, "not another person's backup");
   assert.equal((await api(writer, "/repos/clouded/cloud-tasks", { method: "POST", body: { ...body, context: { ...ctx, messages: [{ role: "user", text: "x".repeat(600 * 1024) }] } } })).status, 413);
@@ -759,7 +759,7 @@ test("hub: cloud tasks: model keys go in and never come out; a task starts with 
   assert.deepEqual([mineOnly[0].account, mineOnly[0].repo], [made.body.account, "clouded"]);
   assert.ok(feed.events.every((e, i) => i === 0 || e.id > feed.events[i - 1].id), "numbered in order");
   assert.deepEqual((await api(writer, `/account/events?since=${feed.next}`)).body.events, [], "nothing new");
-  assert.equal((await api({ ...writer, "x-ksd-write-prefix": "refs/heads/agent/a/" }, "/account/events")).status, 403);
+  assert.equal((await api({ ...writer, "x-cloud-write-prefix": "refs/heads/agent/a/" }, "/account/events")).status, 403);
   // Keep and Delete: the starter or a maintainer; Delete only once it has ended, and then it is gone.
   assert.equal(task.mode, "cloud");
   assert.equal((await api(other, `/repos/clouded/cloud-tasks/${made.body.id}/keep`, { method: "POST", body: {} })).status, 403);
@@ -785,15 +785,15 @@ test("hub: Local tasks' backups: listed for one person's devices only, and resto
   const tree = await git(owner, b, "write-tree");
   const head = await git(owner, b, "rev-parse", "HEAD");
   const snap = await git(owner, b, "commit-tree", tree, "-p", head, "-m", "Saved by KS_C");
-  const u1 = { ...owner, "x-ksd-user": "u1" };
-  const u2 = { ...owner, "x-ksd-user": "u2" };
+  const u1 = { ...owner, "x-cloud-user": "u1" };
+  const u2 = { ...owner, "x-cloud-user": "u2" };
   await assert.rejects(git(owner, b, "push", "origin", `${snap}:refs/ksc/local/u1-dev1/task-a`), /belongs to someone else/, "nobody's push moves a backup");
   await git(u1, b, "push", "origin", `${snap}:refs/ksc/local/u1-dev1/task-a`);
   await git(u2, b, "push", "origin", `${head}:refs/ksc/local/u2-dev9/task-b`);
   // Each person's git sees only their own backups; a deploy key, nobody's.
   assert.match(await git(u1, b, "ls-remote", "origin"), /refs\/ksc\/local\/u1-dev1\/task-a/);
   assert.doesNotMatch(await git(u1, b, "ls-remote", "origin"), /u2-dev9/);
-  assert.doesNotMatch(await git({ ...u1, "x-ksd-deploy-key": "1" }, b, "ls-remote", "origin"), /refs\/ksc\/local/);
+  assert.doesNotMatch(await git({ ...u1, "x-cloud-deploy-key": "1" }, b, "ls-remote", "origin"), /refs\/ksc\/local/);
   await assert.rejects(git(u2, b, "fetch", "origin", "refs/ksc/local/u1-dev1/task-a"), /couldn't find remote ref|not our ref|want is not a ref tip/);
   const mine = await api(owner, `/repos/${name}/backups?prefix=${encodeURIComponent("refs/ksc/local/u1-")}`);
   assert.equal(mine.status, 200, JSON.stringify(mine.body));
@@ -806,7 +806,7 @@ test("hub: Local tasks' backups: listed for one person's devices only, and resto
   // A person deletes their own backups, one or all; never someone else's.
   assert.equal((await api(u1, `/repos/${name}/backups?ref=${encodeURIComponent("refs/ksc/local/u2-dev9/task-b")}`, { method: "DELETE" })).status, 400);
   assert.equal((await api(owner, `/repos/${name}/backups`, { method: "DELETE" })).status, 403, "a person's");
-  assert.equal((await api({ ...u1, "x-ksd-deploy-key": "1" }, `/repos/${name}/backups`, { method: "DELETE" })).status, 403, "not a deploy key's");
+  assert.equal((await api({ ...u1, "x-cloud-deploy-key": "1" }, `/repos/${name}/backups`, { method: "DELETE" })).status, 403, "not a deploy key's");
   assert.deepEqual((await api(u1, `/repos/${name}/backups?ref=${encodeURIComponent("refs/ksc/local/u1-dev1/task-a")}`, { method: "DELETE" })).body, { erased: 1 });
   assert.deepEqual((await api(owner, `/repos/${name}/backups?prefix=${encodeURIComponent("refs/ksc/local/u1-")}`)).body.backups, []);
   // When a person's KANASAKA account is deleted, their backups go from every repo of an account they worked in.
@@ -818,9 +818,9 @@ test("hub: Local tasks' backups: listed for one person's devices only, and resto
 });
 
 test("hub: account plugins: the person's set and settings, and keys that go in sealed and come out only on the reveal route", { skip: !on }, async () => {
-  const me = { ...owner, "x-ksd-access": "admin", "x-ksd-user": "u7" };
-  assert.equal((await api({ ...me, "x-ksd-user": "" }, "/account/plugins")).status, 403, "a person's");
-  assert.equal((await api({ ...me, "x-ksd-write-prefix": "refs/heads/agent/a/" }, "/account/plugins")).status, 403, "not an agent's");
+  const me = { ...owner, "x-cloud-access": "admin", "x-cloud-user": "u7" };
+  assert.equal((await api({ ...me, "x-cloud-user": "" }, "/account/plugins")).status, 403, "a person's");
+  assert.equal((await api({ ...me, "x-cloud-write-prefix": "refs/heads/agent/a/" }, "/account/plugins")).status, 403, "not an agent's");
   assert.equal((await api(me, "/account/plugins/figma", { method: "POST", body: { enabled: true, config: { team: "studio" } } })).status, 200);
   assert.equal((await api(me, "/account/plugins/figma/key", { method: "POST", body: { name: "FIGMA_API_KEY", value: "fig-secret" } })).status, 200);
   const got = await api(me, "/account/plugins");
@@ -831,13 +831,13 @@ test("hub: account plugins: the person's set and settings, and keys that go in s
   assert.equal((await api(me, "/account/plugins/bad id", { method: "POST", body: { enabled: true } })).status, 404);
   assert.equal((await api(me, "/account/plugins/figma/key", { method: "POST", body: { name: "lower", value: "x" } })).status, 400);
   assert.deepEqual((await api(me, "/account/plugins/figma/key?name=FIGMA_API_KEY", { method: "DELETE" })).body.keys, []);
-  assert.deepEqual((await api({ ...me, "x-ksd-user": "u8" }, "/account/plugins")).body.plugins, [], "another person's set is not mine");
+  assert.deepEqual((await api({ ...me, "x-cloud-user": "u8" }, "/account/plugins")).body.plugins, [], "another person's set is not mine");
 });
 
 test("hub: protected branches: changes arrive by pull request, with approvals; no force pushes or deletion", { skip: !on }, async () => {
-  const admin = { ...owner, "x-ksd-access": "admin", "x-ksd-user": "u1" };
-  const writer = { ...owner, "x-ksd-user": "u2", "x-ksd-author-name": "Writer" };
-  const reviewer = { ...owner, "x-ksd-user": "u3", "x-ksd-author-name": "Reviewer" };
+  const admin = { ...owner, "x-cloud-access": "admin", "x-cloud-user": "u1" };
+  const writer = { ...owner, "x-cloud-user": "u2", "x-cloud-author-name": "Writer" };
+  const reviewer = { ...owner, "x-cloud-user": "u3", "x-cloud-author-name": "Reviewer" };
   await api(admin, "/repos", { method: "POST", body: { name: "guarded", files: [{ path: "a.txt", content: "a\n" }] } });
   assert.equal((await api(writer, "/repos/guarded/protection", { method: "POST", body: { pattern: "main" } })).status, 403);
   const saved = await api(admin, "/repos/guarded/protection", { method: "POST", body: { pattern: "main", approvals: 1 } });
@@ -872,8 +872,8 @@ test("hub: protected branches: changes arrive by pull request, with approvals; n
 });
 
 test("hub: projects, secret scanning and insights", { skip: !on }, async () => {
-  const admin = { ...owner, "x-ksd-access": "admin", "x-ksd-user": "u1" };
-  const reader = { ...owner, "x-ksd-access": "read", "x-ksd-user": "u3" };
+  const admin = { ...owner, "x-cloud-access": "admin", "x-cloud-user": "u1" };
+  const reader = { ...owner, "x-cloud-access": "read", "x-cloud-user": "u3" };
   const secret = "AKIA" + "QWERTYUIOPASDFGH";
   await api(admin, "/repos", { method: "POST", body: { name: "insight", files: [{ path: "README.md", content: "# x\n" }, { path: "app.js", content: "x()\n" }] } });
   await api(admin, "/repos/insight/commit", { method: "POST", body: { branch: "main", files: [{ path: "config.js", content: `const k = "${secret}";\n` }] } });
@@ -909,10 +909,10 @@ test("hub: projects, secret scanning and insights", { skip: !on }, async () => {
 test("hub: inbox: assignments, mentions, comments, agents' pull requests and finished runs reach the right people, as pointers", { skip: !on }, async () => {
   // People of their own (other tests use u1-u3), so their inboxes start empty.
   const [M, L, O] = [701, 702, 703].map((n) => `u${n}${String(Date.now()).slice(-6)}`);
-  const max = { ...owner, "x-ksd-access": "admin", "x-ksd-user": M, "x-ksd-author-name": "Max" };
-  const lena = { ...owner, "x-ksd-user": L, "x-ksd-author-name": "Lena" };
-  const louisa = { ...owner, "x-ksd-access": "read", "x-ksd-user": O, "x-ksd-author-name": "Louisa" };
-  const bot = { ...agent, "x-ksd-user": M };
+  const max = { ...owner, "x-cloud-access": "admin", "x-cloud-user": M, "x-cloud-author-name": "Max" };
+  const lena = { ...owner, "x-cloud-user": L, "x-cloud-author-name": "Lena" };
+  const louisa = { ...owner, "x-cloud-access": "read", "x-cloud-user": O, "x-cloud-author-name": "Louisa" };
+  const bot = { ...agent, "x-cloud-user": M };
   const box = async (h, q = "") => (await api(h, `/inbox${q}`)).body;
   await api(max, "/repos", { method: "POST", body: { name: "inboxed", files: [{ path: "a.txt", content: "a\n" }, { path: ".ks/workflows/ci.yml", content: "on: [push]\nsteps:\n  - run: true\n" }] } });
   await api(max, "/repos/inboxed/issues", { method: "POST", body: { title: "Broken", body: "@louisa see", assignees: [{ id: L, name: "Lena" }], mentions: [O] } });
@@ -947,8 +947,8 @@ test("hub: inbox: assignments, mentions, comments, agents' pull requests and fin
 });
 
 test("hub: dependency audit: a vulnerable lockfile on main is found after the push, fixed by an upgrade, and run again on demand", { skip: !on }, async () => {
-  const admin = { ...owner, "x-ksd-access": "admin", "x-ksd-user": "u1" };
-  const reader = { ...owner, "x-ksd-access": "read", "x-ksd-user": "u3" };
+  const admin = { ...owner, "x-cloud-access": "admin", "x-cloud-user": "u1" };
+  const reader = { ...owner, "x-cloud-access": "read", "x-cloud-user": "u3" };
   const lock = (v) => JSON.stringify({ name: "app", lockfileVersion: 3, packages: { "": { name: "app" }, "node_modules/lodash": { version: v }, "node_modules/left-pad": { version: "1.3.0" } } });
   await api(admin, "/repos", { method: "POST", body: { name: "deps", files: [{ path: "package-lock.json", content: lock("4.17.15") }] } });
   // Creating a repo is not a push the dispatcher sees; the first commit is.
@@ -985,8 +985,8 @@ test("hub: dependency audit: a vulnerable lockfile on main is found after the pu
 test("hub: deleting the account erases its repos now, trash included, and its inbox", { skip: !on }, async () => {
   assert.equal((await api(agent, "/account", { method: "DELETE" })).status, 403);
   // The account's own inbox (its key is the account's): a pointer arrives from someone else's repo, and goes with the account.
-  const me = { ...owner, "x-ksd-user": account };
-  const other = { ...owner, "x-ksd-account": `u${Date.now() + 7}`, "x-ksd-access": "admin", "x-ksd-user": "u42" };
+  const me = { ...owner, "x-cloud-user": account };
+  const other = { ...owner, "x-cloud-account": `u${Date.now() + 7}`, "x-cloud-access": "admin", "x-cloud-user": "u42" };
   await api(other, "/repos", { method: "POST", body: { name: "theirs" } });
   await api(other, "/repos/theirs/issues", { method: "POST", body: { title: "For you", mentions: [account] } });
   assert.ok((await api(me, "/inbox")).body.items.some((i) => i.subject?.title === "For you"));

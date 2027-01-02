@@ -207,9 +207,9 @@ export function MarkdownBox({ value, onChange, draftKey, label, onSubmit, rows =
   );
 }
 
-// Issue templates are Markdown files in the repo, under .ksd/ISSUE_TEMPLATE/ (or .github/ISSUE_TEMPLATE/), with an optional head:
+// Issue templates are Markdown files in the repo, under .cloud/ISSUE_TEMPLATE/ (or .github/ISSUE_TEMPLATE/), with an optional head:
 //   ---\nname: Bug report\ntitle: "[Bug] "\nlabels: bug, triage\n---\n<the body>
-export const TEMPLATE_DIRS = [".ksd/ISSUE_TEMPLATE", ".github/ISSUE_TEMPLATE"];
+export const TEMPLATE_DIRS = [".cloud/ISSUE_TEMPLATE", ".github/ISSUE_TEMPLATE"];
 
 export function parseTemplate(file, text) {
   const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);

@@ -25,7 +25,7 @@ export async function onRequestPost({ request, env }) {
   await logAuthEvent(env, "mcp_register", { ip });
   const clientId = await registerClient(env, { name, redirectUris: uris });
   return jsonResponse(
-    { client_id: clientId, client_name: name, redirect_uris: uris, token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], scope: "ks-d" },
+    { client_id: clientId, client_name: name, redirect_uris: uris, token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], scope: "cloud" },
     201
   );
 }

@@ -24,6 +24,8 @@ export function makeDb() {
   db.exec(fs.readFileSync(path.join(ROOT, "schema.sql"), "utf8"));
   for (const file of fs.readdirSync(path.join(ROOT, "migrations")).sort()) {
     if (/wipe/.test(file)) continue;
+    // 042 renames the production git-token table. A fresh database already has the new name.
+    if (file.startsWith("042_") && db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'cloud_git_tokens'").get()) continue;
     db.exec(fs.readFileSync(path.join(ROOT, "migrations", file), "utf8"));
   }
 

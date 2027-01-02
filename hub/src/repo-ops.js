@@ -41,8 +41,8 @@ export function cleanBranch(b) {
 export const prefixWords = (writePrefix) => writePrefix.split(" ").map((p) => `${p.replace(/^refs\/heads\//, "")}*`).join(" or ");
 /** A Local KS_C task's backup ref (refs/ksc/local/u<id>-<session>/<task>) is its person's: only they see it or move it. Other refs are no one's. */
 export const ownRef = (ref, actor) => !ref.startsWith("refs/ksc/local/") || (typeof actor === "string" && /^u[0-9]+$/.test(actor) && ref.startsWith(`refs/ksc/local/${actor}-`));
-/** Whose backup refs a git request may see and move: the signed-in person's (x-ksd-user), and no one's for a deploy key, which acts for its repo. */
-export const gitPerson = (headers) => (headers.get("x-ksd-deploy-key") === "1" ? null : headers.get("x-ksd-user") || null);
+/** Whose backup refs a git request may see and move: the signed-in person's (x-cloud-user), and no one's for a deploy key, which acts for its repo. */
+export const gitPerson = (headers) => (headers.get("x-cloud-deploy-key") === "1" ? null : headers.get("x-cloud-user") || null);
 export const mayWrite = (ref, writePrefix) => !writePrefix || writePrefix.split(" ").some((p) => p && ref.startsWith(p));
 const fmtOf = (store) => store.format || SHA1;
 

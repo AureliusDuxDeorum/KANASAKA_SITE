@@ -1,4 +1,4 @@
-// SSH keys (git over SSH through KS_D/ssh-gateway): a person's keys and a repo's deploy keys, the gateway's key lookup, and git requests
+// SSH keys (git over SSH through KS_Cloud/ssh-gateway): a person's keys and a repo's deploy keys, the gateway's key lookup, and git requests
 // made as a key.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -27,7 +27,7 @@ const GW = "g".repeat(64);
 async function world() {
   const hubCalls = [];
   const hub = { async fetch(r) { hubCalls.push({ path: new URL(r.url).pathname, headers: Object.fromEntries(r.headers) }); return new Response("ok"); } };
-  const env = makeEnv({ KSD_HUB: hub, KSD_HUB_KEY: "k", SSH_GATEWAY_KEY: GW });
+  const env = makeEnv({ CLOUD_HUB: hub, CLOUD_HUB_KEY: "k", SSH_GATEWAY_KEY: GW });
   const max = await insertUser(env, { email: "max@example.com", account_id: "max", display_name: "Max" });
   const lena = await insertUser(env, { email: "lena@example.com", account_id: "lena", display_name: "Lena" });
   const as = (u) => async (method, p, body) => {
@@ -66,19 +66,19 @@ test("ssh keys: the gateway looks keys up with its secret only; git as a key get
   await w.max("POST", "ssh-keys", { title: "Laptop", key: ED.pub });
   assert.equal((await w.max("POST", "r/max/lab/deploy-keys", { title: "CI", key: ED2.pub })).status, 200);
   assert.equal((await w.lena("GET", "r/max/lab/deploy-keys")).status, 404);
-  const look = (fp, secret = GW) => sshKey({ request: req(`/api/ssh/key?fingerprint=${encodeURIComponent(fp)}`, { headers: { "x-ksd-gateway": secret } }), env: w.env });
+  const look = (fp, secret = GW) => sshKey({ request: req(`/api/ssh/key?fingerprint=${encodeURIComponent(fp)}`, { headers: { "x-cloud-gateway": secret } }), env: w.env });
   assert.deepEqual(await (await look(ED.fp)).json(), { kind: "user", name: "max" });
   assert.deepEqual(await (await look(ED2.fp)).json(), { kind: "deploy", name: "max/lab" });
   assert.equal((await look(ED.fp, "wrong")).status, 403);
   assert.equal((await look("SHA256:nope")).status, 404);
   const gitAs = (fp, p, method = "GET", secret = GW) =>
-    git({ request: req(`/git/max/lab.git/${p}`, { method, headers: { "x-ksd-gateway": secret, Authorization: "Basic " + Buffer.from(`ssh:${fp}`).toString("base64") } }), env: w.env, params: { path: ["max", "lab.git", ...p.split("?")[0].split("/")] } });
+    git({ request: req(`/git/max/lab.git/${p}`, { method, headers: { "x-cloud-gateway": secret, Authorization: "Basic " + Buffer.from(`ssh:${fp}`).toString("base64") } }), env: w.env, params: { path: ["max", "lab.git", ...p.split("?")[0].split("/")] } });
   assert.equal((await gitAs(ED.fp, "info/refs?service=git-receive-pack")).status, 200);
-  assert.equal(w.hubCalls.at(-1).headers["x-ksd-access"], "write");
-  assert.equal(w.hubCalls.at(-1).headers["x-ksd-deploy-key"], undefined, "a person's own key is the person");
+  assert.equal(w.hubCalls.at(-1).headers["x-cloud-access"], "write");
+  assert.equal(w.hubCalls.at(-1).headers["x-cloud-deploy-key"], undefined, "a person's own key is the person");
   assert.equal((await gitAs(ED2.fp, "info/refs?service=git-upload-pack")).status, 200);
   // A deploy key acts for its repo, not for the person who added it: the hub shows it nobody's Local task backups.
-  assert.equal(w.hubCalls.at(-1).headers["x-ksd-deploy-key"], "1");
+  assert.equal(w.hubCalls.at(-1).headers["x-cloud-deploy-key"], "1");
   assert.equal((await gitAs(ED2.fp, "info/refs?service=git-receive-pack")).status, 403, "a deploy key reads unless allowed to push");
   assert.equal((await gitAs(ED.fp, "info/refs?service=git-upload-pack", "GET", "wrong")).status, 401, "a fingerprint alone is not a password");
 });

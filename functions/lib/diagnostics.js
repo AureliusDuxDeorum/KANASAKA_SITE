@@ -80,10 +80,10 @@ export function configurationChecks(env) {
       env.INSTALLERS ? "Bound." : "Not bound -- installer downloads and the KS_Link updater are offline."
     ),
     check(
-      "KSD_HUB",
+      "CLOUD_HUB",
       "KS_Cloud hub binding",
-      env.KSD_HUB ? "ok" : "warn",
-      env.KSD_HUB ? "Bound." : "Not bound -- KS_Cloud repos are offline."
+      env.CLOUD_HUB ? "ok" : "warn",
+      env.CLOUD_HUB ? "Bound." : "Not bound -- KS_Cloud repos are offline."
     ),
   ];
 

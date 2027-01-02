@@ -21,12 +21,11 @@ export function isStocksRequest(raw) {
   return String(raw || "").startsWith(STOCKS_REQUEST_PREFIX);
 }
 
-// A request begun by the KS_D desktop app carries this prefix, for the same reason. KS_D collects an APP session (a bearer token for
-// one device, like /api/app/login) at /api/app/google/poll; the other two apps' polls refuse its requests, and it refuses theirs.
-export const KSD_REQUEST_PREFIX = "kd_";
+// A leftover request from the closed desktop app carries this prefix. Its poll is treated as expired.
+export const LEGACY_APP_REQUEST_PREFIX = "kd_";
 
-export function isKsdRequest(raw) {
-  return String(raw || "").startsWith(KSD_REQUEST_PREFIX);
+export function isLegacyAppRequest(raw) {
+  return String(raw || "").startsWith(LEGACY_APP_REQUEST_PREFIX);
 }
 
 // A request begun by the KS_Mesh hub carries this one. KS_Mesh signs in as an app too, and collects an APP session for client "ks-mesh" at the
@@ -63,15 +62,15 @@ export function isKsAimRequest(raw) {
 
 // Where the browser is sent once the Google sign-in for an app request is done.
 export function appConnectedPath(raw) {
-  if (isKsdRequest(raw)) return "/products/ks-d/connected/";
+  if (isLegacyAppRequest(raw)) return "/cloud/";
   if (isKsMeshRequest(raw)) return "/products/ks-mesh/connected/";
   if (isKsC1Request(raw) || isKsC1MobileRequest(raw)) return "/products/ks-c1/connected/";
   if (isKsAimRequest(raw)) return "/products/ks-aim/connected/";
   return isStocksRequest(raw) ? "/stocks/connected/" : "/link/connected/";
 }
 
-export async function createAppRequest(env, codeChallenge, { stocks = false, ksd = false, ksmesh = false, ksc1 = false, ksc1mobile = false, ksaim = false } = {}) {
-  const raw = (stocks ? STOCKS_REQUEST_PREFIX : ksd ? KSD_REQUEST_PREFIX : ksmesh ? KSMESH_REQUEST_PREFIX : ksc1 ? KSC1_REQUEST_PREFIX : ksc1mobile ? KSC1_MOBILE_REQUEST_PREFIX : ksaim ? KSAIM_REQUEST_PREFIX : "") + generateRawToken(32);
+export async function createAppRequest(env, codeChallenge, { stocks = false, legacy = false, ksmesh = false, ksc1 = false, ksc1mobile = false, ksaim = false } = {}) {
+  const raw = (stocks ? STOCKS_REQUEST_PREFIX : legacy ? LEGACY_APP_REQUEST_PREFIX : ksmesh ? KSMESH_REQUEST_PREFIX : ksc1 ? KSC1_REQUEST_PREFIX : ksc1mobile ? KSC1_MOBILE_REQUEST_PREFIX : ksaim ? KSAIM_REQUEST_PREFIX : "") + generateRawToken(32);
   const hash = await hashSecret("appgoogle:" + raw, env);
   const expiresAt = new Date(Date.now() + APP_REQUEST_MINUTES * 60 * 1000).toISOString();
   await env.DB.prepare("INSERT INTO app_google_requests (id_hash, code_challenge, expires_at) VALUES (?, ?, ?)")

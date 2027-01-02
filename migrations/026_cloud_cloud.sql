@@ -1,0 +1,1 @@
+-- Vault storage is gone. This migration stays so the applied sequence keeps its place.

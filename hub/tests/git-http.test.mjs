@@ -16,7 +16,7 @@ let base;
 let store;
 let access = "write";
 let visible;
-const work = mkdtempSync(path.join(tmpdir(), "ksd-hub-"));
+const work = mkdtempSync(path.join(tmpdir(), "cloud-hub-"));
 const env = { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_CONFIG_NOSYSTEM: "1", HOME: work, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
 const git = async (cwd, ...args) => (await run("git", args, { cwd, env, timeout: 30_000 })).stdout.trim();
 const gitFails = async (cwd, ...args) => {

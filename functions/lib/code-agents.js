@@ -7,7 +7,7 @@
 //                        repos at all; nothing while the organization allows no agents, the row is paused, or the member has lost access.
 // Agents always write under their own branches (agent/<id>/...), so even "admin" never moves main.
 import { accessFor, HUB_ACCESS, rank } from "./code-owners.js";
-import { agentPrefix, repoTierFor } from "./ksd-hub.js";
+import { agentPrefix, repoTierFor } from "./cloud-hub.js";
 
 export const AGENT_LEVELS = ["none", "read", "write", "admin"];
 const tierRank = (t) => AGENT_LEVELS.indexOf(t || "none");

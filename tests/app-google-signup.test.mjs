@@ -171,7 +171,7 @@ test("KS_C1 sign-ins are confirmed with the code the app shows before Google; ot
     assert.equal(lower.status, 302, "case and a dash do not matter");
     assert.match(lower.headers.get("location"), /^https:\/\/accounts\.google\.com\//);
   }
-  assert.equal((await post(begin, env, "/api/app/google/begin", { code_challenge: await s256(VERIFIER), client: "ks-d" })).status, 400, "ks-d is refused");
+  assert.equal((await post(begin, env, "/api/app/google/begin", { code_challenge: await s256(VERIFIER), client: "cloud" })).status, 400, "cloud is refused");
 });
 
 test("too many wrong codes from one address stop being answered", async () => {

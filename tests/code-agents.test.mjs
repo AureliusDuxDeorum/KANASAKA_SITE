@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { onRequestPost as register } from "../functions/api/oauth/mcp/register.js";
 import { onRequestPost as decide } from "../functions/api/oauth/mcp/decide.js";
 import { onRequestPost as token } from "../functions/api/oauth/mcp/token.js";
-import { onRequestPost as mcp } from "../functions/api/mcp/ks-d.js";
+import { onRequestPost as mcp } from "../functions/api/mcp/cloud.js";
 import { onRequest as gitDoor } from "../functions/git/[[path]].js";
 import { onRequest as code } from "../functions/api/code/[[path]].js";
 import { hashPassword } from "../functions/lib/auth.js";
@@ -41,7 +41,7 @@ function fakeHub() {
 
 async function world() {
   const hub = fakeHub();
-  const env = makeEnv({ KSD_HUB: hub, KSD_HUB_KEY: "k" });
+  const env = makeEnv({ CLOUD_HUB: hub, CLOUD_HUB_KEY: "k" });
   const people = {};
   for (const name of ["max", "lena", "louisa"]) {
     const user = await insertUser(env, { email: `${name}@example.com`, account_id: name, display_name: name[0].toUpperCase() + name.slice(1), password_hash: await hashPassword(PASSWORD, env) });
@@ -73,7 +73,7 @@ async function agentToken(w, who, grants) {
 }
 const basic = (secret) => ({ Authorization: "Basic " + Buffer.from("x:" + secret).toString("base64") });
 const push = (w, path, secret) => gitDoor({ request: req(`/git/${path}/git-receive-pack`, { method: "POST", headers: basic(secret), origin: null, body: "0000" }), env: w.env, params: { path: `${path}/git-receive-pack`.split("/") } });
-const rpc = (w, access, name, args) => mcp({ request: req("/api/mcp/ks-d", { method: "POST", origin: null, headers: { Authorization: `Bearer ${access}` }, body: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } } }), env: w.env });
+const rpc = (w, access, name, args) => mcp({ request: req("/api/mcp/cloud", { method: "POST", origin: null, headers: { Authorization: `Bearer ${access}` }, body: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } } }), env: w.env });
 
 test("agents: an organization's repo is reached only after the member adds their agent, and then within the member's and the organization's limits", async () => {
   const w = await world();
@@ -87,13 +87,13 @@ test("agents: an organization's repo is reached only after the member adds their
   assert.equal((await push(w, "studio/site.git", ag)).status, 200);
   const h = w.hub.last().headers;
   const org = await w.env.DB.prepare("SELECT id FROM code_orgs WHERE name = 'studio'").first();
-  assert.deepEqual([h["x-ksd-account"], h["x-ksd-access"], h["x-ksd-user"]], [`o${org.id}`, "write", `u${w.people.lena.id}`], "capped at Lena's write and the organization's agent level");
-  assert.match(h["x-ksd-write-prefix"], /^refs\/heads\/agent\/[A-Za-z0-9_-]+\/$/);
+  assert.deepEqual([h["x-cloud-account"], h["x-cloud-access"], h["x-cloud-user"]], [`o${org.id}`, "write", `u${w.people.lena.id}`], "capped at Lena's write and the organization's agent level");
+  assert.match(h["x-cloud-write-prefix"], /^refs\/heads\/agent\/[A-Za-z0-9_-]+\/$/);
   // The agent endpoint sees it as studio/site too.
   const listed = JSON.parse((await json(await rpc(w, ag, "list_repos", {}))).result.content[0].text.split("\n").slice(1).join("\n"));
   assert.ok(listed.repos.some((r) => r.name === "studio/site" && r.access === "write"));
   assert.equal((await json(await rpc(w, ag, "repo_read", { repo: "studio/site", path: "a" }))).result.isError, undefined);
-  assert.equal(w.hub.last().headers["x-ksd-account"], `o${org.id}`);
+  assert.equal(w.hub.last().headers["x-cloud-account"], `o${org.id}`);
   // The organization lowers agents to read: no more pushes.
   await w.max("POST", "orgs/studio/settings", { agentTier: "read" });
   assert.equal((await push(w, "studio/site.git", ag)).status, 403);

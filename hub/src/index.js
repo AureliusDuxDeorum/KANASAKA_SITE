@@ -2,13 +2,13 @@
  * The KS_Cloud hub Worker: private online repos. It has no public address: kanasaka.com reaches it through a service binding, after
  * signing the caller in (a session, a git token, or an agent's OAuth token). Each call carries the site's internal key and who is asking:
  *
- *   x-ksd-key            HUB_INTERNAL_KEY, so nothing but the site is served even if a route were ever added by mistake
- *   x-ksd-account        the account (the site's user id, e.g. "u42"); repos are per account, never public
- *   x-ksd-access         read | write | admin
- *   x-ksd-write-prefix   for an agent or KS_C's short git token: the only refs it may move, separated by spaces; absent for the owner
- *   x-ksd-author-name / x-ksd-author-email   whose name goes on commits made here
- *   x-ksd-user           the person (site user id), for jobs; x-ksd-runner-cap  their monthly runner seconds in this owner, if capped;
- *   x-ksd-month-cap      this owner's monthly runner seconds, when the site sets one (an organization's budget)
+ *   x-cloud-key            HUB_INTERNAL_KEY, so nothing but the site is served even if a route were ever added by mistake
+ *   x-cloud-account        the account (the site's user id, e.g. "u42"); repos are per account, never public
+ *   x-cloud-access         read | write | admin
+ *   x-cloud-write-prefix   for an agent or KS_C's short git token: the only refs it may move, separated by spaces; absent for the owner
+ *   x-cloud-author-name / x-cloud-author-email   whose name goes on commits made here
+ *   x-cloud-user           the person (site user id), for jobs; x-cloud-runner-cap  their monthly runner seconds in this owner, if capped;
+ *   x-cloud-month-cap      this owner's monthly runner seconds, when the site sets one (an organization's budget)
  *
  *   GET    /repos                         the account's repos and its trash
  *   POST   /repos {name, format?, description?, defaultBranch?, files?}   create, with its first commit when files are given (owner only)
@@ -87,21 +87,21 @@ const WRITE_PREFIXES = [/^refs\/heads\/agent\/[A-Za-z0-9_-]{1,64}\/$/, /^refs\/h
 
 /** The prefix of the caller's own Local task backups (refs/ksc/local/u<id>-), or null: a person, not an agent, a limited token or a deploy key. */
 function ownBackups(request, who) {
-  if (!/^u[0-9]+$/.test(who.user || "") || who.prefix || request.headers.get("x-ksd-deploy-key") === "1") return null;
+  if (!/^u[0-9]+$/.test(who.user || "") || who.prefix || request.headers.get("x-cloud-deploy-key") === "1") return null;
   return `refs/ksc/local/${who.user}-`;
 }
 
 function caller(request, env) {
   const h = request.headers;
-  if (!env.HUB_INTERNAL_KEY || !timingSafeEqual(h.get("x-ksd-key") || "", env.HUB_INTERNAL_KEY)) return null;
-  const account = h.get("x-ksd-account") || "";
-  const access = h.get("x-ksd-access") || "";
+  if (!env.HUB_INTERNAL_KEY || !timingSafeEqual(h.get("x-cloud-key") || "", env.HUB_INTERNAL_KEY)) return null;
+  const account = h.get("x-cloud-account") || "";
+  const access = h.get("x-cloud-access") || "";
   if (!ACCOUNT.test(account) || !ACCESS.has(access)) return null;
-  const prefix = h.get("x-ksd-write-prefix") || null;
+  const prefix = h.get("x-cloud-write-prefix") || null;
   if (prefix && !prefix.split(" ").every((p) => WRITE_PREFIXES.some((re) => re.test(p)))) return null;
-  const user = h.get("x-ksd-user") || null;
-  const cap = h.get("x-ksd-runner-cap");
-  const month = h.get("x-ksd-month-cap");
+  const user = h.get("x-cloud-user") || null;
+  const cap = h.get("x-cloud-runner-cap");
+  const month = h.get("x-cloud-month-cap");
   return {
     account,
     access,
@@ -110,7 +110,7 @@ function caller(request, env) {
     user: user && /^[A-Za-z0-9_-]{1,64}$/.test(user) ? user : null,
     runnerCap: cap && /^\d{1,9}$/.test(cap) ? Number(cap) : null,
     monthCap: month && /^\d{1,9}$/.test(month) ? Number(month) : null,
-    author: { name: h.get("x-ksd-author-name") || "", email: h.get("x-ksd-author-email") || "" },
+    author: { name: h.get("x-cloud-author-name") || "", email: h.get("x-cloud-author-email") || "" },
   };
 }
 
@@ -182,7 +182,7 @@ async function handle(request, env) {
     if (git) {
       if (!NAME.test(git[1]) || (await acct.state(git[1])) !== "live") return new Response("There is no such repo.\n", { status: 404 });
       const headers = new Headers(request.headers);
-      for (const k of ["x-ksd-key", "x-ksd-account"]) headers.delete(k);
+      for (const k of ["x-cloud-key", "x-cloud-account"]) headers.delete(k);
       return repoStub(env, who.account, git[1]).fetch(new Request(request, { headers }));
     }
 

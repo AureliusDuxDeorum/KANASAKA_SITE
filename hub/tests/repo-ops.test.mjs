@@ -101,7 +101,7 @@ test("ops: what the server commits is history git accepts", async () => {
     res.end(Buffer.from(await r.arrayBuffer()));
   });
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-  const work = mkdtempSync(path.join(tmpdir(), "ksd-ops-"));
+  const work = mkdtempSync(path.join(tmpdir(), "cloud-ops-"));
   try {
     const dir = path.join(work, "c");
     await run("git", ["clone", `http://127.0.0.1:${server.address().port}/r.git`, dir], { env: { ...process.env, HOME: work, GIT_CONFIG_NOSYSTEM: "1" } });
@@ -238,8 +238,8 @@ test("ops: a Local task's backup ref belongs to its person: only they see it or 
 });
 
 test("ops: git's person for backups is the signed-in person, and nobody for a deploy key", () => {
-  assert.equal(gitPerson(new Headers({ "x-ksd-user": "u7" })), "u7");
-  assert.equal(gitPerson(new Headers({ "x-ksd-user": "u7", "x-ksd-deploy-key": "1" })), null);
+  assert.equal(gitPerson(new Headers({ "x-cloud-user": "u7" })), "u7");
+  assert.equal(gitPerson(new Headers({ "x-cloud-user": "u7", "x-cloud-deploy-key": "1" })), null);
   assert.equal(gitPerson(new Headers({})), null);
-  assert.equal(ownRef("refs/ksc/local/u7-s1/t1", gitPerson(new Headers({ "x-ksd-user": "u7", "x-ksd-deploy-key": "1" }))), false);
+  assert.equal(ownRef("refs/ksc/local/u7-s1/t1", gitPerson(new Headers({ "x-cloud-user": "u7", "x-cloud-deploy-key": "1" }))), false);
 });

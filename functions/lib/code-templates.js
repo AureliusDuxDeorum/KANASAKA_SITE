@@ -1,5 +1,5 @@
 // What a new repo can start with (kanasaka.com/code/new): a README, a .ksignore from a template, and a LICENSE from the SPDX list.
-// .ksignore uses .gitignore's syntax; KS_D's clones, the runner and the web editor read it (plan Phase 2).
+// .ksignore uses .gitignore's syntax; KS_Cloud's clones, the runner and the web editor read it (plan Phase 2).
 import { LICENSE_TEXTS } from "./code-license-texts.js";
 
 const COMMON = ["# Editors and systems", ".DS_Store", "Thumbs.db", ".idea/", ".vscode/", "*.swp", "", "# Secrets", ".env", ".env.*", "!.env.example", ""];

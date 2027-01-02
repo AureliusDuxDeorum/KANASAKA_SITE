@@ -1,9 +1,2 @@
-// RFC 9728: which account server protects the KS_D endpoint.
-import { issuer, resourceUrl } from "../../../../lib/oauth-mcp.js";
-
-export async function onRequestGet({ env }) {
-  return new Response(
-    JSON.stringify({ resource: resourceUrl(env), authorization_servers: [issuer(env)], bearer_methods_supported: ["header"], scopes_supported: ["ks-d"], resource_name: "KS_Cloud" }),
-    { headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=300" } }
-  );
-}
+// Old agent connections still read this address. The KS_Cloud metadata is under /api/mcp/cloud.
+export { onRequestGet } from "./cloud.js";

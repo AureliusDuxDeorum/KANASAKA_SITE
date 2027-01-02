@@ -12,7 +12,7 @@
  *   (migrations/014_ks_stocks_subscription.sql)
  */
 
-export const KS_STOCKS_DEV_ACCOUNT_ID = "dev_ks";
+export const KS_STOCKS_CloudEV_ACCOUNT_ID = "dev_ks";
 
 const ACTIVE_SUBSCRIPTION_STATUSES = {
   active: true,
@@ -24,7 +24,7 @@ export function normalizeAccountId(value) {
 }
 
 export function isKsStocksDeveloperAccount(accountId) {
-  return normalizeAccountId(accountId) === KS_STOCKS_DEV_ACCOUNT_ID;
+  return normalizeAccountId(accountId) === KS_STOCKS_CloudEV_ACCOUNT_ID;
 }
 
 export function ksStocksEntitlementFromUser(user) {

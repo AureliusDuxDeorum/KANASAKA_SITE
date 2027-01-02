@@ -12,10 +12,10 @@ const run = promisify(execFile);
 const on = process.env.HUB_CONTAINERS === "1";
 const port = 8890 + Math.floor(Math.random() * 100);
 const origin = `http://127.0.0.1:${port}`;
-const work = mkdtempSync(path.join(tmpdir(), "ksd-runner-real-"));
+const work = mkdtempSync(path.join(tmpdir(), "cloud-runner-real-"));
 const env = { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_CONFIG_NOSYSTEM: "1", HOME: work, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
 const account = `u${Date.now()}`;
-const owner = { "x-ksd-key": "dev-key", "x-ksd-account": account, "x-ksd-access": "admin", "x-ksd-author-name": "Owner", "x-ksd-author-email": "o@example.com" };
+const owner = { "x-cloud-key": "dev-key", "x-cloud-account": account, "x-cloud-access": "admin", "x-cloud-author-name": "Owner", "x-cloud-author-email": "o@example.com" };
 const api = async (p, { method = "GET", body } = {}) => {
   const r = await fetch(`${origin}${p}`, { method, headers: { ...owner, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
   return { status: r.status, body: await r.json().catch(() => null) };
@@ -79,7 +79,7 @@ test("container: registries download, anything else and any upload is refused", 
 });
 
 test("container: changes are pushed back, and artifacts are kept", { skip: !on, timeout: 900_000 }, async () => {
-  const s = await api("/repos/app/exec", { method: "POST", body: { command: "echo built > built.txt; printf 'PNGDATA' > .ksd-artifacts/shot.png", push: true, message: "Build" } });
+  const s = await api("/repos/app/exec", { method: "POST", body: { command: "echo built > built.txt; printf 'PNGDATA' > .cloud-artifacts/shot.png", push: true, message: "Build" } });
   const j = await finished(s.body.id);
   assert.equal(j.status, "done", JSON.stringify(j));
   assert.ok(j.commit);

@@ -40,9 +40,9 @@ KS Stocks signs in the same way KS_Link does (a request the app opens, the perso
 
 The `st_` prefix keeps the two apps apart: `/api/ks-link/google-poll` refuses a KS Stocks request and `app-poll` refuses a KS_Link one, and each lands on its own "connected" page. Needs only `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, not the KS_Link client variables. Events: `stocks_google_begin`, `login_success` with `method: stocks-app-google`.
 
-## KS_D desktop app
+## Closed desktop app
 
-KS_D is closed. New Google and password sign-ins for client `ks-d` are refused. A leftover `kd_` Google request is treated as expired and cannot create a session.
+The desktop database app is no longer a sign-in client. New Google and password sign-ins for any client outside `APP_CLIENTS` are refused. A leftover `kd_` Google request is treated as expired and cannot create a session.
 
 ## Not covered
 

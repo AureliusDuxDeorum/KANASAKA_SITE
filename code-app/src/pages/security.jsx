@@ -373,7 +373,7 @@ function Packages({ owner, repo, base }) {
   );
 }
 
-const POLICY_PATHS = ["SECURITY.md", ".ksd/SECURITY.md", ".github/SECURITY.md"];
+const POLICY_PATHS = ["SECURITY.md", ".cloud/SECURITY.md", ".github/SECURITY.md"];
 
 /** The repo's security policy, from SECURITY.md. */
 function Policy({ owner, repo, info }) {

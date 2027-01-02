@@ -17,16 +17,16 @@ export const ARTIFACT_BYTES_MAX = 10 * 1024 * 1024;
  */
 export async function runJob(container, job, { remote, onLog = () => {}, signal }) {
   const env = {
-    KSD_NONCE: job.nonce,
-    KSD_REMOTE: remote,
-    KSD_BRANCH: job.branch,
-    KSD_FROM: job.from || "",
-    KSD_SHA: job.sha || "",
-    KSD_COMMAND: job.command,
-    KSD_PUSH: job.push ? "1" : "0",
-    KSD_MESSAGE: job.message || `Run: ${job.command.slice(0, 60)}`,
-    KSD_AUTHOR_NAME: job.author?.name || "KS_Cloud runner",
-    KSD_AUTHOR_EMAIL: job.author?.email || "noreply@kanasaka.com",
+    CLOUD_NONCE: job.nonce,
+    CLOUD_REMOTE: remote,
+    CLOUD_BRANCH: job.branch,
+    CLOUD_FROM: job.from || "",
+    CLOUD_SHA: job.sha || "",
+    CLOUD_COMMAND: job.command,
+    CLOUD_PUSH: job.push ? "1" : "0",
+    CLOUD_MESSAGE: job.message || `Run: ${job.command.slice(0, 60)}`,
+    CLOUD_AUTHOR_NAME: job.author?.name || "KS_Cloud runner",
+    CLOUD_AUTHOR_EMAIL: job.author?.email || "noreply@kanasaka.com",
     PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
     ...(job.vars || {}),
     ...(job.env || {}),
@@ -67,9 +67,9 @@ export async function runJob(container, job, { remote, onLog = () => {}, signal 
   };
 }
 
-/** The files a job left in `.ksd-artifacts/` (screenshots, reports), at most ARTIFACTS_MAX of at most ARTIFACT_BYTES_MAX each. */
+/** The files a job left in `.cloud-artifacts/` (screenshots, reports), at most ARTIFACTS_MAX of at most ARTIFACT_BYTES_MAX each. */
 export async function collectArtifacts(container, work = "/work") {
-  const listing = await container.exec(["sh", "-c", `cd "${work}/repo/.ksd-artifacts" 2>/dev/null && find . -maxdepth 1 -type f -printf '%s %f\\n' | head -n 50`], { stderr: "ignore" });
+  const listing = await container.exec(["sh", "-c", `cd "${work}/repo/.cloud-artifacts" 2>/dev/null && find . -maxdepth 1 -type f -printf '%s %f\\n' | head -n 50`], { stderr: "ignore" });
   const out = await listing.output();
   const files = new TextDecoder()
     .decode(out.stdout)
@@ -80,7 +80,7 @@ export async function collectArtifacts(container, work = "/work") {
     .slice(0, ARTIFACTS_MAX);
   const got = [];
   for (const f of files) {
-    const p = await container.exec(["cat", `${work}/repo/.ksd-artifacts/${f.name}`], { stderr: "ignore" });
+    const p = await container.exec(["cat", `${work}/repo/.cloud-artifacts/${f.name}`], { stderr: "ignore" });
     const o = await p.output();
     got.push({ name: f.name, data: new Uint8Array(o.stdout) });
   }

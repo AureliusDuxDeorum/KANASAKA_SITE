@@ -162,7 +162,7 @@ export function Toggle({ options, value, onChange, label }) {
   );
 }
 
-// ── States: the same five everywhere, as in the KS_D app ──
+// ── States: the same five everywhere ──
 
 export function Loading({ rows = 4, label = "Loading" }) {
   return (

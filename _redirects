@@ -1,4 +1,4 @@
-# The first Repos page is now part of KS_Cloud (docs/plans/2026-12-23-ksd-repos-web.md, Phase 6).
+# The first Repos page is now part of KS_Cloud (docs/plans/2026-12-23-cloud-repos-web.md, Phase 6).
 /repos /cloud/repos 301
 /repos/ /cloud/repos 301
 /repos/* /cloud/repos 301
@@ -15,6 +15,15 @@
 /products/ks-c/remote/craft-stage-tracker /products/ks-c/remote/the-run/ 301
 /support/faq/what-are-the-stage-reviews/ /support/faq/how-does-ks-c-check-its-work/ 301
 /support/faq/what-are-the-stage-reviews /support/faq/how-does-ks-c-check-its-work/ 301
+# Old desktop-app and agent addresses now open KS_Cloud.
+/products/ks-d /cloud/ 301
+/products/ks-d/ /cloud/ 301
+/products/ks-d/* /cloud/ 301
+/connect/ks-d /connect/cloud/ 301
+/connect/ks-d/ /connect/cloud/ 301
+/api/mcp/ks-d /api/mcp/cloud 301
+/.well-known/oauth-protected-resource/api/mcp/ks-d /.well-known/oauth-protected-resource/api/mcp/cloud 301
+
 # KS_Link and KS_AV are no longer offered from this site.
 /products/ks-link /products/ 301
 /products/ks-link/ /products/ 301

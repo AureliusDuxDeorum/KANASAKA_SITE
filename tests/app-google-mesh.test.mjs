@@ -1,5 +1,5 @@
-// KS_Mesh signs in to KANASAKA as an app, the way KS_D does: password through /api/app/login with client "ks-mesh", and Google through
-// /api/app/google/begin and /poll with `client: "ks-mesh"` and a request id prefixed km_. KS_D's flow (app-google.test.mjs) is unchanged.
+// KS_Mesh signs in to KANASAKA as an app, the way KS_Cloud does: password through /api/app/login with client "ks-mesh", and Google through
+// /api/app/google/begin and /poll with `client: "ks-mesh"` and a request id prefixed km_. KS_Cloud's flow (app-google.test.mjs) is unchanged.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -100,7 +100,7 @@ test("ks-mesh is an allowed app client, and the others are unchanged", () => {
   assert.equal(normalizeClient("ks-mesh"), "ks-mesh");
   assert.equal(normalizeClient(" KS-MESH "), "ks-mesh");
   for (const c of ["ks-c1", "ks-c1-mobile", "ks-aim", "ks-stocks"]) assert.ok(APP_CLIENTS.has(c), c);
-  assert.equal(normalizeClient("ks-d"), null);
+  assert.equal(normalizeClient("cloud"), null);
   assert.equal(normalizeClient("ks-mesh-evil"), null);
   assert.equal(APP_CLIENTS.size, 5);
 });
@@ -117,10 +117,10 @@ test("a password sign-in for client ks-mesh makes a ks-mesh session that shows i
   assert.ok(JSON.stringify(devices).includes("KS_Mesh (intranet-hub)"));
 });
 
-test("begin requires an explicit remaining client; ks-d and a missing client are refused", async () => {
+test("begin requires an explicit remaining client; cloud and a missing client are refused", async () => {
   const env = googleEnv();
   assert.equal((await post(appBegin, env, "/api/app/google/begin", { code_challenge: await challenge() })).status, 400, "no client is refused");
-  assert.equal((await post(appBegin, env, "/api/app/google/begin", { code_challenge: await challenge(), client: "ks-d" })).status, 400);
+  assert.equal((await post(appBegin, env, "/api/app/google/begin", { code_challenge: await challenge(), client: "cloud" })).status, 400);
   const mesh = await beginAs(env, "ks-mesh");
   assert.match(mesh.request, /^km_/);
   assert.match(mesh.url, /^https:\/\/kanasaka\.com\/api\/auth\/google\/start\?app=km_/);
@@ -154,9 +154,9 @@ test("Google for Mesh: the site asks for the code in the browser, then an app se
   });
 });
 
-test("ks-d is no longer a Google app client", async () => {
+test("cloud is no longer a Google app client", async () => {
   const env = googleEnv();
-  assert.equal((await post(appBegin, env, "/api/app/google/begin", { code_challenge: await challenge(), client: "ks-d" })).status, 400);
+  assert.equal((await post(appBegin, env, "/api/app/google/begin", { code_challenge: await challenge(), client: "cloud" })).status, 400);
 });
 
 test("the four apps cannot collect each other's Google sign-ins", async () => {
@@ -177,7 +177,7 @@ test("the four apps cannot collect each other's Google sign-ins", async () => {
   });
 });
 
-test("Mesh's begin is limited per address on its own, so KS_D's allowance is not spent by it", async () => {
+test("Mesh's begin is limited per address on its own, so KS_Cloud's allowance is not spent by it", async () => {
   const env = googleEnv();
   for (let i = 0; i < 15; i++) assert.equal((await post(appBegin, env, "/api/app/google/begin", { code_challenge: await challenge(), client: "ks-mesh" })).status, 200);
   assert.equal((await post(appBegin, env, "/api/app/google/begin", { code_challenge: await challenge(), client: "ks-mesh" })).status, 429);

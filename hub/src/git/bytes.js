@@ -31,7 +31,7 @@ export async function sha1(bytes) {
 }
 
 /**
- * A repo's object format, chosen when it is made and never changed (KS_D ADR 0008, plan Phase 2): SHA-1, which every git tool reads, or
+ * A repo's object format, chosen when it is made and never changed (KS_Cloud ADR 0008, plan Phase 2): SHA-1, which every git tool reads, or
  * SHA-256 (git 2.29 and newer). It decides the length of every object id, in hex and raw, and the hash of objects and pack trailers.
  */
 export const FORMATS = {

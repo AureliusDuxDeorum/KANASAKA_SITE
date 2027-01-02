@@ -1,4 +1,4 @@
--- SSH keys for git over SSH (KS_D/ssh-gateway): a person's own keys (they reach what the person reaches) and a repo's deploy keys (one
+-- SSH keys for git over SSH (KS_Cloud/ssh-gateway): a person's own keys (they reach what the person reaches) and a repo's deploy keys (one
 -- repo, read only unless its admin allowed pushing). A fingerprint belongs to one key across both kinds.
 -- npx wrangler d1 execute kanasaka-auth --remote --file=./migrations/034_code_ssh_keys.sql
 CREATE TABLE IF NOT EXISTS code_ssh_keys (

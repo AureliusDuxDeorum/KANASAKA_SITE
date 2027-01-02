@@ -1,4 +1,4 @@
-// OAuth 2.1 for agents that reach a KANASAKA account's KS_Cloud repos (the MCP endpoint at /api/mcp/ks-d).
+// OAuth 2.1 for agents that reach a KANASAKA account's KS_Cloud repos (the MCP endpoint at /api/mcp/cloud).
 //
 // The agent registers itself (RFC 7591), sends the person to /api/oauth/mcp/authorize in their browser, where they sign in to kanasaka.com as always and
 // choose which repos the agent may use and how far (read, write, or run commands). The agent trades the code for an access token with its PKCE
@@ -22,7 +22,7 @@ export function issuer(env) {
   }
 }
 
-export const MCP_PATH = "/api/mcp/ks-d";
+export const MCP_PATH = "/api/mcp/cloud";
 export function resourceUrl(env) {
   return issuer(env) + MCP_PATH;
 }
@@ -125,7 +125,7 @@ async function mintPair(env, { family, clientId, userId, grants }) {
   const stmt = env.DB.prepare("INSERT INTO oauth_mcp_tokens (token_hash, kind, family, client_id, user_id, grants, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
   await stmt.bind(await hashSecret("mcptoken:" + access, env), "access", family, clientId, userId, g, iso(Date.now() + ACCESS_SECONDS * 1000)).run();
   await stmt.bind(await hashSecret("mcptoken:" + refresh, env), "refresh", family, clientId, userId, g, iso(Date.now() + REFRESH_DAYS * 86400 * 1000)).run();
-  return { access_token: access, token_type: "Bearer", expires_in: ACCESS_SECONDS, refresh_token: refresh, scope: "ks-d" };
+  return { access_token: access, token_type: "Bearer", expires_in: ACCESS_SECONDS, refresh_token: refresh, scope: "cloud" };
 }
 
 /** A code for a pair of tokens. The code is spent whether or not the rest checks out: a guess gets one try. */

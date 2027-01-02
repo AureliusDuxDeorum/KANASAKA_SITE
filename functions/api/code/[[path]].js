@@ -1,6 +1,6 @@
-// /api/code/... -- kanasaka.com/code's API (plan docs/plans/2026-12-23-ksd-repos-web.md, Phase 2). Every call is the signed-in person (a
-// website session, or the KS_D app's own session) acting in one owner: themselves, or an organization they belong to, with the access the
-// owner gives them. The hub is reached only through ksd-hub.js with exactly that identity.
+// /api/code/... -- kanasaka.com/code's API (plan docs/plans/2026-12-23-cloud-repos-web.md, Phase 2). Every call is the signed-in person (a
+// website session, or the KS_Cloud app's own session) acting in one owner: themselves, or an organization they belong to, with the access the
+// owner gives them. The hub is reached only through cloud-hub.js with exactly that identity.
 //
 //   GET    me                                   the account id and the owners this person may pick
 //   GET    templates | licenses/<id>            what a new repo can start with; one license's full text
@@ -31,7 +31,7 @@
 //   POST   leave-orgs                                leave every organization you are not the only admin of
 import { errorResponse, jsonResponse, verifyPassword } from "../../lib/auth.js";
 import { CURRENT_TOS_VERSION } from "../../lib/terms.js";
-import { agentPrefix, hubAvailable, hubCall, hubRaw, ownerFrom, repoTierFor } from "../../lib/ksd-hub.js";
+import { agentPrefix, hubAvailable, hubCall, hubRaw, ownerFrom, repoTierFor } from "../../lib/cloud-hub.js";
 import { AGENT_LEVELS, agentAccess, agentIdOf, agentsOf, saveAccess } from "../../lib/code-agents.js";
 import { logAuthEvent, requireSameOrigin, tooManyRecentFailures } from "../../lib/security.js";
 import { countVisit, trafficFor } from "../../lib/code-traffic.js";

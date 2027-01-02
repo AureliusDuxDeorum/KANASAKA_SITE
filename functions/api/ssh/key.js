@@ -1,4 +1,4 @@
-// GET /api/ssh/key?fingerprint= -- for the SSH gateway only (its secret in x-ksd-gateway): whose a key is, as { kind, name }.
+// GET /api/ssh/key?fingerprint= -- for the SSH gateway only (its secret in x-cloud-gateway): whose a key is, as { kind, name }.
 import { errorResponse, jsonResponse } from "../../lib/auth.js";
 import { gatewayOk, keyOwner } from "../../lib/ssh-keys.js";
 

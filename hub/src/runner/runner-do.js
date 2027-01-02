@@ -2,7 +2,7 @@
  * The runner (ADR 0008, step 3): one Durable Object and one throwaway Cloudflare container per job.
  *
  * The container starts with no internet. Two outbound hooks are the only ways out:
- *   - RepoGate: `http://hub.ksd/job/<id>/<token>/<repo>.git/...`, git to the job's own repo, checked against the job's token and limited to what
+ *   - RepoGate: `http://hub.cloud/job/<id>/<token>/<repo>.git/...`, git to the job's own repo, checked against the job's token and limited to what
  *     the job may do (read; or push to its branch, within an agent's branch prefix). Nothing else of the account is reachable.
  *   - Egress: package registries on an allow-list, GET and HEAD only, so a job can download dependencies but cannot send anything out.
  * A job runs for at most RUNNER_MAX_SECONDS (default 840: an alarm handler's 15 minutes, less a margin). Its log and artifacts go to R2 and
@@ -12,7 +12,7 @@ import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { runJob, collectArtifacts, TAIL } from "./core.js";
 import { mask, open, repoKey } from "../secrets.js";
 
-export const HUB_HOST = "hub.ksd";
+export const HUB_HOST = "hub.cloud";
 const KEEP_MS = 30 * 24 * 3600 * 1000;
 const CA = "/etc/cloudflare/certs/cloudflare-containers-ca.crt";
 export { DEFAULT_ALLOW, allowedHosts } from "./hosts.js";
@@ -50,9 +50,9 @@ export class RepoGate extends WorkerEntrypoint {
     const who = await this.env.RUNNER.get(this.env.RUNNER.idFromName(id)).identity(tok, repo);
     if (!who) return new Response("This job may not use that repo.\n", { status: 403 });
     const headers = new Headers(request.headers);
-    for (const k of [...headers.keys()]) if (k.startsWith("x-ksd-")) headers.delete(k);
-    headers.set("x-ksd-access", who.access);
-    if (who.prefix) headers.set("x-ksd-write-prefix", who.prefix);
+    for (const k of [...headers.keys()]) if (k.startsWith("x-cloud-")) headers.delete(k);
+    headers.set("x-cloud-access", who.access);
+    if (who.prefix) headers.set("x-cloud-write-prefix", who.prefix);
     const target = `https://repo/${repo}.git/${rest}${url.search}`;
     const stub = this.env.REPO.get(this.env.REPO.idFromName(`${who.account}/${repo}`));
     return stub.fetch(new Request(target, { method: request.method, headers, body: request.method === "POST" ? request.body : undefined, duplex: "half" }));

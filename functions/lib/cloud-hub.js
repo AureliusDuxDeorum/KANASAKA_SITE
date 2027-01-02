@@ -1,5 +1,5 @@
-// KS_D repos (KS_D ADR 0008): the site signs the caller in and hands the call to the KS_D hub Worker over the KSD_HUB service binding. The hub has
-// no public address and serves only calls carrying KSD_HUB_KEY, with who is asking in headers this file alone sets.
+// KS_Cloud repos (KS_Cloud ADR 0008): the site signs the caller in and hands the call to the KS_Cloud hub Worker over the CLOUD_HUB service binding. The hub has
+// no public address and serves only calls carrying CLOUD_HUB_KEY, with who is asking in headers this file alone sets.
 //
 // Who can ask:
 //   the account's owner -- a session on the website, KS_C signed in to the account (its app session as a bearer), or a git token
@@ -14,7 +14,7 @@ export const GIT_TOKEN_PREFIX = "ksgt_";
 export const MAX_GIT_TOKENS = 20;
 const REPO_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
-export const hubAvailable = (env) => Boolean(env.KSD_HUB && env.KSD_HUB_KEY);
+export const hubAvailable = (env) => Boolean(env.CLOUD_HUB && env.CLOUD_HUB_KEY);
 export const accountKey = (userId) => `u${Math.trunc(Number(userId))}`;
 export const validRepoName = (n) => typeof n === "string" && REPO_NAME.test(n);
 
@@ -56,69 +56,69 @@ export function agentIdentity(who, tier, clientName) {
 
 function hubHeaders(env, id, base) {
   const h = new Headers(base || {});
-  for (const k of [...h.keys()]) if (k.startsWith("x-ksd-") || k === "authorization" || k === "cookie") h.delete(k);
-  h.set("x-ksd-key", env.KSD_HUB_KEY);
-  h.set("x-ksd-account", id.account);
-  h.set("x-ksd-access", id.access);
-  if (id.prefix) h.set("x-ksd-write-prefix", id.prefix);
-  if (id.user) h.set("x-ksd-user", id.user);
+  for (const k of [...h.keys()]) if (k.startsWith("x-cloud-") || k === "authorization" || k === "cookie") h.delete(k);
+  h.set("x-cloud-key", env.CLOUD_HUB_KEY);
+  h.set("x-cloud-account", id.account);
+  h.set("x-cloud-access", id.access);
+  if (id.prefix) h.set("x-cloud-write-prefix", id.prefix);
+  if (id.user) h.set("x-cloud-user", id.user);
   // A deploy key acts for its repo, not for the person who added it (the hub then shows it no one's Local task backups).
-  if (id.deployKey) h.set("x-ksd-deploy-key", "1");
-  if (id.runnerCap != null) h.set("x-ksd-runner-cap", String(Math.max(0, Math.trunc(id.runnerCap))));
-  if (id.monthCap != null) h.set("x-ksd-month-cap", String(Math.max(0, Math.trunc(id.monthCap))));
-  h.set("x-ksd-author-name", String(id.author?.name || "").replace(/[^\x20-\x7e]/g, "").slice(0, 100));
-  h.set("x-ksd-author-email", String(id.author?.email || "").replace(/[^\x20-\x7e]/g, "").slice(0, 200));
+  if (id.deployKey) h.set("x-cloud-deploy-key", "1");
+  if (id.runnerCap != null) h.set("x-cloud-runner-cap", String(Math.max(0, Math.trunc(id.runnerCap))));
+  if (id.monthCap != null) h.set("x-cloud-month-cap", String(Math.max(0, Math.trunc(id.monthCap))));
+  h.set("x-cloud-author-name", String(id.author?.name || "").replace(/[^\x20-\x7e]/g, "").slice(0, 100));
+  h.set("x-cloud-author-email", String(id.author?.email || "").replace(/[^\x20-\x7e]/g, "").slice(0, 200));
   return h;
 }
 
 /** A JSON call to the hub as `id`. Returns { status, body }. */
 export async function hubCall(env, id, path, { method = "GET", body } = {}) {
   const headers = hubHeaders(env, id, body !== undefined ? { "content-type": "application/json" } : {});
-  const res = await env.KSD_HUB.fetch(new Request(`https://ks-d-hub${path}`, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined }));
+  const res = await env.CLOUD_HUB.fetch(new Request(`https://cloud-hub${path}`, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined }));
   return { status: res.status, body: await res.json().catch(() => null) };
 }
 
 /** A call to the hub whose answer is passed on as it is (a job's log or artifact). */
 export function hubRaw(env, id, path) {
-  return env.KSD_HUB.fetch(new Request(`https://ks-d-hub${path}`, { headers: hubHeaders(env, id) }));
+  return env.CLOUD_HUB.fetch(new Request(`https://cloud-hub${path}`, { headers: hubHeaders(env, id) }));
 }
 
 /** Passes a git request through to the hub as `id`, body and all, streaming. */
 export function hubGit(env, id, request, repoPath) {
   const url = new URL(request.url);
   const headers = hubHeaders(env, id, request.headers);
-  return env.KSD_HUB.fetch(new Request(`https://ks-d-hub/git/${repoPath}${url.search}`, { method: request.method, headers, body: request.method === "POST" ? request.body : undefined, duplex: "half" }));
+  return env.CLOUD_HUB.fetch(new Request(`https://cloud-hub/git/${repoPath}${url.search}`, { method: request.method, headers, body: request.method === "POST" ? request.body : undefined, duplex: "half" }));
 }
 
 // Git tokens: for the person's own git, held only as hashes, shown once. "write" pushes to any branch, "read" only clones and fetches.
 
 export async function createGitToken(env, userId, { label, access }) {
   if (!["read", "write"].includes(access)) throw new Error("access");
-  const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM ksd_git_tokens WHERE user_id = ?").bind(userId).first();
+  const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM cloud_git_tokens WHERE user_id = ?").bind(userId).first();
   if ((n?.n || 0) >= MAX_GIT_TOKENS) return null;
   const raw = GIT_TOKEN_PREFIX + generateRawToken(24);
   const id = generateRawToken(9);
-  await env.DB.prepare("INSERT INTO ksd_git_tokens (id, token_hash, user_id, label, access) VALUES (?, ?, ?, ?, ?)")
+  await env.DB.prepare("INSERT INTO cloud_git_tokens (id, token_hash, user_id, label, access) VALUES (?, ?, ?, ?, ?)")
     .bind(id, await hashSecret("gittoken:" + raw, env), userId, String(label || "").trim().slice(0, 60) || "git", access)
     .run();
   return { id, token: raw };
 }
 
 export async function listGitTokens(env, userId) {
-  const { results } = await env.DB.prepare("SELECT id, label, access, created_at, last_used_at FROM ksd_git_tokens WHERE user_id = ? ORDER BY created_at DESC").bind(userId).all();
+  const { results } = await env.DB.prepare("SELECT id, label, access, created_at, last_used_at FROM cloud_git_tokens WHERE user_id = ? ORDER BY created_at DESC").bind(userId).all();
   return results || [];
 }
 
 export async function revokeGitToken(env, userId, id) {
-  const r = await env.DB.prepare("DELETE FROM ksd_git_tokens WHERE id = ? AND user_id = ?").bind(String(id || ""), userId).run();
+  const r = await env.DB.prepare("DELETE FROM cloud_git_tokens WHERE id = ? AND user_id = ?").bind(String(id || ""), userId).run();
   return (r.meta?.changes || 0) > 0;
 }
 
 export async function resolveGitToken(env, raw) {
   if (!raw || !raw.startsWith(GIT_TOKEN_PREFIX)) return null;
   const hash = await hashSecret("gittoken:" + raw, env);
-  const row = await env.DB.prepare("SELECT t.id, t.access, u.id AS user_id, u.email, u.display_name FROM ksd_git_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = ?").bind(hash).first();
+  const row = await env.DB.prepare("SELECT t.id, t.access, u.id AS user_id, u.email, u.display_name FROM cloud_git_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = ?").bind(hash).first();
   if (!row) return null;
-  await env.DB.prepare("UPDATE ksd_git_tokens SET last_used_at = datetime('now') WHERE id = ?").bind(row.id).run();
+  await env.DB.prepare("UPDATE cloud_git_tokens SET last_used_at = datetime('now') WHERE id = ?").bind(row.id).run();
   return { user: { id: row.user_id, email: row.email, display_name: row.display_name }, access: row.access };
 }

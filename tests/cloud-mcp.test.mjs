@@ -5,15 +5,15 @@ import fs from "node:fs";
 import { test } from "node:test";
 
 import { onRequestGet as asMeta } from "../functions/.well-known/oauth-authorization-server.js";
-import { onRequestGet as prMeta } from "../functions/.well-known/oauth-protected-resource/api/mcp/ks-d.js";
+import { onRequestGet as prMeta } from "../functions/.well-known/oauth-protected-resource/api/mcp/cloud.js";
 import { onRequestPost as register } from "../functions/api/oauth/mcp/register.js";
 import { onRequestGet as authorize } from "../functions/api/oauth/mcp/authorize.js";
 import { onRequestGet as info } from "../functions/api/oauth/mcp/info.js";
 import { onRequestPost as decide } from "../functions/api/oauth/mcp/decide.js";
 import { onRequestPost as token } from "../functions/api/oauth/mcp/token.js";
 import { onRequestPost as revoke } from "../functions/api/oauth/mcp/revoke.js";
-import { onRequestPost as mcp } from "../functions/api/mcp/ks-d.js";
-import { REPO_TIERS, REPO_TOOLS } from "../functions/lib/ksd-repo-tools.js";
+import { onRequestPost as mcp } from "../functions/api/mcp/cloud.js";
+import { REPO_TIERS, REPO_TOOLS } from "../functions/lib/cloud-repo-tools.js";
 import { hashPassword } from "../functions/lib/auth.js";
 import { insertUser, json, makeEnv, req, sessionCookieFor } from "./helpers.mjs";
 
@@ -24,7 +24,7 @@ const CHALLENGE = crypto.createHash("sha256").update(VERIFIER).digest("base64url
 const REDIRECT = "http://127.0.0.1:53682/callback";
 
 async function world() {
-  const env = makeEnv({ KSD_HUB: { fetch: async () => new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } }) }, KSD_HUB_KEY: "k" });
+  const env = makeEnv({ CLOUD_HUB: { fetch: async () => new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } }) }, CLOUD_HUB_KEY: "k" });
   const user = await insertUser(env, { email: "owner@example.com", password_hash: await hashPassword(PASSWORD, env) });
   const cookie = await sessionCookieFor(env, user.id);
   return { env, user, cookie };
@@ -50,7 +50,7 @@ async function connect(w, grants = { "repo:*": "admin" }) {
 }
 
 const rpc = (env, access, method, params, id = 1) =>
-  mcp({ request: req("/api/mcp/ks-d", { method: "POST", origin: null, headers: access ? { Authorization: `Bearer ${access}` } : {}, body: { jsonrpc: "2.0", id, method, params } }), env });
+  mcp({ request: req("/api/mcp/cloud", { method: "POST", origin: null, headers: access ? { Authorization: `Bearer ${access}` } : {}, body: { jsonrpc: "2.0", id, method, params } }), env });
 
 test("metadata: the account server and the resource say where everything is", async () => {
   const env = makeEnv();
@@ -60,7 +60,7 @@ test("metadata: the account server and the resource say where everything is", as
   assert.deepEqual(as.token_endpoint_auth_methods_supported, ["none"]);
   for (const k of ["authorization_endpoint", "token_endpoint", "registration_endpoint", "revocation_endpoint"]) assert.match(as[k], /^https:\/\/kanasaka\.com\/api\/oauth\/mcp\//);
   const pr = await json(await prMeta({ env }));
-  assert.equal(pr.resource, "https://kanasaka.com/api/mcp/ks-d");
+  assert.equal(pr.resource, "https://kanasaka.com/api/mcp/cloud");
   assert.deepEqual(pr.authorization_servers, ["https://kanasaka.com"]);
   assert.equal(pr.resource_name, "KS_Cloud");
 });
@@ -89,7 +89,7 @@ test("authorize: unknown clients and addresses are refused where they are; a sig
   assert.equal(out.status, 302);
   assert.match(out.headers.get("Location"), /^https:\/\/kanasaka\.com\/login\/\?next=%2Fapi%2Foauth%2Fmcp%2Fauthorize/);
   const inn = await go(q(), w.cookie);
-  assert.match(inn.headers.get("Location"), /^https:\/\/kanasaka\.com\/connect\/ks-d\/\?/);
+  assert.match(inn.headers.get("Location"), /^https:\/\/kanasaka\.com\/connect\/cloud\/\?/);
   assert.equal((await go(q({ redirect_uri: "http://127.0.0.1:61000/callback" }), w.cookie)).status, 302, "a loopback client may use another port");
 });
 
@@ -151,7 +151,7 @@ test("mcp: no token is a 401 that says where to sign in", async () => {
   const w = await world();
   const res = await rpc(w.env, null, "tools/list");
   assert.equal(res.status, 401);
-  assert.match(res.headers.get("WWW-Authenticate"), /resource_metadata="https:\/\/kanasaka\.com\/\.well-known\/oauth-protected-resource\/api\/mcp\/ks-d"/);
+  assert.match(res.headers.get("WWW-Authenticate"), /resource_metadata="https:\/\/kanasaka\.com\/\.well-known\/oauth-protected-resource\/api\/mcp\/cloud"/);
 });
 
 test("mcp: the tools offered follow what was granted, and Vault tools are gone", async () => {
@@ -170,10 +170,10 @@ test("mcp: the tools offered follow what was granted, and Vault tools are gone",
 });
 
 test("consent page: it offers repos only, and does not list Vault databases", () => {
-  const html = fs.readFileSync(new URL("../connect/ks-d/index.html", import.meta.url), "utf8");
-  assert.ok(!html.includes("KS_D is not running"));
+  const html = fs.readFileSync(new URL("../connect/cloud/index.html", import.meta.url), "utf8");
+  assert.ok(!html.includes("KS_Cloud is not running"));
   assert.match(html, /Let an agent use KS_Cloud/);
-  const js = fs.readFileSync(new URL("../assets/js/ksd-connect.js", import.meta.url), "utf8");
+  const js = fs.readFileSync(new URL("../assets/js/cloud-connect.js", import.meta.url), "utf8");
   assert.match(js, /\["repo:\*", "All my KS_Cloud repos"\]/);
   assert.ok(!js.includes("All my Vault databases"));
   assert.ok(!js.includes("info.databases"));
@@ -216,7 +216,7 @@ test("tokens: a refresh token used twice ends the whole family, including what t
 });
 
 test("vault core routes are gone", () => {
-  for (const rel of ["../functions/api/ksd/core/register.js", "../functions/api/ksd/core/next.js", "../functions/api/ksd/core/result.js"]) {
+  for (const rel of ["../functions/api/vault/core/register.js", "../functions/api/vault/core/next.js", "../functions/api/vault/core/result.js"]) {
     assert.equal(fs.existsSync(new URL(rel, import.meta.url)), false, rel);
   }
 });

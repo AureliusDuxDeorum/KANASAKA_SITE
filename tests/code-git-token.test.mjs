@@ -27,7 +27,7 @@ function fakeHub() {
 
 async function world() {
   const hub = fakeHub();
-  const env = makeEnv({ KSD_HUB: hub, KSD_HUB_KEY: "k" });
+  const env = makeEnv({ CLOUD_HUB: hub, CLOUD_HUB_KEY: "k" });
   const people = {};
   for (const name of ["max", "lena", "louisa"]) {
     const user = await insertUser(env, { email: `${name}@example.com`, account_id: name, display_name: name, password_hash: await hashPassword("Correct-Horse-9-Battery!", env) });
@@ -68,7 +68,7 @@ test("git token: KS_C's session mints one for a repo it may use; the token pushe
   const sent = w.hub.last().headers;
   const device = `u${w.people.lena.id}-${lena.device}`;
   assert.equal(made.body.device, device, "KS_C learns the name its backups go under: the person's, then this session's");
-  assert.deepEqual([sent["x-ksd-access"], sent["x-ksd-write-prefix"], sent["x-ksd-user"]], ["write", `refs/heads/ksc/ refs/ksc/local/${device}/`, `u${w.people.lena.id}`]);
+  assert.deepEqual([sent["x-cloud-access"], sent["x-cloud-write-prefix"], sent["x-cloud-user"]], ["write", `refs/heads/ksc/ refs/ksc/local/${device}/`, `u${w.people.lena.id}`]);
 });
 
 test("git token: only for KS_C's own session, only at the access the person has, and only for its one repo", async () => {
@@ -81,7 +81,7 @@ test("git token: only for KS_C's own session, only at the access the person has,
   const read = await w.mint({ Authorization: `Bearer ${louisa.token}` }, { owner: "studio", repo: "site", access: "read" });
   assert.equal(read.status, 200);
   assert.equal((await w.git(read.body.token, "studio/site.git/info/refs?service=git-upload-pack", "GET")).status, 200);
-  assert.equal(w.hub.last().headers["x-ksd-access"], "read");
+  assert.equal(w.hub.last().headers["x-cloud-access"], "read");
   assert.equal((await w.git(read.body.token, "studio/site.git/git-receive-pack")).status, 403);
   assert.equal((await w.git(read.body.token, "studio/other.git/info/refs?service=git-upload-pack", "GET")).status, 401, "another repo");
   assert.equal((await w.mint({ Authorization: `Bearer ${louisa.token}` }, { owner: "studio", repo: "../x", access: "read" })).status, 404);

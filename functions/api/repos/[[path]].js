@@ -1,7 +1,7 @@
-// /api/repos/... -- the signed-in person's KS_D repos, for the Repos page and the KS_D app. The same calls as the hub's (see KS_D hub/src/index.js),
+// /api/repos/... -- the signed-in person's KS_Cloud repos, for the Repos page and the KS_Cloud app. The same calls as the hub's (see KS_Cloud hub/src/index.js),
 // made as the account's owner. Changes need a same-origin request (the /api middleware checks it too).
 import { errorResponse, jsonResponse } from "../../lib/auth.js";
-import { hubAvailable, hubCall, ownerFrom, ownerIdentity } from "../../lib/ksd-hub.js";
+import { hubAvailable, hubCall, ownerFrom, ownerIdentity } from "../../lib/cloud-hub.js";
 import { requireSameOrigin } from "../../lib/security.js";
 
 const ALLOWED = /^(|[A-Za-z0-9][A-Za-z0-9._-]{0,99}(\/(restore|tree|blob|log|commit|merge|branches|exec))?)$/;

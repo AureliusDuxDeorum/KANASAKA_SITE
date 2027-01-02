@@ -1,4 +1,4 @@
-// SSH keys for git over SSH (KS_D/ssh-gateway): reading a public key line, its fingerprint (as `ssh-keygen -l -E sha256` prints it), and
+// SSH keys for git over SSH (KS_Cloud/ssh-gateway): reading a public key line, its fingerprint (as `ssh-keygen -l -E sha256` prints it), and
 // looking up whose a key is. A person's key reaches what the person reaches; a deploy key reaches one repo, reading unless allowed to push.
 
 const TYPES = new Set(["ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521", "ssh-rsa", "sk-ssh-ed25519@openssh.com", "sk-ecdsa-sha2-nistp256@openssh.com"]);
@@ -60,7 +60,7 @@ export async function fingerprintTaken(env, fp) {
 
 /** The gateway's secret, compared in constant time. */
 export function gatewayOk(request, env) {
-  const got = request.headers.get("x-ksd-gateway") || "";
+  const got = request.headers.get("x-cloud-gateway") || "";
   const want = env.SSH_GATEWAY_KEY || "";
   if (!want || want.length < 32 || got.length !== want.length) return false;
   let diff = 0;

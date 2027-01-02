@@ -1,4 +1,4 @@
--- KS_D repos on kanasaka.com/code (plan docs/plans/2026-12-23-ksd-repos-web.md, Phase 2): organizations, their members, invitations,
+-- KS_Cloud repos on kanasaka.com/code (plan docs/plans/2026-12-23-cloud-repos-web.md, Phase 2): organizations, their members, invitations,
 -- per-repo access, an audit trail, and redirects for owners and repos that were renamed or moved. Personal repos need no rows here:
 -- their owner is the account itself (hub key u<user id>); an organization's repos live under hub key o<org id>.
 CREATE TABLE IF NOT EXISTS code_orgs (

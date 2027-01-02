@@ -44,7 +44,7 @@ test("secrets: saved by name, listed without values, re-sealed when the algorith
   assert.equal(list.algorithm, "aes-256-gcm");
   assert.deepEqual(list.secrets.map((x) => x.name), ["DEPLOY_KEY", "NPM_TOKEN"]);
   assert.equal(JSON.stringify(list).includes("npm_abc"), false, "values never come back");
-  for (const name of ["lower", "1ABC", "KSD_X", "KS_X", "PATH", "HOME", "A-B"]) await assert.rejects(X.saveSecret(s, env, who, { name, value: "v" }), /name/i, name);
+  for (const name of ["lower", "1ABC", "CLOUD_X", "KS_X", "PATH", "HOME", "A-B"]) await assert.rejects(X.saveSecret(s, env, who, { name, value: "v" }), /name/i, name);
   await assert.rejects(X.saveSecret(s, env, who, { name: "BIG", value: "x".repeat(48 * 1024 + 1) }), /48 KB/);
   await X.setAlgorithm(s, env, "xchacha20-poly1305");
   assert.equal(X.listSecrets(s).algorithm, "xchacha20-poly1305");

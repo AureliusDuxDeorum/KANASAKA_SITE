@@ -10919,7 +10919,7 @@ if (!env.KSC_TASK || !env.KSC_TOKEN) {
   console.error("KSC_TASK and KSC_TOKEN are needed.");
   process.exit(2);
 }
-var options = { hub: env.KSC_HUB || "http://hub.ksd", task: env.KSC_TASK, token: env.KSC_TOKEN, workDir: env.KSC_WORK || "/work", cloneUrl: env.KSC_CLONE || void 0, idleMs: env.KSC_IDLE_MS ? Number(env.KSC_IDLE_MS) : void 0 };
+var options = { hub: env.KSC_HUB || "http://hub.cloud", task: env.KSC_TASK, token: env.KSC_TOKEN, workDir: env.KSC_WORK || "/work", cloneUrl: env.KSC_CLONE || void 0, idleMs: env.KSC_IDLE_MS ? Number(env.KSC_IDLE_MS) : void 0 };
 for (const k of Object.keys(env)) if (k.toUpperCase().startsWith("KSC_")) delete env[k];
 runTaskContainer(options).then(
   (outcome) => process.exit(outcome === "failed" ? 1 : 0),

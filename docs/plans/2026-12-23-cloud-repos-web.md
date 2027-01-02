@@ -1,7 +1,7 @@
-# KS_D repos on kanasaka.com: the plan
+# KS_Cloud repos on kanasaka.com: the plan
 
 Date: 2026-12-23. Status: built (phases 1–8); see Release state at the end.
-The owner's eight-phase plan, fitted to kanasaka.com's design system (`docs/DESIGN.md`), the KS_D app, and what already runs (KS_D ADR 0008: hub Worker, repo and account Durable Objects, runner, git over HTTPS, the `/repos/` page).
+The owner's eight-phase plan, fitted to kanasaka.com's design system (`docs/DESIGN.md`), the KS_Cloud app, and what already runs (KS_Cloud ADR 0008: hub Worker, repo and account Durable Objects, runner, git over HTTPS, the `/repos/` page).
 
 ## Decided
 
@@ -24,10 +24,10 @@ The owner's eight-phase plan, fitted to kanasaka.com's design system (`docs/DESI
 | Components: `.button`, `.badge`, `.callout`, `.data-table`, `.breadcrumb`, `.page-header`, `.prose`, auth form styles, `.index-row` hover inversion | `components.css`, `style.css` | buttons, status, tables, Markdown, forms, list rows |
 | The working layout: black void column with `//01` sections beside hairline content | `account/settings/`, `settings.css` | repo sidebar and every settings page |
 | Search console, Ctrl+K and `/` | `console.js` | global search (extended, not replaced) |
-| Sign-in, session cookie, app sessions, OAuth agent grants | `functions/lib/auth.js`, `app-sessions.js`, `oauth-mcp.js` | one identity for site, repo area, KS_D app and agents |
-| Repos API, jobs API, git door, git tokens | `functions/api/repos`, `api/jobs`, `git/`, `lib/ksd-hub.js` | the data behind every page |
-| Hub: repos, branches, commits, path-level merge, trash, runner jobs and artifacts | `KS_D/hub` | Overview, Code, Actions |
-| KS_D app: icon set (0/45/90°), page states, Repos page | `KS_D/src/lib/icons.ts`, `components/States.tsx`, `pages/Repos.tsx` | the shared icon set and state vocabulary |
+| Sign-in, session cookie, app sessions, OAuth agent grants | `functions/lib/auth.js`, `app-sessions.js`, `oauth-mcp.js` | one identity for site, repo area, KS_Cloud app and agents |
+| Repos API, jobs API, git door, git tokens | `functions/api/repos`, `api/jobs`, `git/`, `lib/cloud-hub.js` | the data behind every page |
+| Hub: repos, branches, commits, path-level merge, trash, runner jobs and artifacts | `KS_Cloud/hub` | Overview, Code, Actions |
+| KS_Cloud app: icon set (0/45/90°), page states, Repos page | `KS_Cloud/src/lib/icons.ts`, `components/States.tsx`, `pages/Repos.tsx` | the shared icon set and state vocabulary |
 
 Design rules that hold everywhere (DESIGN.md and the owner's UI rules): hairlines instead of boxes, no shadows or glows, one primary action per view, no explainer text, sentence-case, angular geometry; working surfaces follow the site theme, **machine output (code, diffs, logs, terminals) is black in every theme**.
 
@@ -62,7 +62,7 @@ Design rules that hold everywhere (DESIGN.md and the owner's UI rules): hairline
 |---|---|
 | Typography | Site faces and scale only. Page titles Tektur `--text-xl`; section labels Tektur uppercase `--text-xs` with `--tracking-label`; body Chakra Petch `--text-sm`/`--text-md`; every id, sha, branch, count, time in Share Tech Mono. The static-policy test (type scale) applies to the new CSS. |
 | Colours | Site neutrals per theme; status only through `--color-ok / warn / danger`; `--color-focus` for the active nav bar and focus ring; black (`#000`) with light text for machine output. No new colour variables. |
-| Icons | The KS_D app's icon set (`icons.ts`), exported once as an SVG sprite for the site, so the app and the web show the same marks. Status marks by shape: open (hollow square), closed (filled), merged (two joined squares), draft (dashed), running (45° tick turning), passed (check), failed (cross). Shape carries meaning; colour adds. |
+| Icons | The KS_Cloud app's icon set (`icons.ts`), exported once as an SVG sprite for the site, so the app and the web show the same marks. Status marks by shape: open (hollow square), closed (filled), merged (two joined squares), draft (dashed), running (45° tick turning), passed (check), failed (cross). Shape carries meaning; colour adds. |
 | Buttons | `.button` primary and secondary; icon buttons with labels in tooltips and `aria-label`; one primary per view; destructive actions as secondary + confirm. |
 | Cards | **No cards** (DESIGN.md: hairlines, no boxes). "Cards" in this plan are hairline-separated sections; board cards in Projects are the one bordered element (1 px hairline, 2 px radius), the repo mark the one chamfered element. |
 | Navigation | Code bar (global), void sidebar (repo), breadcrumbs (`.breadcrumb`, mono separators) only where there is depth. |
@@ -70,14 +70,14 @@ Design rules that hold everywhere (DESIGN.md and the owner's UI rules): hairline
 | Lists | One list-row component: state mark, title, mono meta, right-aligned counts and time; inverts on hover like `.index-row`; two lines on phones. One filter bar: query field, state toggle, sort; a sheet on phones. |
 | Dialogs | Confirm dialog (destructive: type the name), form dialog (small edits); full-screen on phones; Esc closes, focus is trapped and returned. |
 | Breakpoints | Aligned with the site's existing 560 and 1024 px: **phone ≤ 560**, **tablet 561–1023**, **desktop 1024–1439**, **wide ≥ 1440** (reading content capped at `--container` 1280; code, diffs, boards may use the full width). |
-| States | Loading: skeleton rows (no spinners); empty: one line + one action; error: what failed + Retry, typed text kept; signed out: to `/login/?next=`; no access: 404 (never "forbidden", names do not leak); offline: a line in the Code bar. The same names as the KS_D app's `States.tsx`. |
+| States | Loading: skeleton rows (no spinners); empty: one line + one action; error: what failed + Retry, typed text kept; signed out: to `/login/?next=`; no access: 404 (never "forbidden", names do not leak); offline: a line in the Code bar. The same names as the KS_Cloud app's `States.tsx`. |
 
 ### Technical structure
 
 - **Separate module, shared foundations.** The repo platform is its own front-end module: `assets/code/` (bundle) and `assets/css/code.css`, loaded only by `/code/` pages. The site never imports from it. Shared: `tokens.css`, fonts, `shell.js` header, `auth.js`, the session cookie, the icon sprite.
 - **Rendering.** One Pages Function serves the pre-rendered `/code/` app shell for every `/code/*` path (real site header on first paint, deep links, back/forward); the module routes on the client. Preact + esbuild bundle, committed and `?v=`-stamped by the existing prerender script (Cloudflare still needs no build command).
 - **Data.** Pages call `/api/code/...` on the site (the existing `/api/repos` and `/api/jobs` become part of it), which signs the caller in and calls the hub over its binding, as today.
-- **Deliverables:** `docs/DESIGN.md` gains a "Code" section (layout, components, states, breakpoints); a living component page at `/code/design` (like the KS_D app's Design page) showing every component in every state and theme.
+- **Deliverables:** `docs/DESIGN.md` gains a "Code" section (layout, components, states, breakpoints); a living component page at `/code/design` (like the KS_Cloud app's Design page) showing every component in every state and theme.
 
 ---
 
@@ -87,7 +87,7 @@ Design rules that hold everywhere (DESIGN.md and the owner's UI rules): hairline
 - **Recently accessed repositories:** repo marks with name, last activity and open counts; pinned repos first.
 - **Repository activity:** a timeline of pushes, PRs, issues, runs and agent work across repos (list rows, grouped by day).
 - **Repository statistics:** repos, open issues, open PRs, runs this month, runner time used of the month's budget (mono figures, the site's `.fact` style).
-- **Quick actions:** New repo (primary), Import from git URL (later), Connect an agent (the consent flow at `/connect/ks-d/`).
+- **Quick actions:** New repo (primary), Import from git URL (later), Connect an agent (the consent flow at `/connect/cloud/`).
 - **Repository search:** the filter field over all repos (name, description, language), plus the full repo directory below (with the trash at the end, as today).
 - **Responsive:** desktop two columns (recent + statistics | activity); tablet and phone one column in the order statistics, recent (horizontal scroll), activity.
 
@@ -141,14 +141,14 @@ One form column (max 720 px), sections separated by hairlines, a live summary of
 - **Duplicate names:** checked live and again atomically in the account object (the hub already refuses duplicates and names in the trash).
 - **Confirmation:** after create, the new repo's Overview opens with a toast ("Created") and the clone URL in view; no extra confirmation step.
 
-**.ksignore.** git reads only `.gitignore`. The repo keeps the file as `.ksignore` and the platform makes it work: the KS_D app's clones and the runner set `core.excludesFile` to the repo's `.ksignore`, the web editor and secret scanning honour it, and the clone box shows the one-line command for a plain git clone (`git config core.excludesFile .ksignore`). Same syntax as `.gitignore`, so templates are shared.
+**.ksignore.** git reads only `.gitignore`. The repo keeps the file as `.ksignore` and the platform makes it work: the KS_Cloud app's clones and the runner set `core.excludesFile` to the repo's `.ksignore`, the web editor and secret scanning honour it, and the clone box shows the one-line command for a plain git clone (`git config core.excludesFile .ksignore`). Same syntax as `.gitignore`, so templates are shared.
 
 **SHA-1 vs SHA-256.** Not cosmetic; decided per repo at creation and stored in its metadata:
 - *Object ids:* 40 hex (20 bytes) vs 64 hex (32 bytes) in every object id, tree entry, ref and pack index.
 - *Hub:* the git code takes the format from the repo: hashing (`crypto.subtle` SHA-1 or SHA-256), id length in tree parsing and writing, delta base ids, pack trailers, the zero id, and the `object-format=sha256` capability in the advertisement; a push in the other format is refused.
 - *Storage:* unchanged layout (objects by id in the repo's SQLite and R2); the id length is the only difference.
 - *Compatibility:* git 2.29+ clones SHA-256 repos (they then work normally); older git and some tools (and mirroring to GitHub) do not. The form says "SHA-1: works with every git tool" and "SHA-256: newer git only, cannot be changed later".
-- *Initialization:* the first commit is written in the chosen format; the KS_D app and runner check `git --version` before cloning a SHA-256 repo.
+- *Initialization:* the first commit is written in the chosen format; the KS_Cloud app and runner check `git --version` before cloning a SHA-256 repo.
 - *Tests:* every hub test runs in both formats.
 
 ---
@@ -216,7 +216,7 @@ A **shared application shell**, separate modules.
 
 **Shared:** authentication (session cookie, `auth.js`), user identity (account id, avatar, account menu), design tokens and fonts, navigation conventions (site header, breadcrumbs, focus, motion and theme settings), session management (one login, sign-out ends both).
 
-**One-way dependency:** the repo module may use the site's tokens, shell and auth; the site never imports repo components. The only site changes are links: "Code" in the site nav and account menu (`shell.js`), a "Code" entry in Account Settings pointing to Code settings, and the Ctrl+K console calling the repo search endpoint when opened inside `/code/`. The KS_D app and the consent page link into the same URLs.
+**One-way dependency:** the repo module may use the site's tokens, shell and auth; the site never imports repo components. The only site changes are links: "Code" in the site nav and account menu (`shell.js`), a "Code" entry in Account Settings pointing to Code settings, and the Ctrl+K console calling the repo search endpoint when opened inside `/code/`. The KS_Cloud app and the consent page link into the same URLs.
 
 ---
 
@@ -260,12 +260,12 @@ Every page has its own responsive spec and its own layout test; the code view an
 | 1–2 Frame, repo management, organizations | yes (migration 031) | site `a22daa6d`, hub `f32e086` |
 | 3 Workspace: code, issues, pulls, agents, actions, protection, projects, security, insights | yes (migration 032) | site through `1d569a40`, hub through `48afdd2` |
 | 4 Inbox · 5 Code bar | yes | site `d92b8674`, `de7bac6f`; hub `82d5927` |
-| 6 Website integration | no: site push | site `70d240f1`; KS_D app `c8c18f8` (needs an app release) |
+| 6 Website integration | no: site push | site `70d240f1`; KS_Cloud app `c8c18f8` (needs an app release) |
 | 7 Responsive · 8 Tests | no: site push | site `bba04cb9` and after |
 
-How a release goes: hub first (`npx wrangler deploy` in KS_D/hub), then any new migration applied by the owner (`npx wrangler d1 execute kanasaka-auth --remote --file=./migrations/<file>`), then the site's `main` on the owner's word.
+How a release goes: hub first (`npx wrangler deploy` in KS_Cloud/hub), then any new migration applied by the owner (`npx wrangler d1 execute kanasaka-auth --remote --file=./migrations/<file>`), then the site's `main` on the owner's word.
 
-Tests: site `npm test` (Code: `code-api`, `code-agents`, `code-app`, `code-markdown`); hub `HUB_E2E=1 npm test` in KS_D/hub (runs the Worker in `wrangler dev`); layout `tests/code-layout.test.mjs` against a running site (every page, 7 widths, light and dark, motion off).
+Tests: site `npm test` (Code: `code-api`, `code-agents`, `code-app`, `code-markdown`); hub `HUB_E2E=1 npm test` in KS_Cloud/hub (runs the Worker in `wrangler dev`); layout `tests/code-layout.test.mjs` against a running site (every page, 7 widths, light and dark, motion off).
 
 Open:
 - Cross-browser: the layout test runs in Chromium only. Firefox and WebKit need Playwright's own browser builds (a download), and real Safari on iOS needs a device.

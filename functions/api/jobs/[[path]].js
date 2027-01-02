@@ -1,6 +1,6 @@
-// /api/jobs/... -- the signed-in person's runner jobs (KS_D ADR 0008, step 3): the list, one job, its whole log, its artifacts, and stopping it.
+// /api/jobs/... -- the signed-in person's runner jobs (KS_Cloud ADR 0008, step 3): the list, one job, its whole log, its artifacts, and stopping it.
 import { errorResponse, jsonResponse } from "../../lib/auth.js";
-import { hubAvailable, hubCall, hubRaw, ownerFrom, ownerIdentity } from "../../lib/ksd-hub.js";
+import { hubAvailable, hubCall, hubRaw, ownerFrom, ownerIdentity } from "../../lib/cloud-hub.js";
 import { requireSameOrigin } from "../../lib/security.js";
 
 const ALLOWED = /^(|[a-f0-9]{32}(\/(log|kill|artifacts\/[A-Za-z0-9._-]{1,100}))?)$/;

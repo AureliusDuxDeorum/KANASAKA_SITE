@@ -36,7 +36,7 @@ function fakeHub() {
 
 async function world() {
   const hub = fakeHub();
-  const env = makeEnv({ KSD_HUB: hub, KSD_HUB_KEY: "k" });
+  const env = makeEnv({ CLOUD_HUB: hub, CLOUD_HUB_KEY: "k" });
   const people = {};
   for (const name of ["max", "lena", "louisa"]) {
     const user = await insertUser(env, { email: `${name}@example.com`, account_id: name, display_name: name[0].toUpperCase() + name.slice(1), password_hash: await hashPassword("Correct-Horse-9-Battery!", env) });
@@ -64,12 +64,12 @@ test("cloud tasks: read watches, write starts and follows up, and each reaches t
   const w = await world();
   assert.equal((await w.louisa("GET", "r/studio/site/cloud-tasks")).status, 200);
   assert.equal(w.hub.last().path, "/repos/site/cloud-tasks");
-  assert.equal(w.hub.last().headers["x-ksd-access"], "read");
+  assert.equal(w.hub.last().headers["x-cloud-access"], "read");
   assert.equal((await w.louisa("POST", "r/studio/site/cloud-tasks", start)).status, 403, "read may not start one");
   const made = await w.lena("POST", "r/studio/site/cloud-tasks", start);
   assert.equal(made.status, 201);
   const sent = w.hub.last();
-  assert.deepEqual([sent.method, sent.path, sent.headers["x-ksd-access"], sent.headers["x-ksd-user"]], ["POST", "/repos/site/cloud-tasks", "write", `u${w.people.lena.id}`]);
+  assert.deepEqual([sent.method, sent.path, sent.headers["x-cloud-access"], sent.headers["x-cloud-user"]], ["POST", "/repos/site/cloud-tasks", "write", `u${w.people.lena.id}`]);
   assert.equal(sent.body.prompt, "Add an about page");
   assert.equal((await w.louisa("GET", `r/studio/site/cloud-tasks/${TASK}?since=4`)).status, 200);
   assert.equal(w.hub.last().path, `/repos/site/cloud-tasks/${TASK}?since=4`);
@@ -78,7 +78,7 @@ test("cloud tasks: read watches, write starts and follows up, and each reaches t
   assert.deepEqual(w.hub.last().body, { text: "Also contact" });
   assert.equal((await w.louisa("POST", `r/studio/site/cloud-tasks/${TASK}/stop`, {})).status, 403, "read may not stop");
   assert.equal((await w.max("POST", `r/studio/site/cloud-tasks/${TASK}/stop`, {})).status, 200);
-  assert.equal(w.hub.last().headers["x-ksd-access"], "admin", "a maintainer reaches the hub as admin, who may stop anyone's task");
+  assert.equal(w.hub.last().headers["x-cloud-access"], "admin", "a maintainer reaches the hub as admin, who may stop anyone's task");
   assert.equal((await w.lena("GET", "r/studio/site/cloud-tasks/not-a-task")).status, 404);
   assert.equal((await w.lena("GET", `r/studio/site/cloud-tasks/${TASK}/other`)).status, 404);
 });
@@ -87,8 +87,8 @@ test("model keys: kept in the person's own hub account, names out only, and chec
   const w = await world();
   const list = await w.lena("GET", "model-keys");
   assert.deepEqual(list.body, { keys: [{ provider: "anthropic", at: 1 }] });
-  assert.equal(w.hub.last().headers["x-ksd-account"], `u${w.people.lena.id}`);
-  assert.equal(w.hub.last().headers["x-ksd-user"], `u${w.people.lena.id}`);
+  assert.equal(w.hub.last().headers["x-cloud-account"], `u${w.people.lena.id}`);
+  assert.equal(w.hub.last().headers["x-cloud-user"], `u${w.people.lena.id}`);
   assert.equal((await w.lena("POST", "model-keys/anthropic", { key: "sk-ant-x" })).status, 200);
   assert.deepEqual([w.hub.last().method, w.hub.last().path, w.hub.last().body], ["POST", "/account/model-keys/anthropic", { key: "sk-ant-x" }]);
   assert.equal((await w.lena("POST", "model-keys/anthropic", { key: "" })).status, 400);
@@ -99,7 +99,7 @@ test("model keys: kept in the person's own hub account, names out only, and chec
   assert.deepEqual(results.map((r) => `${r.action} ${r.target}`), ["model-key.save anthropic", "model-key.delete anthropic"]);
 });
 
-test("KS_C: its own app session reaches KS_Cloud's API as the person (to pick a repo and run cloud tasks), and nothing else KS_D's session reaches", async () => {
+test("KS_C: its own app session reaches KS_Cloud's API as the person (to pick a repo and run cloud tasks), and nothing else KS_Cloud's session reaches", async () => {
   const w = await world();
   const ksc = (await createAppSession(w.env, { userId: w.people.lena.id, client: "ks-c1", device: "Laptop" })).token;
   const mesh = (await createAppSession(w.env, { userId: w.people.lena.id, client: "ks-mesh", device: "Laptop" })).token;
@@ -108,7 +108,7 @@ test("KS_C: its own app session reaches KS_Cloud's API as the person (to pick a 
   assert.equal(me.status, 200);
   assert.equal((await me.json()).accountId, "lena");
   assert.equal((await call(ksc, "POST", "r/studio/site/cloud-tasks", start)).status, 201);
-  assert.equal(w.hub.last().headers["x-ksd-user"], `u${w.people.lena.id}`);
+  assert.equal(w.hub.last().headers["x-cloud-user"], `u${w.people.lena.id}`);
   assert.equal((await call(mesh, "GET", "me")).status, 401);
   const repos = await reposApi({ request: req("/api/repos/", { headers: { Authorization: `Bearer ${ksc}` } }), env: w.env, params: { path: [] } });
   assert.equal(repos.status, 401, "the Repos page API is the website session, not an app session");
@@ -122,7 +122,7 @@ test("KS_C phone: its own session reaches KS_Cloud as the person, to run cloud t
   assert.equal(me.status, 200);
   assert.equal((await me.json()).accountId, "lena");
   assert.equal((await call("POST", "r/studio/site/cloud-tasks", start)).status, 201);
-  assert.equal(w.hub.last().headers["x-ksd-user"], `u${w.people.lena.id}`);
+  assert.equal(w.hub.last().headers["x-cloud-user"], `u${w.people.lena.id}`);
 });
 
 test("security log: starting and stopping cloud tasks is logged with the app that did it", async () => {
@@ -147,7 +147,7 @@ test("cloud tasks: Keep and Delete need write here (the hub lets the starter or 
   assert.deepEqual([w.hub.last().method, w.hub.last().path], ["POST", `/repos/site/cloud-tasks/${TASK}/keep`]);
   assert.equal((await w.louisa("DELETE", `r/studio/site/cloud-tasks/${TASK}`)).status, 403);
   assert.equal((await w.max("DELETE", `r/studio/site/cloud-tasks/${TASK}`)).status, 200);
-  assert.deepEqual([w.hub.last().method, w.hub.last().path, w.hub.last().headers["x-ksd-access"]], ["DELETE", `/repos/site/cloud-tasks/${TASK}`, "admin"]);
+  assert.deepEqual([w.hub.last().method, w.hub.last().path, w.hub.last().headers["x-cloud-access"]], ["DELETE", `/repos/site/cloud-tasks/${TASK}`, "admin"]);
   assert.equal((await w.lena("DELETE", "r/studio/site/cloud-tasks")).status, 404, "not the list");
   const log = async (who) => (await w.env.DB.prepare("SELECT action FROM code_activity WHERE user_id = ? AND action LIKE 'cloud-task.%' ORDER BY id").bind(w.people[who].id).all()).results.map((r) => r.action);
   assert.deepEqual(await log("lena"), ["cloud-task.keep"]);
@@ -186,7 +186,7 @@ test("backups: a person deletes their own backups, one at a time, and never some
   const device = `u${w.people.lena.id}-dev1`;
   const r = await w.lena("DELETE", `r/studio/site/backups/${device}/task-a`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.deepEqual([w.hub.last().method, w.hub.last().path, w.hub.last().headers["x-ksd-user"]], ["DELETE", `/repos/site/backups?ref=${encodeURIComponent(`refs/ksc/local/${device}/task-a`)}`, `u${w.people.lena.id}`]);
+  assert.deepEqual([w.hub.last().method, w.hub.last().path, w.hub.last().headers["x-cloud-user"]], ["DELETE", `/repos/site/backups?ref=${encodeURIComponent(`refs/ksc/local/${device}/task-a`)}`, `u${w.people.lena.id}`]);
   const before = w.hub.calls.length;
   assert.equal((await w.lena("DELETE", `r/studio/site/backups/u${w.people.max.id}-dev1/task-a`)).status, 404, "never another person's");
   assert.equal((await w.lena("DELETE", `r/studio/site/backups/${device}/bad id`)).status, 404);

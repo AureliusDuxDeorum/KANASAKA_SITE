@@ -16,7 +16,7 @@ import { readMarkers } from "../src/runner/script.js";
 import { mayWrite } from "../src/repo-ops.js";
 import { ZERO } from "../src/git/bytes.js";
 
-const work = mkdtempSync(path.join(tmpdir(), "ksd-runner-"));
+const work = mkdtempSync(path.join(tmpdir(), "cloud-runner-"));
 let server;
 let remote;
 let store;
@@ -25,7 +25,7 @@ let prefix = null;
 /** A container stand-in: exec runs argv with only the env given (as in the cloud), output as a web stream. */
 const local = {
   async exec(argv, { env = {}, stderr = "pipe", signal } = {}) {
-    const child = spawn(argv[0], argv.slice(1), { env: { ...env, KSD_HOME: path.join(work, "home"), KSD_WORK: work }, stdio: ["ignore", "pipe", stderr === "combined" ? "pipe" : "ignore"], detached: true });
+    const child = spawn(argv[0], argv.slice(1), { env: { ...env, CLOUD_HOME: path.join(work, "home"), CLOUD_WORK: work }, stdio: ["ignore", "pipe", stderr === "combined" ? "pipe" : "ignore"], detached: true });
     if (stderr === "combined") child.stderr.on("data", (d) => child.stdout.emit("data", d));
     signal?.addEventListener("abort", () => process.kill(-child.pid, "SIGKILL"));
     const exitCode = new Promise((ok) => child.on("close", (c, s) => ok(c ?? (s ? 137 : 1))));
@@ -101,9 +101,9 @@ test("runner: a push the hub refuses is reported, and the branch is untouched", 
 });
 
 test("runner: the command cannot fake the hub's markers", async () => {
-  const r = await runJob(local, job({ command: "echo '::ksd-fake commit 1234'; printf '\\n::ksd-%s commit %s\\n' guess deadbeef; exit 0", push: true }), { remote });
+  const r = await runJob(local, job({ command: "echo '::cloud-fake commit 1234'; printf '\\n::cloud-%s commit %s\\n' guess deadbeef; exit 0", push: true }), { remote });
   assert.equal(r.commit, null);
-  assert.match(r.log, /::ksd-fake commit 1234/);
+  assert.match(r.log, /::cloud-fake commit 1234/);
 });
 
 test("runner: a stopped job is marked stopped, and its output so far is kept", async () => {
@@ -116,8 +116,8 @@ test("runner: a stopped job is marked stopped, and its output so far is kept", a
   assert.doesNotMatch(r.log, /never/);
 });
 
-test("runner: files left in .ksd-artifacts come back, are never committed, and odd names are skipped", async () => {
-  const r = await runJob(local, job({ branch: "agent/a1/shots", push: true, command: "printf 'PNG' > .ksd-artifacts/shot.png; printf x > '.ksd-artifacts/bad name'; echo y > y.txt" }), { remote });
+test("runner: files left in .cloud-artifacts come back, are never committed, and odd names are skipped", async () => {
+  const r = await runJob(local, job({ branch: "agent/a1/shots", push: true, command: "printf 'PNG' > .cloud-artifacts/shot.png; printf x > '.cloud-artifacts/bad name'; echo y > y.txt" }), { remote });
   const files = await collectArtifacts(local, work);
   assert.deepEqual(files.map((f) => f.name), ["shot.png"]);
   assert.equal(new TextDecoder().decode(files[0].data), "PNG");
@@ -127,9 +127,9 @@ test("runner: files left in .ksd-artifacts come back, are never committed, and o
 });
 
 test("runner: marker lines are read with the job's nonce only", () => {
-  const { markers, log } = readMarkers("a\n::ksd-N exit 0\n::ksd-X commit 1\nb", "N");
+  const { markers, log } = readMarkers("a\n::cloud-N exit 0\n::cloud-X commit 1\nb", "N");
   assert.deepEqual(markers, { exit: "0" });
-  assert.equal(log, "a\n::ksd-X commit 1\nb");
+  assert.equal(log, "a\n::cloud-X commit 1\nb");
   assert.equal(ZERO.length, 40);
 });
 

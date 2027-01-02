@@ -43,7 +43,7 @@ export const REPO_TOOLS = [
   {
     name: "repo_exec",
     description:
-      "Run a shell command in a fresh cloud container with the repo checked out at a branch (Node 22, Python 3, git, build tools; packages download from the usual registries, nothing else is reachable). Returns a job id at once; follow it with repo_exec_status. With push, whatever the command changed is committed back to the branch, which must be one of this connection's own. Files written to .ksd-artifacts/ (screenshots, reports) are kept for 30 days.",
+      "Run a shell command in a fresh cloud container with the repo checked out at a branch (Node 22, Python 3, git, build tools; packages download from the usual registries, nothing else is reachable). Returns a job id at once; follow it with repo_exec_status. With push, whatever the command changed is committed back to the branch, which must be one of this connection's own. Files written to .cloud-artifacts/ (screenshots, reports) are kept for 30 days.",
     inputSchema: {
       type: "object",
       properties: {
@@ -61,7 +61,7 @@ export const REPO_TOOLS = [
   { name: "repo_exec_status", description: "A job's status, exit code, pushed commit, artifacts, and the end of its output.", inputSchema: { type: "object", properties: { job: { type: "string" } }, required: ["job"] } },
   { name: "repo_exec_list", description: "This account's recent jobs and its runner time used this month.", inputSchema: { type: "object", properties: {}, required: [] } },
   { name: "repo_exec_kill", description: "Stop a running job.", inputSchema: { type: "object", properties: { job: { type: "string" } }, required: ["job"] } },
-  { name: "repo_exec_artifact", description: "Read a file a job left in .ksd-artifacts/. Images come back as images.", inputSchema: { type: "object", properties: { job: { type: "string" }, name: { type: "string" } }, required: ["job", "name"] } },
+  { name: "repo_exec_artifact", description: "Read a file a job left in .cloud-artifacts/. Images come back as images.", inputSchema: { type: "object", properties: { job: { type: "string" }, name: { type: "string" } }, required: ["job", "name"] } },
   { name: "repo_delete_branch", description: "Delete one of this connection's own branches.", inputSchema: { type: "object", properties: { repo, branch: { type: "string" } }, required: ["repo", "branch"] } },
 ];
 

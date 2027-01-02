@@ -1,8 +1,9 @@
 # KS_Cloud hub: its own Worker, not part of the Pages site, with no public address. kanasaka.com reaches it through a service
-# binding (KSD_HUB) after signing the caller in. Source lives in KANASAKA_SITE/hub. The deployed Worker name stays ks-d-hub.
+# binding (CLOUD_HUB) after signing the caller in. Source lives in KANASAKA_SITE/hub.
+# The Worker and the repo bucket keep the names they were created with. Renaming either would detach the stored repos.
 # It is deployed; the one-time setup it needed:
 #   npx wrangler r2 bucket create kanasaka-ksd-repos
-#   npx wrangler secret put HUB_INTERNAL_KEY      (the same value as the site's KSD_HUB_KEY)
+#   npx wrangler secret put HUB_INTERNAL_KEY      (the same value as the site's CLOUD_HUB_KEY)
 #   npx wrangler secret put HUB_SECRETS_KEY       (64 random hex characters; seals Actions secrets. Losing it loses every repo's secrets)
 #   npx wrangler deploy
 # Every deploy that changes cloud tasks (src/cloud-tasks.js, src/cloudtask-do.js, container/ksc-agent.mjs): let running cloud tasks

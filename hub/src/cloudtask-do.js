@@ -167,7 +167,7 @@ export class CloudTask extends DurableObject {
   }
 }
 
-/** The container's side of the hub: `http://hub.ksd/task/<id>/<token>/...`. Everything else is refused. */
+/** The container's side of the hub: `http://hub.cloud/task/<id>/<token>/...`. Everything else is refused. */
 export class CloudGate extends WorkerEntrypoint {
   async fetch(request) {
     const url = new URL(request.url);
@@ -188,9 +188,9 @@ export class CloudGate extends WorkerEntrypoint {
       const who = await task.identity(tok, g[1]);
       if (!who) return new Response("This task may not use that repo.\n", { status: 403 });
       const headers = new Headers(request.headers);
-      for (const k of [...headers.keys()]) if (k.startsWith("x-ksd-")) headers.delete(k);
-      headers.set("x-ksd-access", who.access);
-      headers.set("x-ksd-write-prefix", who.prefix);
+      for (const k of [...headers.keys()]) if (k.startsWith("x-cloud-")) headers.delete(k);
+      headers.set("x-cloud-access", who.access);
+      headers.set("x-cloud-write-prefix", who.prefix);
       const stub = this.env.REPO.get(this.env.REPO.idFromName(`${who.account}/${g[1]}`));
       return stub.fetch(new Request(`https://repo/${g[1]}.git/${g[2]}${url.search}`, { method: request.method, headers, body: request.method === "POST" ? request.body : undefined, duplex: "half" }));
     }
@@ -209,7 +209,7 @@ export class CloudGate extends WorkerEntrypoint {
       const key = await this.env.ACCOUNT.get(this.env.ACCOUNT.idFromName(p.who.id)).openModelKey(p.provider.id);
       if (!key) return new Response(`No ${p.provider.id} key is saved for cloud tasks. Add one in KS_Cloud settings.\n`, { status: 412 });
       const headers = new Headers();
-      for (const [k, v] of request.headers) if (!k.startsWith("x-ksd-") && !["host", "content-length", "cf-connecting-ip"].includes(k)) headers.set(k, v);
+      for (const [k, v] of request.headers) if (!k.startsWith("x-cloud-") && !["host", "content-length", "cf-connecting-ip"].includes(k)) headers.set(k, v);
       const sent = withKey(headers, target, key);
       const res = await fetch(sent.url, { method: "POST", headers: sent.headers, body: request.body, duplex: "half" });
       return new Response(res.body, { status: res.status, headers: { "content-type": res.headers.get("content-type") || "application/octet-stream" } });
@@ -237,7 +237,7 @@ export class PluginGate extends WorkerEntrypoint {
     const text = /json|text|x-www-form-urlencoded/.test(request.headers.get("content-type") || "");
     const body = request.method === "GET" || request.method === "HEAD" ? null : text ? await request.text() : request.body;
     const headers = new Headers();
-    for (const [k, v] of request.headers) if (!k.startsWith("x-ksd-") && !["host", "content-length", "cf-connecting-ip"].includes(k)) headers.set(k, v);
+    for (const [k, v] of request.headers) if (!k.startsWith("x-cloud-") && !["host", "content-length", "cf-connecting-ip"].includes(k)) headers.set(k, v);
     const sent = withPluginKeys({ headers, url: `https://${url.host}${url.pathname}${url.search}`, body }, p.plugin, keys);
     const res = await fetch(sent.url, { method: request.method, headers: sent.headers, body: sent.body, duplex: body && typeof body !== "string" ? "half" : undefined });
     return new Response(res.body, { status: res.status, headers: res.headers });

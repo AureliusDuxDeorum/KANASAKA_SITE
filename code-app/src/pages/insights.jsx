@@ -296,13 +296,13 @@ const COMMUNITY = [
   ["Security policy", /^SECURITY(\.|$)/i],
 ];
 
-/** The files a project's community looks for, at the root or under .ksd/ or .github/, and whether issue templates and a description exist. */
+/** The files a project's community looks for, at the root or under .cloud/ or .github/, and whether issue templates and a description exist. */
 function Community({ owner, repo, info }) {
   const d = useData(async () => {
     const at = async (path) => (await api(`${repoApi(owner, repo, "tree")}?path=${encodeURIComponent(path)}`).catch(() => null))?.entries || [];
-    const [root, ksd, gh] = await Promise.all([at(""), at(".ksd"), at(".github")]);
-    const tpl = (await at(".ksd/ISSUE_TEMPLATE")).length || (await at(".github/ISSUE_TEMPLATE")).length;
-    return { files: [...root, ...ksd, ...gh].filter((e) => e.kind === "file"), templates: tpl };
+    const [root, cloudDir, gh] = await Promise.all([at(""), at(".cloud"), at(".github")]);
+    const tpl = (await at(".cloud/ISSUE_TEMPLATE")).length || (await at(".github/ISSUE_TEMPLATE")).length;
+    return { files: [...root, ...cloudDir, ...gh].filter((e) => e.kind === "file"), templates: tpl };
   }, `${owner}/${repo}:community`);
   if (d.error) return <ErrorState error={d.error} onRetry={d.reload} what="Community" />;
   if (!d.data) return <Loading rows={6} />;

@@ -1604,14 +1604,14 @@ ${p.body}`)) {
     }
   }
 
-  /** git over HTTP. The Worker passes what the caller may do in `x-ksd-access` and, for an agent, the only refs it may move in `x-ksd-write-prefix`. */
+  /** git over HTTP. The Worker passes what the caller may do in `x-cloud-access` and, for an agent, the only refs it may move in `x-cloud-write-prefix`. */
   async fetch(request) {
     if (!this.meta("created")) return new Response("There is no such repo.\n", { status: 404 });
     const path = new URL(request.url).pathname.replace(/^.*?\.git\//, "");
-    const actor = request.headers.get("x-ksd-user") || null;
-    const access = ["write", "admin"].includes(request.headers.get("x-ksd-access")) ? "write" : "read";
-    const admin = request.headers.get("x-ksd-access") === "admin";
-    const prefix = request.headers.get("x-ksd-write-prefix") || null;
+    const actor = request.headers.get("x-cloud-user") || null;
+    const access = ["write", "admin"].includes(request.headers.get("x-cloud-access")) ? "write" : "read";
+    const admin = request.headers.get("x-cloud-access") === "admin";
+    const prefix = request.headers.get("x-cloud-write-prefix") || null;
     const person = ops.gitPerson(request.headers);
     const head = this.meta("head");
     const zero = zeroOf(formatOf(this.meta("format")));

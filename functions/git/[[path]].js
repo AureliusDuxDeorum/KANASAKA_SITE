@@ -1,11 +1,11 @@
-// /git/<owner>/<repo>.git/... (and /git/<repo>.git/... for one's own) -- KS_D repos over git's smart HTTP, for people's git and for agents.
+// /git/<owner>/<repo>.git/... (and /git/<repo>.git/... for one's own) -- KS_Cloud repos over git's smart HTTP, for people's git and for agents.
 //
 // git sends Basic auth; the password is the credential (the user name is ignored): a git token from the Repos page (ksgt_...), KS_Code's short
 // token for one repo (ksst_..., which may push only to task branches ksc/... and its device's backups), or an agent's OAuth access token
 // (ksat_...), which may push only to its own agent/<id>/ branches: in its person's own repos as granted, in an organization's repos as the
 // organization's Agents settings allow (code-agents.js).
 import { resolveBearer } from "../lib/oauth-mcp.js";
-import { hubAvailable, hubGit, resolveAppGitPassword, resolveGitToken, validRepoName } from "../lib/ksd-hub.js";
+import { hubAvailable, hubGit, resolveAppGitPassword, resolveGitToken, validRepoName } from "../lib/cloud-hub.js";
 import { agentAccess } from "../lib/code-agents.js";
 import { accessFor, hubIdentity, rank, resolveOwner } from "../lib/code-owners.js";
 import { countVisit } from "../lib/code-traffic.js";
@@ -60,15 +60,15 @@ export async function onRequest({ request, env, params }) {
   const raw = password(request);
   if (!raw) return askForSignIn();
   const ip = clientIp(request);
-  if (await tooManyRecentEvents(env, "ksd_git_bad_token", "ip", ip, { max: 20, windowMinutes: 10 })) return plain("Too many failed sign-ins. Wait a few minutes.", 429);
+  if (await tooManyRecentEvents(env, "cloud_git_bad_token", "ip", ip, { max: 20, windowMinutes: 10 })) return plain("Too many failed sign-ins. Wait a few minutes.", 429);
 
   let id = null;
-  // The SSH gateway (KS_D/ssh-gateway) comes with its own secret and the signed-in key's fingerprint as the password.
-  if (request.headers.has("x-ksd-gateway")) {
+  // The SSH gateway (KS_Cloud/ssh-gateway) comes with its own secret and the signed-in key's fingerprint as the password.
+  if (request.headers.has("x-cloud-gateway")) {
     // Basic auth gives "ssh:SHA256:…"; what comes after the first colon is the key's fingerprint.
     const k = gatewayOk(request, env) && /^SHA256:[A-Za-z0-9+/]{43}$/.test(raw) ? await keyOwner(env, raw) : null;
     if (!k) {
-      await logEvent(env, "ksd_git_bad_token", { ip });
+      await logEvent(env, "cloud_git_bad_token", { ip });
       return askForSignIn();
     }
     const owner = ownerName ? await resolveOwner(env, ownerName) : null;
@@ -96,7 +96,7 @@ export async function onRequest({ request, env, params }) {
     // Its one repo, at the access the person still has; writing only where KS_Code's tasks write.
     const owner = ownerName ? await resolveOwner(env, ownerName) : { kind: "user", userId: short.user.id, key: `u${short.user.id}`, name: "" };
     if (!owner || owner.key !== short.ownerKey || repo.toLowerCase() !== short.repo.toLowerCase()) {
-      await logEvent(env, "ksd_git_bad_token", { ip });
+      await logEvent(env, "cloud_git_bad_token", { ip });
       return askForSignIn();
     }
     const acc = await accessFor(env, short.user, owner, repo);
@@ -131,7 +131,7 @@ export async function onRequest({ request, env, params }) {
     }
   }
   if (!id) {
-    await logEvent(env, "ksd_git_bad_token", { ip });
+    await logEvent(env, "cloud_git_bad_token", { ip });
     return askForSignIn();
   }
   return sendToHub(env, id, request, repo, service, pushing);

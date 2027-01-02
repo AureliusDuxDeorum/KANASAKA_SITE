@@ -3,7 +3,7 @@
  * `cloud/<id>`. One CloudTask Durable Object per task wraps a TaskCore, which holds the task's record, its numbered events, its control
  * (Stop, follow-ups) and the container's life:
  *
- *   - The container starts with no internet. Its only ways out are this hub's gate (`http://hub.ksd/task/<id>/<token>/...`: the brief,
+ *   - The container starts with no internet. Its only ways out are this hub's gate (`http://hub.cloud/task/<id>/<token>/...`: the brief,
  *     git to the task's repo with a write prefix of its own branch, the model hook, events, control, finished) and the package
  *     registries (GET only).
  *   - The model hook sends a call on to the provider's own https host with the person's key in place of the container's placeholder, so
@@ -18,7 +18,7 @@
 import { allowedHosts } from "./runner/hosts.js";
 import { pluginPlaceholder } from "./plugin-catalog.js";
 
-export const HUB_HOST = "hub.ksd";
+export const HUB_HOST = "hub.cloud";
 /** Where a cloud workspace's snapshots are kept: a hidden ref in the task's repo, not a branch. */
 export const snapshotRef = (id) => `refs/ksc/ws/${id}`;
 /** What the container sends for a provider key; the model hook replaces it with the person's key. */

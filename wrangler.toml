@@ -30,10 +30,11 @@ pages_build_output_dir = "."
 binding = "INSTALLERS"
 bucket_name = "kanasaka-installers"
 
-# KS_Cloud repos: the hub Worker (hub/, deployed on its own as ks-d-hub), reached only through this binding. Pages secret KSD_HUB_KEY must
-# equal the hub's HUB_INTERNAL_KEY. Migration 030_ksd_git_tokens.sql holds the git tokens.
+# KS_Cloud repos: the hub Worker (hub/), reached only through this binding. Pages secret CLOUD_HUB_KEY must
+# equal the hub's HUB_INTERNAL_KEY. The deployed Worker keeps the name it was created with, because its Durable Objects hold the repos.
+# Migration 030_cloud_git_tokens.sql holds the git tokens.
 [[services]]
-binding = "KSD_HUB"
+binding = "CLOUD_HUB"
 service = "ks-d-hub"
 
 [[d1_databases]]

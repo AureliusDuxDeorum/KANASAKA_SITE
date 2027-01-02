@@ -12,7 +12,7 @@ import { FLUSH, pkt, readPkts } from "./pkt.js";
 import { reachable } from "./objects.js";
 import { readPack, writePack } from "./pack.js";
 
-const AGENT = "agent=ks-d-hub/0.1";
+const AGENT = "agent=cloud-hub/0.1";
 
 async function body(request) {
   const raw = request.body ? (request.headers.get("content-encoding") === "gzip" ? request.body.pipeThrough(new DecompressionStream("gzip")) : request.body) : null;

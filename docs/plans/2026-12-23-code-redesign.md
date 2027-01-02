@@ -19,7 +19,7 @@ built in KANASAKA's design, with every view a page of its own: 250-300 pages in 
    which are separate from the site's Account Settings**.
 4. **GitHub is the structure, KANASAKA is the look**: tokens, Tektur / Chakra Petch / Share Tech Mono, hairlines, black machine output, the
    motion setting. No GitHub colours, shapes or wording copied.
-5. Features GitHub has and KS_D does not (Wiki, Discussions, Stars, Forks, Gists, Marketplace, Codespaces, Releases/Tags, Webhooks,
+5. Features GitHub has and KS_Cloud does not (Wiki, Discussions, Stars, Forks, Gists, Marketplace, Codespaces, Releases/Tags, Webhooks,
    Environments, Deploy keys) are **later phases with their own backend work**, not empty pages.
 
 ## Approaches considered (header)
@@ -145,7 +145,7 @@ the app.
 - R1–R7 done, each with its own commits, tests and the layout check at 7 widths in both themes.
 - R8 done so far: Releases and Tags, Milestones, Webhooks (https to public addresses only, names resolved first, signed, rate-limited,
   turned off after ten failures), Actions secrets (the repo picks the encryption, AES-256-GCM preset), SSH keys and deploy keys with
-  the SSH gateway (`KS_D/ssh-gateway`, waiting for its VPS).
+  the SSH gateway (`KS_Cloud/ssh-gateway`, waiting for its VPS).
 - R8 still to do, each with its own backend: Pages (decided yes; needs its own domain, the security policy page and a hosting section
   in the Terms), repo archive, stars and watchers, forks, GPG signature checks, wiki, discussions, gists, teams, rulesets,
   environments, merge queue, roadmap view, traffic, code search. Marketplace left out.

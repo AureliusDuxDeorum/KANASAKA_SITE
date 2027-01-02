@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>KS_D is closed | KANASAKA</title>
+  <title>Let an agent use KS_Cloud | KANASAKA</title>
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#000000">
   <link rel="manifest" href="/site.webmanifest">
@@ -20,13 +20,14 @@
   <link rel="stylesheet" href="/assets/css/tokens.css?v=50c811b7">
   <link rel="stylesheet" href="/assets/css/style.css?v=8e5e5649">
   <link rel="stylesheet" href="/assets/css/redesign.css?v=1c308070">
-  <link rel="stylesheet" href="/assets/css/components.css?v=addd701b">
+  <link rel="stylesheet" href="/assets/css/components.css?v=73f52bbe">
   <link rel="stylesheet" href="/assets/css/motion.css?v=d6d89ac3">
   <link rel="stylesheet" href="/assets/css/console.css?v=84f8057e">
   <script src="/assets/js/motion-boot.js?v=f8e0d7cb"></script>
   <script defer src="/assets/js/password-policy.js?v=798cda94"></script>
   <script defer src="/assets/js/auth.js?v=2ecc5850"></script>
   <script defer src="/assets/js/shell.js?v=da6079f6"></script>
+  <script defer src="/assets/js/cloud-connect.js?v=e63696c6"></script>
   <script defer src="/assets/js/main.js?v=15e76ed4"></script>
 </head>
 <body>
@@ -40,14 +41,28 @@
 
   <section class="page-header" data-geo="a">
     <div class="container">
-      <h1>KS_D is closed</h1>
-      <p class="page-lead">The KS_D desktop app is no longer offered. Private repositories are on KS_Cloud at kanasaka.com/cloud.</p>
+      <h1>Let an agent use KS_Cloud</h1>
+      <p class="page-lead" id="cloud-lead">Checking the request.</p>
     </div>
   </section>
 
   <section class="section">
     <div class="container">
-      <p><a href="/cloud/">Open KS_Cloud</a> · <a href="/">Continue to kanasaka.com</a></p>
+      <form id="cloud-connect" class="auth-form" hidden novalidate>
+        <p id="cloud-who" class="muted"></p>
+        <p id="cloud-where" class="muted"></p>
+        <p class="muted"><button type="button" class="button secondary" id="cloud-switch">Use a different account</button></p>
+        <fieldset id="cloud-dbs" class="cloud-dbs">
+          <legend>How far the agent may go. In a repo it writes only to its own branches. Merging into main is your step.</legend>
+        </fieldset>
+        <p id="cloud-pw" class="auth-form" hidden><label for="cloud-password">Your password, to allow running commands</label><input id="cloud-password" type="password" autocomplete="current-password"></p>
+        <p id="cloud-error" class="form-error" role="alert" hidden></p>
+        <div class="form-actions">
+          <button type="submit" class="button" id="cloud-allow">Allow</button>
+          <button type="button" class="button secondary" id="cloud-deny">Deny</button>
+        </div>
+      </form>
+      <p id="cloud-fail" class="form-error" role="alert" hidden></p>
     </div>
   </section>
 

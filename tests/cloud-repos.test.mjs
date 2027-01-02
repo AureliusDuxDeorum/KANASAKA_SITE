@@ -1,4 +1,4 @@
-// KS_D repos on the site (KS_D ADR 0008): the site signs callers in and hands them to the hub Worker over its binding, with who they are in headers only
+// KS_Cloud repos on the site (KS_Cloud ADR 0008): the site signs callers in and hands them to the hub Worker over its binding, with who they are in headers only
 // the site sets. These tests stand a recording fake in for the hub and check what the site sends it, and what it refuses before anything is sent.
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
@@ -7,15 +7,15 @@ import { test } from "node:test";
 import { onRequestPost as register } from "../functions/api/oauth/mcp/register.js";
 import { onRequestPost as decide } from "../functions/api/oauth/mcp/decide.js";
 import { onRequestPost as token } from "../functions/api/oauth/mcp/token.js";
-import { onRequestPost as mcp } from "../functions/api/mcp/ks-d.js";
+import { onRequestPost as mcp } from "../functions/api/mcp/cloud.js";
 import { onRequestGet as tokensGet, onRequestPost as tokensPost, onRequestDelete as tokensDelete } from "../functions/api/account/git-tokens.js";
 import { onRequest as gitDoor } from "../functions/git/[[path]].js";
 import { onRequest as reposApi } from "../functions/api/repos/[[path]].js";
 import { onRequest as jobsApi } from "../functions/api/jobs/[[path]].js";
 import { onRequestPost as deleteAccount } from "../functions/api/account/delete.js";
 import { cleanGrants } from "../functions/lib/oauth-mcp.js";
-import { agentPrefix, repoTierFor } from "../functions/lib/ksd-hub.js";
-import { REPO_TIERS, REPO_TOOLS } from "../functions/lib/ksd-repo-tools.js";
+import { agentPrefix, repoTierFor } from "../functions/lib/cloud-hub.js";
+import { REPO_TIERS, REPO_TOOLS } from "../functions/lib/cloud-repo-tools.js";
 import { hashPassword } from "../functions/lib/auth.js";
 import { createAppSession } from "../functions/lib/app-sessions.js";
 import { insertUser, json, makeEnv, req, sessionCookieFor } from "./helpers.mjs";
@@ -49,7 +49,7 @@ function fakeHub() {
 
 async function world() {
   const hub = fakeHub();
-  const env = makeEnv({ KSD_HUB: hub, KSD_HUB_KEY: "internal-key" });
+  const env = makeEnv({ CLOUD_HUB: hub, CLOUD_HUB_KEY: "internal-key" });
   const user = await insertUser(env, { email: "owner@example.com", password_hash: await hashPassword(PASSWORD, env) });
   const cookie = await sessionCookieFor(env, user.id);
   return { env, hub, user, cookie };
@@ -67,7 +67,7 @@ async function agentToken(w, grants) {
 
 const basic = (secret) => ({ Authorization: "Basic " + Buffer.from("x:" + secret).toString("base64") });
 const git = (w, path, headers, method = "GET") => gitDoor({ request: req("/git/" + path, { method, headers, origin: null, body: method === "POST" ? "0000" : undefined }), env: w.env, params: { path: path.split("?")[0].split("/") } });
-const rpc = (env, access, method, params) => mcp({ request: req("/api/mcp/ks-d", { method: "POST", origin: null, headers: { Authorization: `Bearer ${access}` }, body: { jsonrpc: "2.0", id: 1, method, params } }), env });
+const rpc = (env, access, method, params) => mcp({ request: req("/api/mcp/cloud", { method: "POST", origin: null, headers: { Authorization: `Bearer ${access}` }, body: { jsonrpc: "2.0", id: 1, method, params } }), env });
 
 async function makeGitToken(w, access) {
   const r = await tokensPost({ request: req("/api/account/git-tokens", { method: "POST", headers: { Cookie: w.cookie }, body: { label: "Laptop", access } }), env: w.env });
@@ -88,7 +88,7 @@ test("repos: git tokens are shown once, kept as hashes, listed without their val
   const w = await world();
   const raw = await makeGitToken(w, "write");
   assert.match(raw, /^ksgt_/);
-  const rows = await w.env.DB.prepare("SELECT * FROM ksd_git_tokens").all();
+  const rows = await w.env.DB.prepare("SELECT * FROM cloud_git_tokens").all();
   assert.equal(rows.results.length, 1);
   assert.ok(!JSON.stringify(rows.results).includes(raw.slice(5)));
   const list = await json(await tokensGet({ request: req("/api/account/git-tokens", { headers: { Cookie: w.cookie } }), env: w.env }));
@@ -106,7 +106,7 @@ test("repos: git asks for sign-in, refuses bad tokens, and slows down a guesser"
   const none = await git(w, "site.git/info/refs?service=git-upload-pack", {});
   assert.equal(none.status, 401);
   assert.match(none.headers.get("WWW-Authenticate"), /Basic/);
-  assert.equal((await git(w, "site.git/info/refs?service=git-upload-pack", { "x-ksd-key": "internal-key", "x-ksd-account": "u999", "x-ksd-access": "admin" })).status, 401, "spoofed hub headers from the public internet never reach the hub");
+  assert.equal((await git(w, "site.git/info/refs?service=git-upload-pack", { "x-cloud-key": "internal-key", "x-cloud-account": "u999", "x-cloud-access": "admin" })).status, 401, "spoofed hub headers from the public internet never reach the hub");
   assert.equal(w.hub.calls.length, 0);
   for (let i = 0; i < 20; i++) assert.equal((await git(w, "site.git/info/refs?service=git-upload-pack", basic("ksgt_wrong" + i))).status, 401);
   assert.equal((await git(w, "site.git/info/refs?service=git-upload-pack", basic("ksgt_wrong"))).status, 429);
@@ -118,14 +118,14 @@ test("repos: git asks for sign-in, refuses bad tokens, and slows down a guesser"
 test("repos: a git token reaches the hub as the owner, with the site's key, and nothing of the caller's own credentials", async () => {
   const w = await world();
   const write = await makeGitToken(w, "write");
-  const res = await git(w, "site.git/git-receive-pack", { ...basic(write), Cookie: w.cookie, "x-ksd-account": "u999", "x-ksd-write-prefix": "refs/heads/" }, "POST");
+  const res = await git(w, "site.git/git-receive-pack", { ...basic(write), Cookie: w.cookie, "x-cloud-account": "u999", "x-cloud-write-prefix": "refs/heads/" }, "POST");
   assert.equal(res.status, 200);
   const h = w.hub.last().headers;
   assert.equal(w.hub.last().path, "/git/site.git/git-receive-pack");
-  assert.equal(h["x-ksd-key"], "internal-key");
-  assert.equal(h["x-ksd-account"], `u${w.user.id}`);
-  assert.equal(h["x-ksd-access"], "write");
-  assert.equal(h["x-ksd-write-prefix"], undefined);
+  assert.equal(h["x-cloud-key"], "internal-key");
+  assert.equal(h["x-cloud-account"], `u${w.user.id}`);
+  assert.equal(h["x-cloud-access"], "write");
+  assert.equal(h["x-cloud-write-prefix"], undefined);
   assert.equal(h.authorization, undefined);
   assert.equal(h.cookie, undefined);
 
@@ -133,7 +133,7 @@ test("repos: a git token reaches the hub as the owner, with the site's key, and 
   assert.equal((await git(w, "site.git/info/refs?service=git-receive-pack", basic(read))).status, 403);
   assert.equal((await git(w, "site.git/git-receive-pack", basic(read), "POST")).status, 403);
   assert.equal((await git(w, "site.git/info/refs?service=git-upload-pack", basic(read))).status, 200);
-  assert.equal(w.hub.last().headers["x-ksd-access"], "read");
+  assert.equal(w.hub.last().headers["x-cloud-access"], "read");
 });
 
 test("repos: an agent's token reaches git under its own branch prefix, and only for repos it was given", async () => {
@@ -141,8 +141,8 @@ test("repos: an agent's token reaches git under its own branch prefix, and only 
   const agent = await agentToken(w, { "repo:site": "write" });
   assert.equal((await git(w, "site.git/git-receive-pack", basic(agent), "POST")).status, 200);
   const h = w.hub.last().headers;
-  assert.equal(h["x-ksd-access"], "write");
-  assert.match(h["x-ksd-write-prefix"], /^refs\/heads\/agent\/[A-Za-z0-9_-]+\/$/);
+  assert.equal(h["x-cloud-access"], "write");
+  assert.match(h["x-cloud-write-prefix"], /^refs\/heads\/agent\/[A-Za-z0-9_-]+\/$/);
   const before = w.hub.calls.length;
   assert.equal((await git(w, "secret.git/info/refs?service=git-upload-pack", basic(agent))).status, 404);
   const reader = await agentToken(w, { "repo:*": "read" });
@@ -154,10 +154,10 @@ test("repos: the Repos page's API is the signed-in owner's, same-origin for chan
   const w = await world();
   const call = (method, sub, opts = {}) => reposApi({ request: req("/api/repos/" + sub, { method, ...opts }), env: w.env, params: { path: sub ? sub.split("/") : [] } });
   assert.equal((await call("GET", "")).status, 401);
-  assert.equal((await call("GET", "", { headers: { "x-ksd-key": "internal-key", "x-ksd-account": "u999", "x-ksd-access": "admin" } })).status, 401, "spoofed hub headers from the public internet never reach the hub");
+  assert.equal((await call("GET", "", { headers: { "x-cloud-key": "internal-key", "x-cloud-account": "u999", "x-cloud-access": "admin" } })).status, 401, "spoofed hub headers from the public internet never reach the hub");
   assert.equal(w.hub.calls.length, 0);
   assert.equal((await call("GET", "", { headers: { Cookie: w.cookie } })).status, 200);
-  assert.deepEqual([w.hub.last().path, w.hub.last().headers["x-ksd-access"], w.hub.last().headers["x-ksd-write-prefix"]], ["/repos", "admin", undefined]);
+  assert.deepEqual([w.hub.last().path, w.hub.last().headers["x-cloud-access"], w.hub.last().headers["x-cloud-write-prefix"]], ["/repos", "admin", undefined]);
   assert.equal((await call("POST", "site/merge", { headers: { Cookie: w.cookie }, body: { from: "agent/x/y", into: "main" } })).status, 200);
   assert.deepEqual(w.hub.last().body, { from: "agent/x/y", into: "main" });
   assert.equal((await call("POST", "site/merge", { headers: { Cookie: w.cookie }, origin: "https://evil.example", body: {} })).status, 403);
@@ -185,9 +185,9 @@ test("repos: an agent's repo calls go to the hub as that agent, on its own branc
   await rpc(w.env, agent, "tools/call", { name: "repo_write", arguments: { repo: "site", branch: "fix-readme", message: "Fix", files: [{ path: "README.md", content: "x" }] } });
   const c = w.hub.last();
   assert.equal(c.path, "/repos/site/commit");
-  const prefix = c.headers["x-ksd-write-prefix"].slice(11);
+  const prefix = c.headers["x-cloud-write-prefix"].slice(11);
   assert.equal(c.body.branch, prefix + "fix-readme");
-  assert.equal(c.headers["x-ksd-author-name"], "Claude Code");
+  assert.equal(c.headers["x-cloud-author-name"], "Claude Code");
 
   const denied = await json(await rpc(w.env, agent, "tools/call", { name: "repo_read", arguments: { repo: "secret", path: "x" } }));
   assert.equal(denied.result.isError, true);
@@ -215,8 +215,8 @@ test("repos: deleting the account erases its repos at the hub and its git and MC
   assert.ok((await w.env.DB.prepare("SELECT COUNT(*) AS n FROM oauth_mcp_tokens").first()).n > 0);
   const r = await deleteAccount({ request: req("/api/account/delete", { method: "POST", headers: { Cookie: w.cookie }, body: { password: PASSWORD, confirmation: "DELETE" } }), env: w.env });
   assert.equal(r.status, 200);
-  assert.ok(w.hub.calls.some((c) => c.method === "DELETE" && c.path === "/account" && c.headers["x-ksd-account"] === `u${w.user.id}`));
-  assert.equal((await w.env.DB.prepare("SELECT COUNT(*) AS n FROM ksd_git_tokens").first()).n, 0);
+  assert.ok(w.hub.calls.some((c) => c.method === "DELETE" && c.path === "/account" && c.headers["x-cloud-account"] === `u${w.user.id}`));
+  assert.equal((await w.env.DB.prepare("SELECT COUNT(*) AS n FROM cloud_git_tokens").first()).n, 0);
   assert.equal((await w.env.DB.prepare("SELECT COUNT(*) AS n FROM code_short_git_tokens").first()).n, 0);
   assert.equal((await w.env.DB.prepare("SELECT COUNT(*) AS n FROM oauth_mcp_tokens").first()).n, 0);
 });
@@ -230,7 +230,7 @@ test("repos: deleting the account erases the person's Local task backups in ever
   assert.equal(r.status, 200);
   const erased = w.hub.calls.find((c) => c.method === "DELETE" && c.path === "/account/backups");
   assert.ok(erased, "asked");
-  assert.deepEqual([erased.headers["x-ksd-account"], erased.headers["x-ksd-user"]], ["o41", `u${w.user.id}`]);
+  assert.deepEqual([erased.headers["x-cloud-account"], erased.headers["x-cloud-user"]], ["o41", `u${w.user.id}`]);
 });
 
 test("repos: running commands needs the run-commands grant; a push goes to the agent's own branch, a plain run does not move", async () => {
@@ -242,9 +242,9 @@ test("repos: running commands needs the run-commands grant; a push goes to the a
 
   const runner = await agentToken(w, { "repo:site": "admin" });
   await rpc(w.env, runner, "tools/call", { name: "repo_exec", arguments: { repo: "site", command: "npm test", branch: "main" } });
-  assert.deepEqual([w.hub.last().path, w.hub.last().body.branch, w.hub.last().body.push, w.hub.last().headers["x-ksd-access"]], ["/repos/site/exec", "main", false, "admin"]);
+  assert.deepEqual([w.hub.last().path, w.hub.last().body.branch, w.hub.last().body.push, w.hub.last().headers["x-cloud-access"]], ["/repos/site/exec", "main", false, "admin"]);
   await rpc(w.env, runner, "tools/call", { name: "repo_exec", arguments: { repo: "site", command: "npm run build", branch: "build", push: true } });
-  assert.equal(w.hub.last().body.branch, w.hub.last().headers["x-ksd-write-prefix"].slice(11) + "build");
+  assert.equal(w.hub.last().body.branch, w.hub.last().headers["x-cloud-write-prefix"].slice(11) + "build");
 });
 
 test("repos: an agent sees and stops only jobs of repos it was given, and gets image artifacts as images", async () => {
@@ -266,7 +266,7 @@ test("repos: the page's job routes are the owner's, and stopping one is same-ori
   const call = (method, sub, opts = {}) => jobsApi({ request: req("/api/jobs/" + sub, { method, ...opts }), env: w.env, params: { path: sub ? sub.split("/") : [] } });
   assert.equal((await call("GET", "")).status, 401);
   assert.equal((await call("GET", "", { headers: { Cookie: w.cookie } })).status, 200);
-  assert.equal(w.hub.last().headers["x-ksd-access"], "admin");
+  assert.equal(w.hub.last().headers["x-cloud-access"], "admin");
   assert.equal((await call("POST", `${JOB_SITE}/kill`, { headers: { Cookie: w.cookie }, origin: "https://evil.example", body: {} })).status, 403);
   assert.equal((await call("POST", `${JOB_SITE}/kill`, { headers: { Cookie: w.cookie }, body: {} })).status, 200);
   const art = await call("GET", `${JOB_SITE}/artifacts/shot.png`, { headers: { Cookie: w.cookie } });
@@ -274,18 +274,18 @@ test("repos: the page's job routes are the owner's, and stopping one is same-ori
   assert.equal((await call("GET", "nope/../x", { headers: { Cookie: w.cookie } })).status, 404);
 });
 
-test("repos: the Repos and jobs APIs are the website session; app sessions and KS_D are refused, and app sessions are not git passwords", async () => {
+test("repos: the Repos and jobs APIs are the website session; app sessions are refused, and app sessions are not git passwords", async () => {
   const w = await world();
   const ksc = (await createAppSession(w.env, { userId: w.user.id, client: "ks-c1", device: "Laptop" })).token;
-  const ksd = (await createAppSession(w.env, { userId: w.user.id, client: "ks-d", device: "Laptop" })).token;
+  const other = (await createAppSession(w.env, { userId: w.user.id, client: "cloud", device: "Laptop" })).token;
   const mesh = (await createAppSession(w.env, { userId: w.user.id, client: "ks-mesh", device: "Laptop" })).token;
   const call = (token, sub = "") => reposApi({ request: req("/api/repos/" + sub, { headers: { Authorization: `Bearer ${token}` } }), env: w.env, params: { path: sub ? sub.split("/") : [] } });
   assert.equal((await call(ksc)).status, 401);
-  assert.equal((await call(ksd)).status, 401);
+  assert.equal((await call(other)).status, 401);
   assert.equal((await call(mesh)).status, 401);
   assert.equal((await jobsApi({ request: req("/api/jobs/", { headers: { Authorization: `Bearer ${ksc}` } }), env: w.env, params: { path: [] } })).status, 401);
 
   assert.equal((await git(w, "site.git/git-receive-pack", basic(ksc), "POST")).status, 401, "an app session is not a git password");
-  assert.equal((await git(w, "site.git/info/refs?service=git-upload-pack", basic(ksd))).status, 401);
+  assert.equal((await git(w, "site.git/info/refs?service=git-upload-pack", basic(other))).status, 401);
   assert.equal((await git(w, "site.git/info/refs?service=git-upload-pack", basic(mesh))).status, 401);
 });

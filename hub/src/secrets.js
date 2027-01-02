@@ -24,7 +24,7 @@ export const MAX_SECRETS = 100;
 const MAX_VALUE = 48 * 1024;
 const NAME = /^[A-Z_][A-Z0-9_]{0,63}$/;
 /** Names the runner sets itself, or that would change how the job runs. */
-const TAKEN = /^(KSD_|KS_|GIT_)|^(PATH|HOME|USER|SHELL|PWD|LANG|TERM|HOSTNAME|NODE_EXTRA_CA_CERTS|PIP_CERT|CARGO_HTTP_CAINFO|SSL_CERT_FILE|LD_PRELOAD|LD_LIBRARY_PATH)$/;
+const TAKEN = /^(CLOUD_|KS_|GIT_)|^(PATH|HOME|USER|SHELL|PWD|LANG|TERM|HOSTNAME|NODE_EXTRA_CA_CERTS|PIP_CERT|CARGO_HTTP_CAINFO|SSL_CERT_FILE|LD_PRELOAD|LD_LIBRARY_PATH)$/;
 
 const fail = (s, m) => {
   throw new IssueError(s, m);
@@ -40,7 +40,7 @@ const one = (sql, q, ...p) => rows(sql, q, ...p)[0] ?? null;
 export async function repoKey(master, scope, alg) {
   if (!master || String(master).length < 32) throw new Error("HUB_SECRETS_KEY is not set.");
   const base = await crypto.subtle.importKey("raw", enc.encode(String(master)), "HKDF", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: enc.encode(`ks-d repo ${scope}`), info: enc.encode(`ks-d secrets ${alg}`) }, base, ALGORITHMS[alg].keyBytes * 8);
+  const bits = await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: enc.encode(`cloud repo ${scope}`), info: enc.encode(`cloud secrets ${alg}`) }, base, ALGORITHMS[alg].keyBytes * 8);
   return new Uint8Array(bits);
 }
 

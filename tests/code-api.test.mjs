@@ -27,10 +27,10 @@ function fakeHub() {
       const h = Object.fromEntries(request.headers);
       const body = request.method === "POST" ? JSON.parse((await request.text()) || "{}") : null;
       calls.push({ method: request.method, path: url.pathname, headers: h, body });
-      const o = own(h["x-ksd-account"]);
+      const o = own(h["x-cloud-account"]);
       const p = url.pathname.split("/").filter(Boolean);
       const J = (v, s = 200) => Response.json(v, { status: s });
-      if (url.pathname === "/account" && request.method === "DELETE") return (owners.delete(h["x-ksd-account"]), J({ erased: true }));
+      if (url.pathname === "/account" && request.method === "DELETE") return (owners.delete(h["x-cloud-account"]), J({ erased: true }));
       if (url.pathname === "/repos" && request.method === "GET") return J({ repos: [...o.repos.values()].map((r) => ({ name: r.name, created_at: 1 })), trash: [...o.trash.values()] });
       if (url.pathname === "/repos" && request.method === "POST") {
         if (o.repos.has(body.name)) return J({ error: "There is already a repo with that name." }, 409);
@@ -57,7 +57,7 @@ function fakeHub() {
 
 async function world() {
   const hub = fakeHub();
-  const env = makeEnv({ KSD_HUB: hub, KSD_HUB_KEY: "k" });
+  const env = makeEnv({ CLOUD_HUB: hub, CLOUD_HUB_KEY: "k" });
   const people = {};
   for (const name of ["max", "lena", "louisa"]) {
     const user = await insertUser(env, { email: `${name}@example.com`, account_id: name, display_name: name[0].toUpperCase() + name.slice(1), password_hash: await hashPassword(PASSWORD, env) });
@@ -72,7 +72,7 @@ async function world() {
 
 test("code: spoofed hub headers from the public internet never reach the hub", async () => {
   const w = await world();
-  const r = await code({ request: req("/api/code/repos", { headers: { "x-ksd-key": "k", "x-ksd-account": "u999", "x-ksd-access": "admin" } }), env: w.env, params: { path: ["repos"] } });
+  const r = await code({ request: req("/api/code/repos", { headers: { "x-cloud-key": "k", "x-cloud-account": "u999", "x-cloud-access": "admin" } }), env: w.env, params: { path: ["repos"] } });
   assert.equal(r.status, 401);
   assert.equal(w.hub.calls.length, 0);
 });
@@ -82,7 +82,7 @@ test("code: a personal repo starts with its README, .ksignore and a filled-in li
   const r = await w.max("POST", "repos", { name: "site", description: "The site", readme: true, ignore: "node", license: "MIT", format: "sha256" });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   const c = w.hub.last();
-  assert.deepEqual([c.headers["x-ksd-account"], c.headers["x-ksd-access"], c.body.format, c.body.defaultBranch], [`u${w.people.max.id}`, "admin", "sha256", "main"]);
+  assert.deepEqual([c.headers["x-cloud-account"], c.headers["x-cloud-access"], c.body.format, c.body.defaultBranch], [`u${w.people.max.id}`, "admin", "sha256", "main"]);
   const files = Object.fromEntries(c.body.files.map((f) => [f.path, f.content]));
   assert.equal(files["README.md"], "# site\n\nThe site\n");
   assert.match(files[".ksignore"], /^# Node\nnode_modules\//);
@@ -112,7 +112,7 @@ test("code: Max's organization: invitations, access levels, limits, and what Len
   assert.equal((await w.max("POST", "orgs", { name: "studio", description: "Max's studio" })).status, 201);
   assert.equal((await w.max("GET", "names/studio")).body.free, false);
   assert.equal((await w.max("POST", "repos", { owner: "studio", name: "site", readme: true })).status, 201);
-  assert.equal(w.hub.last().headers["x-ksd-account"].startsWith("o"), true);
+  assert.equal(w.hub.last().headers["x-cloud-account"].startsWith("o"), true);
 
   assert.equal((await w.lena("GET", "orgs/studio")).status, 404, "not a member yet");
   assert.equal((await w.max("POST", "orgs/studio/invites", { accountId: "lena" })).status, 201);
@@ -133,7 +133,7 @@ test("code: Max's organization: invitations, access levels, limits, and what Len
   assert.equal((await w.lena("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "write" })).status, 403, "only admins set access");
   assert.equal((await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "write" })).status, 200);
   assert.equal((await w.lena("GET", "r/studio/site")).status, 200);
-  assert.equal(w.hub.last().headers["x-ksd-access"], "write");
+  assert.equal(w.hub.last().headers["x-cloud-access"], "write");
   assert.equal((await w.lena("POST", "r/studio/site/commit", { branch: "fix", files: [] })).status, 200);
   assert.equal((await w.lena("POST", "r/studio/site/merge", { from: "fix", into: "main" })).status, 403);
   assert.equal((await w.lena("POST", "r/studio/site/exec", { command: "ls" })).status, 403);
@@ -146,7 +146,7 @@ test("code: Max's organization: invitations, access levels, limits, and what Len
   await w.max("POST", "orgs/studio/settings", { runnerMonthSeconds: 7200 });
   assert.equal((await w.lena("POST", "r/studio/site/exec", { command: "npm test" })).status, 200);
   const h = w.hub.last().headers;
-  assert.deepEqual([h["x-ksd-access"], h["x-ksd-user"], h["x-ksd-runner-cap"], h["x-ksd-month-cap"]], ["admin", `u${w.people.lena.id}`, "600", "7200"]);
+  assert.deepEqual([h["x-cloud-access"], h["x-cloud-user"], h["x-cloud-runner-cap"], h["x-cloud-month-cap"]], ["admin", `u${w.people.lena.id}`, "600", "7200"]);
 
   // Creating repos in the organization is a right the admin gives.
   assert.equal((await w.lena("POST", "repos", { owner: "studio", name: "lena-tool" })).status, 403);
@@ -217,7 +217,7 @@ test("code: deleting an account hands organizations over first, and takes its ow
   assert.match((await json(blocked)).error, /studio/);
   await w.max("POST", "orgs/studio/members/lena", { role: "admin" });
   assert.equal((await del("max")).status, 200);
-  assert.ok(w.hub.calls.some((c) => c.method === "DELETE" && c.path === "/account" && c.headers["x-ksd-account"].startsWith("o")), "the one-person organization's repos are erased");
+  assert.ok(w.hub.calls.some((c) => c.method === "DELETE" && c.path === "/account" && c.headers["x-cloud-account"].startsWith("o")), "the one-person organization's repos are erased");
   assert.equal(await w.env.DB.prepare("SELECT COUNT(*) AS n FROM code_orgs WHERE name = 'solo'").first().then((r) => r.n), 0);
   assert.equal((await w.lena("GET", "orgs/studio")).body.members.length, 1);
 });
@@ -231,7 +231,7 @@ test("code: issues: readers may open and comment, assignees must be people of th
   assert.equal((await w.lena("POST", "r/studio/site/issues", { title: "x" })).status, 404, "no access yet: not even visible");
   await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "read" });
   assert.equal((await w.lena("POST", "r/studio/site/issues", { title: "Broken link" })).status, 200);
-  assert.deepEqual([w.hub.last().path, w.hub.last().headers["x-ksd-access"], w.hub.last().headers["x-ksd-user"]], ["/repos/site/issues", "read", `u${w.people.lena.id}`]);
+  assert.deepEqual([w.hub.last().path, w.hub.last().headers["x-cloud-access"], w.hub.last().headers["x-cloud-user"]], ["/repos/site/issues", "read", `u${w.people.lena.id}`]);
   assert.equal((await w.lena("POST", "r/studio/site/issues/1/comments", { body: "here" })).status, 200);
   assert.equal(w.hub.last().path, "/repos/site/issues/1/comments");
   assert.equal((await w.lena("POST", "r/studio/site/labels", { name: "bug" })).status, 403);
@@ -252,7 +252,7 @@ test("code: pull requests: readers open, review and comment; merging needs maint
   await w.lena("POST", "invites/studio/accept");
   await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "write" });
   assert.equal((await w.lena("POST", "r/studio/site/pulls", { title: "Work", base: "main", head: "work" })).status, 200);
-  assert.deepEqual([w.hub.last().path, w.hub.last().headers["x-ksd-access"]], ["/repos/site/pulls", "write"]);
+  assert.deepEqual([w.hub.last().path, w.hub.last().headers["x-cloud-access"]], ["/repos/site/pulls", "write"]);
   for (const sub of ["comments", "reviews", "lines", "lines/4"]) {
     assert.equal((await w.lena("POST", `r/studio/site/pulls/1/${sub}`, { body: "x" })).status, 200, sub);
     assert.equal(w.hub.last().path, `/repos/site/pulls/1/${sub}`);
@@ -262,7 +262,7 @@ test("code: pull requests: readers open, review and comment; merging needs maint
   assert.equal((await w.lena("POST", "r/studio/site/issues/1/reviews")).status, 404, "reviews are for pulls");
   await w.max("POST", "orgs/studio/access", { accountId: "lena", repo: "site", level: "maintain" });
   assert.equal((await w.lena("POST", "r/studio/site/pulls/1/merge", { method: "squash" })).status, 200);
-  assert.deepEqual([w.hub.last().path, w.hub.last().headers["x-ksd-access"]], ["/repos/site/pulls/1/merge", "admin"]);
+  assert.deepEqual([w.hub.last().path, w.hub.last().headers["x-cloud-access"]], ["/repos/site/pulls/1/merge", "admin"]);
 });
 
 test("code: actions: readers see runs and logs of this repo only; starting, re-running and cancelling need write", async () => {
@@ -327,7 +327,7 @@ test("code: inbox: mentions are only people of the repo; the inbox shows names a
   let asked = null;
   w.hub.fetch = async (request) => {
     const u = new URL(request.url);
-    if (u.pathname === "/inbox") asked = request.headers.get("x-ksd-user");
+    if (u.pathname === "/inbox") asked = request.headers.get("x-cloud-user");
     if (u.pathname === "/inbox")
       return Response.json({
         items: [
@@ -576,7 +576,7 @@ test("code: watching goes to the hub as the person; the list shows names", async
   const real = w.hub.fetch.bind(w.hub);
   w.hub.fetch = async (request) =>
     new URL(request.url).pathname.endsWith("/watchers")
-      ? Response.json({ watchers: [{ id: `u${w.people.max.id}`, at: 1 }], mine: "all", count: 1, asked: request.headers.get("x-ksd-user"), body: request.method === "POST" ? await request.json() : null })
+      ? Response.json({ watchers: [{ id: `u${w.people.max.id}`, at: 1 }], mine: "all", count: 1, asked: request.headers.get("x-cloud-user"), body: request.method === "POST" ? await request.json() : null })
       : real(request);
   const r = await w.max("POST", "r/max/lab/watchers", { level: "all" });
   assert.equal(r.status, 200);
@@ -610,7 +610,7 @@ test("code: forks: into an owner where you create repos; out of an organization 
   const pr = await w.lena("POST", "r/lena/site-fork/contribute", { branch: "idea", title: "An idea" });
   assert.equal(pr.status, 200, JSON.stringify(pr.body));
   const fp = w.hub.calls.find((c) => c.path === "/repos/site/fork-pull");
-  assert.deepEqual([fp.headers["x-ksd-account"], fp.body.fromAccount, fp.body.fromName, fp.body.branch, fp.body.as], [`o${org.id}`, `u${w.people.lena.id}`, "site-fork", "idea", "lena"]);
+  assert.deepEqual([fp.headers["x-cloud-account"], fp.body.fromAccount, fp.body.fromName, fp.body.branch, fp.body.as], [`o${org.id}`, `u${w.people.lena.id}`, "site-fork", "idea", "lena"]);
 });
 
 test("code: GPG keys are added and listed by fingerprint; a commit's page says whether it is verified", async () => {

@@ -38,7 +38,7 @@ test("webhooks: only public https addresses, never ours, never an IP inside a pr
     "https://0x7f.1/x",
     "https://kanasaka.com/api",
     "https://www.kanasaka.com/x",
-    "https://ks-d-hub.example.workers.dev/x",
+    "https://cloud-hub.example.workers.dev/x",
     "https://printer.local/x",
     "https://db.internal/x",
     "https://user:pass@example.com/x",

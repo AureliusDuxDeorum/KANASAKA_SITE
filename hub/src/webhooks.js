@@ -182,7 +182,7 @@ export async function deliver(hook, event, payload, { fetchImpl = fetch, id = cr
       method: "POST",
       redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { "content-type": "application/json", "user-agent": "KANASAKA-Code-Webhooks/1", "x-ks-event": event, "x-ks-delivery": id, "x-ks-signature": await sign(hook.secret, body) },
+      headers: { "content-type": "application/json", "user-agent": "KANASAKA-Code-Webhooks/1", "x-ks-event": event, "x-cloudelivery": id, "x-ks-signature": await sign(hook.secret, body) },
       body,
     });
     let text = "";
